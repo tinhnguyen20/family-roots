@@ -1,0 +1,8 @@
+# Ignore environment and secret files
+.env
+*.key
+secrets/
+
+# Ignore build outputs or dependencies
+node_modules/
+build/
