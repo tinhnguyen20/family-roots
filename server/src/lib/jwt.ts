@@ -1,0 +1,27 @@
+import jwt from 'jsonwebtoken'
+import { randomBytes, createHash } from 'node:crypto'
+import { env } from '../env.js'
+
+export interface AccessTokenPayload {
+  sub: string
+  phone: string
+}
+
+export function signAccessToken(payload: AccessTokenPayload): string {
+  return jwt.sign(payload, env.jwtAccessSecret, { expiresIn: env.accessTokenTtlSeconds })
+}
+
+export function verifyAccessToken(token: string): AccessTokenPayload {
+  return jwt.verify(token, env.jwtAccessSecret) as AccessTokenPayload
+}
+
+export function generateRefreshToken(): { raw: string; hash: string; expiresAt: Date } {
+  const raw = randomBytes(48).toString('base64url')
+  const hash = hashRefreshToken(raw)
+  const expiresAt = new Date(Date.now() + env.refreshTokenTtlDays * 24 * 60 * 60 * 1000)
+  return { raw, hash, expiresAt }
+}
+
+export function hashRefreshToken(raw: string): string {
+  return createHash('sha256').update(raw).digest('hex')
+}

@@ -1,0 +1,83 @@
+import type { HighlightChoice } from './highlight'
+import type { Role } from './permissions'
+import type { UnionKind } from './relations'
+import type { Sex } from './sex'
+
+export type Route = 'landing' | 'create' | 'login' | 'dashboard' | 'editor'
+
+export type EdgeKind = 'union' | 'parent'
+
+export interface PersonNode {
+  id: string
+  name: string
+  /** Other names this person goes by — nicknames, pet names, "also known as". */
+  nicknames: string[]
+  birth: string
+  death: string
+  notes: string
+  photoUrl: string
+  sex: Sex
+  x: number
+  y: number
+}
+
+/** A parent → child link. Direction is meaningful: `from` is the parent. */
+export interface Parentage {
+  id: string
+  from: string
+  to: string
+  kind: 'parent'
+}
+
+/**
+ * A partnership between two people — a marriage, or one that has ended.
+ * Undirected: `from`/`to` are the pair, in no significant order.
+ */
+export interface UnionEdge {
+  id: string
+  from: string
+  to: string
+  kind: 'union'
+  unionKind: UnionKind
+  since?: string
+  until?: string
+}
+
+export type RelationEdge = Parentage | UnionEdge
+
+export interface Viewport {
+  x: number
+  y: number
+  zoom: number
+}
+
+export interface TreeState {
+  route: Route
+  treeName: string
+  treeId: string
+  /** What the signed-in person may do here, or null until the tree has loaded. */
+  role: Role | null
+  /** The role a freshly minted invite link grants — not this person's own. */
+  inviteRole: Role
+  selectedId: string | null
+  viewport?: Viewport
+  sheetOpen: boolean
+  membersOpen: boolean
+  /** Which relatives of the selected person are lit; null dims nobody. */
+  highlight: HighlightChoice | null
+  nodes: PersonNode[]
+  edges: RelationEdge[]
+  loading: boolean
+  error: string | null
+}
+
+export const NODE_W = 140
+/** Tall enough for a name over two lines plus the dates under it. */
+export const NODE_H = 58
+
+/**
+ * The marker between two parents is square and much smaller than a person. It has
+ * to be a number here rather than CSS alone: React Flow keeps a node hidden until it
+ * has dimensions, and the children's line starts at this node's handle.
+ */
+export const JUNCTION_SIZE = 18

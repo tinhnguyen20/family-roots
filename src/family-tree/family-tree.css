@@ -1,0 +1,2721 @@
+/* On :root rather than .ft-root so anything that mounts a piece of the app
+   outside the shell still reads the same values.
+
+   Patrick Hand stands behind Gaegu because Gaegu has no Vietnamese: without it
+   every ễ, ơ and Đ in a name drops to the system `cursive`, which on a Mac is a
+   calligraphic italic in the middle of a handwritten word. Google serves the
+   Vietnamese subset by unicode-range, so a tree with no such names never
+   downloads it.
+
+   The two greys are the lightest that still clear 4.5:1 on the paper; all the
+   small mono text in this file is set in one of them. */
+:root {
+  --ft-script: 'Gaegu', 'Patrick Hand', cursive;
+  --ft-mono: 'Spline Sans Mono', ui-monospace, monospace;
+  --ft-ink: #2b2b2b;
+  --ft-ink-soft: #6a6a63;
+  --ft-ink-faint: #74746d;
+  --ft-gold: #f2c14e;
+  --ft-gold-deep: #c9a227;
+  --ft-danger: #a23b3b;
+  --ft-press: 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ft-root {
+  position: relative;
+  width: 100%;
+  /* dvh where there is one: 100vh on a phone is the height with the URL bar
+     away, which puts the bottom of the sheet underneath it. */
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #e7e5df;
+  color: var(--ft-ink);
+  font-family: var(--ft-script);
+  caret-color: var(--ft-gold-deep);
+  scrollbar-width: thin;
+  scrollbar-color: #b8b6ad transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ft-root * {
+  box-sizing: border-box;
+}
+
+.ft-root ::selection {
+  background: rgba(242, 193, 78, 0.55);
+  color: var(--ft-ink);
+}
+
+/* :where() so this is a default and not a verdict: spelled `.ft-root input` it
+   outranked .ft-input--mono, and the date and phone fields were quietly set in
+   the handwriting face at the mono size. */
+.ft-root :where(input) {
+  font-family: inherit;
+}
+
+.ft-root input::placeholder,
+.ft-root textarea::placeholder {
+  color: var(--ft-ink-faint);
+  opacity: 1;
+}
+
+/* ── focus ─────────────────────────────────────────────────────────────────
+   One ring for everything a keyboard can land on: the dashed gold the canvas
+   already draws round the selected person, so "this is where you are" is one
+   mark across the app. Fields are the exception — a text box says it by
+   turning its own frame gold, the way the search box and the number field
+   always have. */
+.ft-root :focus-visible {
+  outline: 2.5px dashed var(--ft-gold-deep);
+  outline-offset: 3px;
+}
+
+.ft-root input:focus-visible,
+.ft-root textarea:focus-visible,
+.ft-root select:focus-visible {
+  outline: none;
+}
+
+.ft-input:focus-visible {
+  border-color: var(--ft-gold-deep);
+  box-shadow: 2px 2px 0 rgba(201, 162, 39, 0.25);
+}
+
+/* ── the press ─────────────────────────────────────────────────────────────
+   Every inked control lifts a pixel off the paper under the pointer and sinks
+   into it when pressed. `translate`, not `transform`: the chips round a person
+   and the sidebar toggle are positioned with transform, and this has to add to
+   that rather than replace it. */
+.ft-button,
+.ft-choice,
+.ft-chip,
+.ft-share-btn,
+.ft-share-pill,
+.ft-share-copy,
+.ft-sheet-btn,
+.ft-sheet-footer-btn,
+.ft-kin-btn,
+.ft-highlight-option,
+.ft-sidebar-toggle,
+.ft-command-item {
+  user-select: none;
+  transition:
+    translate var(--ft-press),
+    box-shadow var(--ft-press),
+    background-color var(--ft-press),
+    border-color var(--ft-press),
+    color var(--ft-press),
+    opacity var(--ft-press);
+}
+
+@media (hover: hover) {
+  .ft-button:hover,
+  .ft-choice:hover,
+  .ft-chip:hover,
+  .ft-share-btn:hover,
+  .ft-share-pill:hover,
+  .ft-share-copy:hover,
+  .ft-sheet-btn:hover,
+  .ft-kin-btn:hover,
+  .ft-highlight-option--active:hover,
+  .ft-sidebar-toggle:hover,
+  .ft-command-item--primary:hover {
+    translate: -1px -1px;
+  }
+}
+
+.ft-button:active,
+.ft-choice:active,
+.ft-chip:active,
+.ft-share-btn:active,
+.ft-share-pill:active,
+.ft-share-copy:active,
+.ft-sheet-btn:active,
+.ft-sheet-footer-btn:active,
+.ft-kin-btn:active,
+.ft-highlight-option--active:active,
+.ft-sidebar-toggle:active,
+.ft-command-item--primary:active {
+  translate: 1px 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-root *,
+  .ft-root *::before,
+  .ft-root *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.ft-screen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  overflow: auto;
+  display: flex;
+  padding: 28px;
+}
+
+/* Centred with auto margins rather than `align-items: center`, which clips the
+   top off a card taller than the viewport and leaves no way to scroll back to
+   it. Auto margins collapse to nothing at that point instead, so the card
+   scrolls from its first line. Every .ft-screen holds exactly one .ft-card. */
+.ft-screen > * {
+  margin: auto;
+}
+
+.ft-card {
+  width: 100%;
+  background: #fdfdfb;
+  border: 2.5px solid #2b2b2b;
+  border-radius: 18px 14px 20px 12px / 12px 20px 14px 18px;
+  box-shadow: 5px 5px 0 rgba(43, 43, 43, 0.12);
+  padding: 30px 28px;
+}
+
+/* The leaf. One shape at two sizes: beside the name on the way in, and in the
+   editor's top bar, where it is also the way back to the list of trees. */
+.ft-mark {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--ft-ink);
+  border-radius: 50% 50% 50% 4px;
+}
+
+.ft-mark--home {
+  position: relative;
+  cursor: pointer;
+  width: 22px;
+  height: 22px;
+  border-radius: 50% 50% 50% 3px;
+  transition: background-color var(--ft-press);
+}
+
+/* 22px is a mark, not a target: this is what a thumb actually lands on. */
+.ft-mark--home::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}
+
+@media (hover: hover) {
+  .ft-mark--home:hover {
+    background: var(--ft-gold);
+  }
+}
+
+.ft-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.ft-brand-name {
+  margin: 0;
+  font-family: var(--ft-script);
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--ft-ink);
+}
+
+/* The words on a card screen: what it is, the line under that, a passing
+   remark in the family's own hand, and what went wrong. */
+.ft-title {
+  margin: 0;
+  font-family: var(--ft-script);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: var(--ft-ink);
+  text-wrap: balance;
+}
+
+.ft-sub {
+  margin: 0;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ft-ink-soft);
+}
+
+.ft-note {
+  margin: 0;
+  font-family: var(--ft-script);
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--ft-ink-soft);
+}
+
+.ft-error {
+  margin: 0;
+  font-family: var(--ft-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ft-danger);
+}
+
+.ft-back {
+  cursor: pointer;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  color: var(--ft-ink-soft);
+  margin-bottom: 14px;
+}
+
+.ft-label {
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  /* The page hands down a line-height in pixels, sized for 18px body text. At
+     this size it is over twice the type, so the small mono lines each set their
+     own. */
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: var(--ft-ink-soft);
+}
+
+.ft-input {
+  width: 100%;
+  border: 2px solid #2b2b2b;
+  border-radius: 9px 7px 10px 8px / 7px 10px 8px 9px;
+  padding: 11px 12px;
+  background: #fff;
+}
+
+/* A field somebody may read but not change: still legible — the value is the
+   point — but visibly not a place to type. Browsers grey disabled text out on
+   their own, so the colour is restated rather than inherited. */
+.ft-input:disabled {
+  cursor: default;
+  background: #f1efe8;
+  border-color: #b8b6ad;
+  color: #5f5f58;
+  -webkit-text-fill-color: #5f5f58;
+  opacity: 1;
+}
+
+.ft-input--mono {
+  font-family: var(--ft-mono);
+  font-size: 13px;
+  color: #2b2b2b;
+}
+
+/* Every platform draws its own arrow on a select, and none of them in ink. */
+select.ft-input {
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 32px;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%232b2b2b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+}
+
+select.ft-input:disabled {
+  cursor: default;
+}
+
+.ft-input--script {
+  font-family: var(--ft-script);
+  font-size: 18px;
+  color: #2b2b2b;
+}
+
+/* The login number field: a country picker and the digits inside one frame.
+   Built like .ft-search-field — the border lives on the wrapper — rather than as
+   two .ft-input neighbours, which would read as two unrelated questions. */
+.ft-phone-field {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  margin: 6px 0 18px;
+  border: 2px solid #2b2b2b;
+  border-radius: 9px 7px 10px 8px / 7px 10px 8px 9px;
+  background: #fff;
+  overflow: hidden;
+}
+
+/* .ft-root input drops every focus ring in the app, so this box draws its own
+   or tabbing into the number does nothing visible. */
+.ft-phone-field:focus-within {
+  border-color: #c9a227;
+}
+
+.ft-phone-country {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 0 9px 0 11px;
+  border-right: 2px solid #2b2b2b;
+  background: #f6f4ee;
+  font-family: var(--ft-mono);
+  font-size: 13px;
+  color: #2b2b2b;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* A real <select>, made transparent and laid over the flag-and-code label.
+   That keeps everything native — the iOS wheel, type-ahead, arrow keys, and the
+   grey a browser paints a disabled <option> — while the closed control stays a
+   few glyphs wide instead of spelling "United States" inside a number field.
+   opacity rather than appearance:none, because an appearance-stripped select
+   still paints its selected option's text, which is the long one. */
+.ft-phone-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* The select is invisible, so .ft-phone-field:focus-within paints the same gold
+   border whichever of the two controls has the keyboard. The country chunk has
+   to say so itself, or tabbing across the field looks like nothing moved. */
+.ft-phone-country:has(.ft-phone-select:focus-visible) {
+  background: #f6ecc8;
+}
+
+.ft-phone-caret {
+  font-size: 10px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-phone-country:has(.ft-phone-select:focus-visible) .ft-phone-caret {
+  color: #2b2b2b;
+}
+
+.ft-phone-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 11px 12px;
+  letter-spacing: 0.04em;
+}
+
+/* A tag: one nickname, or one relative inside an open clause of a person's
+   entry. The ✕ that unrecords it sits inside, on the right. */
+.ft-nickname-chip,
+.ft-entry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 2px solid #2b2b2b;
+  border-radius: 14px;
+  padding: 2px 4px 2px 10px;
+  background: #fdfdfb;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.3;
+  color: #2b2b2b;
+  white-space: nowrap;
+}
+
+.ft-button {
+  cursor: pointer;
+  border: 2.5px solid #2b2b2b;
+  border-radius: 12px 9px 13px 8px / 8px 13px 9px 12px;
+  background: #f2c14e;
+  padding: 14px;
+  text-align: center;
+  box-shadow: 3px 3px 0 rgba(43, 43, 43, 0.14);
+  font-family: var(--ft-script);
+  font-size: 20px;
+  color: #2b2b2b;
+}
+
+@media (hover: hover) {
+  .ft-button:hover {
+    box-shadow: 4px 4px 0 rgba(43, 43, 43, 0.16);
+  }
+}
+
+.ft-button:active {
+  box-shadow: 1px 1px 0 rgba(43, 43, 43, 0.14);
+}
+
+/* Reads as plain text until you go near it, so it does not compete with the
+   log-out link sitting on the same row. The wavy underline on hover is the same
+   "this is clickable" vocabulary as .ft-link-underline below. */
+.ft-inline-edit {
+  cursor: pointer;
+  display: inline-block;
+  border-radius: 3px;
+}
+
+.ft-inline-edit:hover,
+.ft-inline-edit:focus-visible {
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #b9b9b0;
+}
+
+.ft-link-underline {
+  cursor: pointer;
+  text-align: center;
+  margin-top: 18px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  color: #2b2b2b;
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #b9b9b0;
+}
+
+.ft-choice {
+  cursor: pointer;
+  border: 2.5px solid #2b2b2b;
+  border-radius: 13px 10px 14px 9px / 9px 14px 10px 13px;
+  padding: 20px;
+}
+
+.ft-choice-title {
+  font-family: var(--ft-script);
+  font-size: 21px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+}
+
+.ft-choice-sub {
+  margin-top: 5px;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ft-ink-soft);
+}
+
+/* Grey goes muddy on the gold; the line is tinted from the gold instead. */
+.ft-choice--primary .ft-choice-sub {
+  color: #5a4d18;
+}
+
+.ft-choice--primary {
+  background: #f2c14e;
+  box-shadow: 3px 3px 0 rgba(43, 43, 43, 0.14);
+}
+
+.ft-choice--primary:hover {
+  box-shadow: 4px 4px 0 rgba(43, 43, 43, 0.16);
+}
+
+.ft-choice--secondary {
+  background: #fff;
+}
+
+.ft-choice--secondary:hover {
+  box-shadow: 3px 3px 0 rgba(43, 43, 43, 0.1);
+}
+
+/* ── the dashboard's list of trees ──────────────────────────────────────── */
+
+/* The dashboard is a list to read down, so unlike the cards either side of it
+   everything in it starts from the left edge. */
+.ft-dash {
+  text-align: left;
+}
+
+.ft-dash-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+}
+
+/* Who is signed in: the name collaborators see, and the number it belongs to. */
+.ft-dash-who {
+  margin: 5px 0 18px;
+}
+
+/* The name while it is being changed: clear of the number under it. */
+.ft-dash-who .ft-input {
+  margin: 2px 0 7px;
+}
+
+.ft-dash-who .ft-inline-edit {
+  font-family: var(--ft-script);
+  font-size: 19px;
+  line-height: 1.25;
+  color: var(--ft-ink);
+}
+
+/* Scrolls on its own rather than growing the card, so the delete and new-tree
+   buttons under it stay on screen however many trees somebody belongs to.
+   The side padding is room for a row's hover offset, its 3px shadow and its
+   focus ring, which the scroll container would otherwise clip; the negative
+   margin gives it back so the rows still line up with everything else in the
+   card.
+
+   The list fades out over its last 22px, so a row cut off by the bottom edge
+   reads as more to scroll to rather than as a broken box. The bottom padding
+   is that same 22px: the last row always comes to rest clear of the fade. */
+.ft-tree-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(46vh, 330px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 6px 22px;
+  margin: 0 -6px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+}
+
+/* A tree in that list. The same inked box as the two choices on the way in,
+   set tighter and from the left: these are rows, and there can be a lot of
+   them. */
+.ft-tree-row {
+  padding: 13px 16px 12px;
+  text-align: left;
+}
+
+.ft-tree-row-name {
+  font-family: var(--ft-script);
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+  overflow-wrap: anywhere;
+}
+
+.ft-tree-row-role {
+  margin-top: 3px;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ft-ink-soft);
+}
+
+.ft-dash-hint {
+  margin: 0 0 8px;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ft-danger);
+}
+
+/* Under the list: the one thing most people came to do, and beneath it the
+   one thing nobody should do by accident. */
+.ft-dash-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ft-dash-delete {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ft-dash-delete .ft-button,
+.ft-confirm-row .ft-button {
+  flex: 1;
+  padding: 11px;
+  font-size: 18px;
+}
+
+.ft-dash-delete .ft-link-underline,
+.ft-confirm-row .ft-link-underline,
+.ft-dash-head .ft-link-underline {
+  margin-top: 0;
+}
+
+/* The tree being lined up for deletion. Framed rather than filled: it still has
+   to be readable as the tree whose name is about to be typed back.
+
+   Spelled against .ft-choice--secondary and given its own :hover so it outranks
+   that class's hover shadow. A lone .ft-choice--armed loses on specificity, and
+   the row queued for deletion drops its marking under the pointer — exactly when
+   somebody is looking straight at it. */
+.ft-choice--secondary.ft-choice--armed,
+.ft-choice--secondary.ft-choice--armed:hover {
+  border-color: #a23b3b;
+  box-shadow: 3px 3px 0 rgba(162, 59, 59, 0.18);
+}
+
+/* A tree this person may open but not delete, while the picker is armed. Not
+   disabled — it is only this one act it is refusing. */
+.ft-choice--undeletable,
+.ft-choice--undeletable:hover,
+.ft-choice--undeletable:active {
+  cursor: default;
+  opacity: 0.55;
+  translate: none;
+}
+
+.ft-choice--secondary.ft-choice--undeletable:hover {
+  box-shadow: none;
+}
+
+/* The "type the name" prompt. Red-framed and sitting directly under the list,
+   against the tree it names. */
+.ft-confirm-delete {
+  border: 2.5px solid #a23b3b;
+  border-radius: 13px 10px 14px 9px / 9px 14px 10px 13px;
+  background: #fdf4f4;
+  padding: 15px;
+  margin-bottom: 20px;
+}
+
+.ft-confirm-title {
+  margin-bottom: 4px;
+  font-family: var(--ft-script);
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--ft-danger);
+  overflow-wrap: anywhere;
+}
+
+/* Tinted from the red it sits on rather than set in the paper's grey. */
+.ft-confirm-body {
+  margin-bottom: 12px;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  color: #7a5454;
+}
+
+.ft-confirm-delete .ft-label {
+  display: block;
+  color: #7a5454;
+}
+
+.ft-confirm-delete .ft-input {
+  margin-top: 6px;
+}
+
+.ft-confirm-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 13px;
+}
+
+.ft-button--danger {
+  background: #a23b3b;
+  color: #fdfdfb;
+  border-color: #7d2d2d;
+}
+
+/* The way into deleting, before anything has been picked. Outlined, so the
+   loudest thing on the dashboard is not the one that destroys a tree; it fills
+   in red only once there is a tree lined up to delete. */
+.ft-button--danger-quiet {
+  background: transparent;
+  color: var(--ft-danger);
+  border-color: var(--ft-danger);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .ft-button--danger-quiet:hover {
+    background: #fdf4f4;
+    box-shadow: 3px 3px 0 rgba(162, 59, 59, 0.16);
+  }
+}
+
+/* Nothing typed back yet, so there is nothing to press. Kept legible so it
+   reads as the next step rather than as something broken. */
+.ft-button--locked,
+.ft-button--locked:hover,
+.ft-button--locked:active {
+  cursor: default;
+  opacity: 0.45;
+  box-shadow: none;
+  translate: none;
+}
+
+.ft-share-box {
+  margin-top: 22px;
+  border: 2px solid #2b2b2b;
+  border-radius: 12px;
+  background: #f7f7f1;
+  padding: 15px;
+}
+
+.ft-share-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ft-share-link {
+  flex: 1;
+  min-width: 150px;
+  border: 2px solid #2b2b2b;
+  border-radius: 8px;
+  padding: 10px 11px;
+  font-family: var(--ft-mono);
+  font-size: 12px;
+  color: #6a6a63;
+  background: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ft-share-pill {
+  cursor: pointer;
+  border: 2px solid #2b2b2b;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  background: #fff;
+}
+
+.ft-share-copy {
+  cursor: pointer;
+  border: 2px solid #2b2b2b;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  background: #f2c14e;
+}
+
+/* editor */
+
+.ft-editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fdfdfb;
+}
+
+.ft-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 18px;
+  border-bottom: 2px solid #2b2b2b;
+  background: #f7f7f1;
+  flex: none;
+}
+
+/* Which tree this is. It gives way before the controls beside it do: a long
+   name trails off rather than pushing Share out of the bar. */
+.ft-topbar-tree {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ft-tree-name {
+  min-width: 0;
+  font-family: var(--ft-script);
+  font-size: 19px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ft-tree-id {
+  flex: none;
+  font-family: var(--ft-mono);
+  font-size: 10px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-topbar-side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+}
+
+.ft-presence {
+  display: flex;
+}
+
+.ft-presence .ft-avatar + .ft-avatar {
+  margin-left: -8px;
+}
+
+.ft-avatar {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 2px solid #2b2b2b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ft-script);
+  font-size: 12px;
+  color: #f7f7f1;
+}
+
+.ft-share-btn {
+  cursor: pointer;
+  border: 2px solid #2b2b2b;
+  border-radius: 9px;
+  padding: 7px 15px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  background: #f2c14e;
+}
+
+@media (hover: hover) {
+  .ft-share-btn:hover {
+    box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.14);
+  }
+}
+
+.ft-mobile-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  background: #f7f7f1;
+  border-bottom: 2px solid #2b2b2b;
+}
+
+.ft-mobile-topbar .ft-tree-name {
+  font-size: 17px;
+}
+
+.ft-flow-layout {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ft-canvas {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+  touch-action: none;
+  cursor: grab;
+  background-color: #fbfbf8;
+  background-image: radial-gradient(#cfcfc7 1.3px, transparent 1.3px);
+  background-size: 20px 20px;
+}
+
+.ft-node {
+  position: relative;
+  width: 140px;
+  height: 58px;
+  background: #fff;
+  border: 2px solid #2b2b2b;
+  border-radius: 11px 9px 12px 8px / 8px 12px 9px 11px;
+  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.1);
+  display: flex;
+  align-items: center;
+  /* Tight on purpose: every pixel here is a pixel the name is not shrunk by. */
+  gap: 6px;
+  padding: 0 8px;
+  cursor: grab;
+  user-select: none;
+}
+
+/* Outside the highlight someone has put over the canvas. Faded rather than
+   hidden, and still clickable: on a canvas other people are editing live, a
+   person who vanishes reads as a person who was deleted. The transition is what
+   makes it read as attention moving rather than the canvas repainting. */
+.ft-node,
+.ft-junction,
+.react-flow__edge {
+  transition: opacity 0.16s ease;
+}
+
+.ft-node--dimmed,
+.ft-junction--dimmed {
+  opacity: 0.22;
+}
+
+.react-flow__edge.ft-edge--dimmed {
+  opacity: 0.16;
+}
+
+.ft-node-selected-ring {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  right: -6px;
+  bottom: -6px;
+  border: 2.5px dashed #c9a227;
+  border-radius: 15px;
+  pointer-events: none;
+}
+
+.ft-node-avatar {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 7px;
+  border: 1.5px solid #2b2b2b;
+  background: repeating-linear-gradient(45deg, #e9e9e4, #e9e9e4 4px, #f6f6f2 4px, #f6f6f2 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ft-script);
+  font-size: 13px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-node-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The name over two lines: given names above, the surname below. Halving the
+   width each line has to cover is what lets the node show a name in full
+   without growing wider. */
+.ft-node-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ft-node-name-first,
+.ft-node-name-last {
+  font-family: var(--ft-script);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Both lines get their size from PersonNode, which shrinks a long name to fit
+   the node rather than letting it trail off — the ellipsis here is the last
+   resort, for a name too long to shrink to. */
+.ft-node-name-first {
+  color: #555049;
+}
+
+.ft-node-name-last {
+  color: #2b2b2b;
+}
+
+.ft-node-dates {
+  font-family: var(--ft-mono);
+  font-size: 9px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-chip {
+  cursor: pointer;
+  position: absolute;
+  border: 2px solid #2b2b2b;
+  border-radius: 18px;
+  padding: 4px 11px;
+  background: #fff;
+  font-family: var(--ft-script);
+  font-size: 13px;
+  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.1);
+  white-space: nowrap;
+}
+
+.ft-chip--parent {
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, calc(-100% - 9px));
+}
+
+.ft-chip--child {
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 9px);
+}
+
+.ft-chip--spouse {
+  top: 50%;
+  left: 100%;
+  transform: translate(9px, -50%);
+}
+
+.ft-chip--sibling {
+  top: 50%;
+  left: 0;
+  transform: translate(calc(-100% - 9px), -50%);
+}
+
+.ft-chip--remove {
+  top: 0;
+  right: 0;
+  padding: 4px 8px;
+  color: #a23b3b;
+  border-color: #a23b3b;
+  transform: translate(calc(100% + 9px), calc(-100% - 9px));
+}
+
+/* "new" and "existing", standing where ＋ parent or ＋ child stood. The pair is
+   placed as one thing, the way the chip it replaces was, and the two pills
+   inside it give up the placement .ft-chip would have given each of them.
+
+   Together they are narrower than the person box (140px), which is what keeps
+   the pair above a person clear of the ⌫ at that corner. */
+.ft-chip-choice {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+}
+
+.ft-chip-choice--parent {
+  top: 0;
+  transform: translate(-50%, calc(-100% - 9px));
+}
+
+.ft-chip-choice--child {
+  top: 100%;
+  transform: translate(-50%, 9px);
+}
+
+.ft-chip-choice .ft-chip {
+  position: static;
+}
+
+/* Being answered: the editor is waiting for somebody to be picked. The same
+   gold as the option that is on in the hint note. */
+.ft-chip--active {
+  background: var(--ft-gold);
+  border-color: var(--ft-gold-deep);
+}
+
+/* Nobody in the tree could be picked. Kept legible, like every locked control
+   here, so it reads as a later step rather than as something broken. */
+.ft-chip--locked,
+.ft-chip--locked:hover,
+.ft-chip--locked:active {
+  cursor: default;
+  opacity: 0.45;
+  box-shadow: none;
+  translate: none;
+}
+
+/* The marker between two parents. No border and no background on purpose: the
+   couple's line stops either side of it, and the paper reads through the middle. */
+.ft-junction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  cursor: default;
+  user-select: none;
+}
+
+/* Outlined and transparent: `currentColor` is what the stroke follows, so the
+   modifiers below only have to say what colour the mark is drawn in. */
+.ft-junction-glyph {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  color: #2b2b2b;
+}
+
+/* A marriage that ended is dashed on the line, and the mark is drawn with the same
+   dash — off the same registry entry — so there is no rule for it here. */
+
+/* Co-parents with no recorded union: their children still fork from one point,
+   but nothing here claims a romance the tree does not record. Drawn smaller and
+   lighter so the couples carry the canvas and this sits under them. */
+.ft-junction--coparents .ft-junction-glyph {
+  color: var(--ft-ink-soft);
+  transform: scale(0.62);
+}
+
+.ft-handle {
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  opacity: 0 !important;
+}
+
+.react-flow__controls {
+  border: 2.5px solid #2b2b2b;
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 rgba(43, 43, 43, 0.14);
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  border: none;
+  border-bottom: 1.5px solid #2b2b2b;
+  background: #fff;
+}
+
+.react-flow__controls-button:last-child {
+  border-bottom: none;
+}
+
+.react-flow__controls-button:hover {
+  background: #f1efe8;
+}
+
+.react-flow__controls-button svg {
+  fill: #2b2b2b;
+}
+
+.ft-controls-button--active,
+.ft-controls-button--active:hover {
+  background: #f2c14e;
+}
+
+/* ── The foot of the canvas ───────────────────────────────────── */
+
+/* React Flow's bottom-centre panel, which does the placing, holding the parents
+   note over the command bar. In both shells.
+
+   The panel is placed at `left: 50%`, and a box placed that way is shrunk to fit
+   the half of the canvas to its right, which would wrap a note long before it
+   reached an edge. So it is as wide as what is in it, up to the canvas less a
+   strip either side: the gutter, and on the right the zoom controls, which
+   stand beside the note and not under it. 54px is the controls' own width,
+   their margin and a gap.
+
+   The panel lets presses through, so the paper either side of a bar narrower
+   than its note is still paper; the two things in it take them back. */
+.react-flow__panel.ft-dock {
+  width: max-content;
+  max-width: calc(100% - 108px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.ft-dock > * {
+  pointer-events: auto;
+  /* Not the canvas's grabbing hand: nothing here can be dragged. */
+  cursor: default;
+}
+
+.ft-command-bar {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 2.5px solid #2b2b2b;
+  border-radius: 15px;
+  background: #fff;
+  padding: 7px 9px;
+  box-shadow: 3px 3px 0 rgba(43, 43, 43, 0.14);
+}
+
+.ft-command-item {
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ft-ink);
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+}
+
+@media (hover: hover) {
+  .ft-command-item:not(.ft-command-item--primary):hover {
+    background: #f1efe8;
+  }
+}
+
+.ft-command-item--primary {
+  padding: 6px 12px;
+  background: #f2c14e;
+  border: 2px solid #2b2b2b;
+}
+
+.ft-command-divider {
+  width: 2px;
+  height: 22px;
+  background: #cfcfc7;
+  margin: 0 3px;
+}
+
+.ft-command-zoom-pct {
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  color: #6a6a63;
+  min-width: 38px;
+  text-align: center;
+}
+
+/* Nowhere to go from here: previous before the first step and at the first
+   family, next at the last. Kept legible and in its place, like every locked
+   control here, so the arrows never move under a thumb. Spelled with both
+   classes to outrank the hover wash above. */
+.ft-command-item.ft-command-item--locked,
+.ft-command-item.ft-command-item--locked:hover,
+.ft-command-item.ft-command-item--locked:active {
+  cursor: default;
+  opacity: 0.45;
+  background: transparent;
+  translate: none;
+}
+
+/* The arrows through the bottom families, and where they stand. Quiet text
+   actions in the bar's own hand: nothing here is gold, so ＋ Person is still the
+   one main action beside them. */
+.ft-family-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The sidebar toggle's glyphs, at a size that reads as a control on its own. */
+.ft-family-arrow {
+  position: relative;
+  min-width: 30px;
+  font-size: 19px;
+  line-height: 1;
+  text-align: center;
+  padding: 6px 9px 8px;
+}
+
+/* A count, so it is typed. Wide enough for the longest thing it says ("above
+   12 of 34": fourteen characters and the tracking between them), so the arrows
+   either side stand still whatever it reads. */
+.ft-family-position {
+  position: relative;
+  min-width: calc(14ch + 14 * 0.04em);
+  box-sizing: content-box;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ft-ink-soft);
+  padding: 6px 6px;
+}
+
+.ft-command-item.ft-family-position {
+  color: var(--ft-ink);
+}
+
+/* A finger. The bar is drawn no taller than it was, and each arrow and the
+   position still take a press 44px tall and, for the arrows, as wide: the grab
+   handle's trick, where the part a thumb can hit is bigger than the part drawn. */
+@media (pointer: coarse) {
+  .ft-family-arrow {
+    min-width: 44px;
+  }
+
+  .ft-family-arrow::after,
+  .ft-command-item.ft-family-position::after {
+    content: '';
+    position: absolute;
+    inset: -7px 0;
+  }
+
+  /* The position is set smaller than the arrows, so it has further to reach. */
+  .ft-command-item.ft-family-position::after {
+    inset: -9px 0;
+  }
+}
+
+/* The phone's bar: the same bar drawn slimmer and nearer the edge, so it takes
+   as little of the canvas as it can. With the sheet open on somebody the canvas
+   is barely taller than their box, and the chips round it — ＋ child, directly
+   below — need what room there is. The press is still 44px; only the ink is
+   less. It keeps the bar's raised shadow: it is the same sheet, at the same height. */
+.react-flow__panel.ft-dock--phone {
+  margin-bottom: 6px;
+}
+
+.ft-dock--phone .ft-command-bar {
+  border-width: 2px;
+  border-radius: 12px;
+  padding: 2px 6px;
+}
+
+.ft-dock--phone .ft-family-arrow {
+  padding: 3px 9px 5px;
+}
+
+.ft-dock--phone .ft-family-position {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+@media (pointer: coarse) {
+  .ft-dock--phone .ft-family-arrow::after {
+    inset: -9px 0;
+  }
+
+  /* Up more than down. The sheet's handle is directly beneath the position,
+     and a touch within a few pixels of it is given to the handle whatever is
+     drawn over the gap, so the room for a 44px press is found above. */
+  .ft-dock--phone .ft-command-item.ft-family-position::after {
+    inset: -14px 0 -6px;
+  }
+}
+
+/* ── The parents note ─────────────────────────────────────────── */
+
+/* Whose children the parents of the family on screen are, standing on the bar.
+   A small sheet of paper, inked and solid like the search field: the gold wash
+   and the dashes belong to the hint note, which says something and does
+   nothing, and the names in this one are pressed. */
+.ft-parents-note {
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--ft-ink);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  background: #fdfdfb;
+  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.12);
+  padding: 4px 11px 5px;
+}
+
+/* A sentence, like a line of a person's entry: the words in the softer ink and
+   the names in ink, so who it is about is what the eye lands on. A sentence too
+   long for the note runs on to another line rather than cut a name short, and
+   hangs: the lines it runs on to are set in, so where each sentence starts
+   still reads at a glance. */
+.ft-parents-note-line {
+  margin: 0;
+  min-width: 0;
+  padding-left: 0.9em;
+  text-indent: -0.9em;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ft-ink-soft);
+  /* The dock centres what it holds; a sentence that hangs reads from the left. */
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.ft-parents-note-line + .ft-parents-note-line {
+  margin-top: 3px;
+}
+
+/* A name and the comma after it, kept whole: the line breaks either side of it
+   and not inside it. A name longer than the note itself is the one thing that
+   breaks, between its own words, and still is not cut. */
+.ft-parents-note-unit {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A box of its own, so a press on it is as tall as its line; see below. */
+.ft-parents-note-name {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--ft-ink);
+}
+
+/* A name that goes somewhere: the dotted rule a relative's name has in a
+   person's entry. The parent's own name is only being said, and has none. */
+.ft-parents-note-name--up {
+  cursor: pointer;
+}
+
+.ft-parents-note-name--up .ft-parents-note-label {
+  border-bottom: 1.5px dotted var(--ft-ink-soft);
+}
+
+/* Still dotted under the pointer: a solid rule says the words can be changed.
+   It darkens the way a blank's does, and not to gold, which this note has none of. */
+@media (hover: hover) {
+  .ft-parents-note-name--up:hover .ft-parents-note-label {
+    border-bottom-color: var(--ft-ink);
+  }
+}
+
+/* A finger. Lines a little more open than for a pointer, and a name takes the
+   whole height of its line: a press as tall as can be had without the note
+   standing tall over the canvas, and two names never share a strip of it. */
+@media (pointer: coarse) {
+  .ft-parents-note-line {
+    font-size: 16px;
+    line-height: 28px;
+  }
+}
+
+/* Said to a screen reader and drawn for nobody: where a step landed. */
+.ft-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ft-hint {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-family: var(--ft-script);
+  font-size: 13px;
+  background: #fff7d6;
+  border: 2px dashed #c9a227;
+  border-radius: 10px;
+  padding: 6px 10px;
+  color: #5a4d18;
+  line-height: 1.35;
+  pointer-events: none;
+  max-width: 200px;
+}
+
+/* ── The top of the canvas ────────────────────────────────────── */
+
+/* The line the highlight toolbar stands on. On a wide screen the search box is
+   on that line too, at its left end, and the ::before is its stand-in: the box's
+   width and its field's height. So the toolbar sits level with the field while
+   there is room beside it, and wraps to a line of its own directly underneath
+   the moment there is not — at any canvas width and for labels of any length,
+   with nothing measured in script.
+
+   The box itself is placed by .ft-search below and none of this moves it. Its
+   two sizes are written out there and here; highlight.spec.ts fails if they
+   drift apart.
+
+   The line lets clicks through, so the gap between the two is still paper. Its
+   z-index is React Flow's panels' own: level with them and later in the
+   document, so the toolbar is over the zoom controls where a short canvas pushes
+   the two together, and under the list of search results (6). */
+.ft-canvas-top {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  pointer-events: none;
+}
+
+.ft-canvas-top--beside-search::before {
+  content: '';
+  flex: none;
+  width: 260px;
+  /* .ft-search's cap, measured from this line's ends rather than the canvas's. */
+  max-width: calc(100% - 200px);
+  height: 50px;
+  margin-right: auto;
+}
+
+/* The highlight toolbar: one option per reading, in a row. A control, so it is
+   inked and solid on paper like the search field beside it — the gold wash and
+   the dashes belong to the hint note, which says something and does nothing. */
+.ft-highlight {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 2px solid var(--ft-ink);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  background: #fdfdfb;
+  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.12);
+  pointer-events: auto;
+  /* Not the canvas's grabbing hand: nothing here can be dragged. */
+  cursor: default;
+}
+
+/* Quiet words until one is on, the way the command bar's are. The border is
+   there from the start, clear, so turning a reading on moves nothing. */
+.ft-highlight-option {
+  position: relative;
+  flex: none;
+  cursor: pointer;
+  font-family: var(--ft-script);
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+  border: 1.5px solid transparent;
+  border-radius: 7px 5px 8px 6px / 5px 8px 6px 7px;
+  padding: 2px 9px;
+}
+
+/* A side is named off a parent, and a parent can be called anything. These are
+   the options that give way — to a width of their own first, so one long name
+   does not widen the row, and then to the canvas, so the row never wraps or
+   runs off it. "Immediate family" is always said in full. */
+.ft-highlight-option--side {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 10.5em;
+}
+
+/* The cut is made here and not on the option, which has to stay unclipped for
+   the focus ring and for the part of it a thumb can hit, below. */
+.ft-highlight-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .ft-highlight-option:not(.ft-highlight-option--active):hover {
+    background: #f1efe8;
+  }
+}
+
+/* The gold the selection ring is drawn in: one colour for "this is what you
+   pointed at" across the canvas. */
+.ft-highlight-option--active {
+  background: var(--ft-gold);
+  border-color: var(--ft-gold-deep);
+}
+
+/* A finger. The row is drawn no taller than it has to be, and each option
+   still takes a press 44px tall: the grab handle's trick, where the part a
+   thumb can hit is bigger than the part that is drawn. */
+@media (pointer: coarse) {
+  .ft-highlight-option {
+    padding: 5px 10px;
+    font-size: 15px;
+  }
+
+  .ft-highlight-option::after {
+    content: '';
+    position: absolute;
+    inset: -7px -1px;
+  }
+}
+
+/* The hint note while a relative is being chosen: what the canvas is waiting
+   for, why the last click recorded nothing, and the way out. It keeps the
+   note's paper and dashed border — same slot, same hand — and takes its pointer
+   events back, which .ft-hint gives away. */
+.ft-picking {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: auto;
+  max-width: 190px;
+}
+
+.ft-picking-title {
+  font-family: var(--ft-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6f6226;
+}
+
+.ft-picking-words {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ft-picking-refusal {
+  border-top: 1.5px dashed var(--ft-gold-deep);
+  padding-top: 4px;
+  color: var(--ft-ink);
+}
+
+/* Over the canvas the way out is a quiet typed link. */
+.ft-picking-cancel {
+  cursor: pointer;
+  align-self: flex-start;
+  font-family: var(--ft-mono);
+  font-size: 10px;
+  color: #6a6a63;
+  padding-top: 1px;
+}
+
+.ft-picking-cancel:hover {
+  color: var(--ft-ink);
+}
+
+/* In the sheet it leads the search box rather than floating over the canvas,
+   and keeps its paper so it still reads as the note. The way out stands beside
+   the words as a button a thumb can hit: there is no Escape key on a phone, so
+   here it is the only one. */
+.ft-picking--sheet {
+  position: static;
+  max-width: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  text-align: left;
+}
+
+.ft-picking--sheet .ft-picking-words {
+  flex: 1;
+}
+
+.ft-picking--sheet .ft-picking-cancel {
+  align-self: center;
+  flex: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  border: 2px dashed #b4b4ac;
+  border-radius: 10px;
+  background: #fff;
+  padding: 0 14px;
+  /* A button here, so it is written by hand like every other button. */
+  font-family: var(--ft-script);
+  font-size: 15px;
+  color: var(--ft-ink);
+}
+
+/* ── The search box, over the canvas ──────────────────────────── */
+
+/* Top-left, because .ft-hint owns top-right and a 260px box beside a 200px note
+   does not fit a canvas with the sidebar open at the layout boundary — hence the
+   max-width, which is the note's width and both margins taken off.
+
+   The z-index is not decoration: .react-flow__panel is z-index 5 and .react-flow
+   opens no stacking context of its own, so the command bar and the zoom controls
+   would otherwise paint straight over this list. */
+.ft-search {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 6;
+  width: 260px;
+  max-width: calc(100% - 232px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* .ft-canvas turns touch actions off so a drag pans the paper; inside the box
+     a drag is selecting text. */
+  touch-action: auto;
+}
+
+/* The frame is on the wrapper rather than the input, so the ⌕ and the ✕ stand
+   inside it. .ft-input would put the border, padding and white ground on the
+   field itself and they would have to be taken off again. */
+.ft-search-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 2px solid #2b2b2b;
+  border-radius: 9px 7px 10px 8px / 7px 10px 8px 9px;
+  background: #fdfdfb;
+  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.12);
+  padding: 0 9px;
+}
+
+/* .ft-root input drops every focus ring in the app, so a box whose whole point
+   is being reachable from the keyboard has to draw its own — otherwise pressing
+   / does something invisible. */
+.ft-search-field:focus-within {
+  border-color: #c9a227;
+  box-shadow: 2px 2px 0 rgba(201, 162, 39, 0.25);
+}
+
+.ft-search-glyph {
+  flex: none;
+  font-family: var(--ft-mono);
+  font-size: 13px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 9px 0;
+}
+
+.ft-search-clear {
+  cursor: pointer;
+  flex: none;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  color: var(--ft-ink-soft);
+  /* Room to land on; the margin hands the same space back to the field. */
+  padding: 8px;
+  margin: -8px -6px -8px 0;
+}
+
+.ft-search-clear:hover {
+  color: var(--ft-ink);
+}
+
+/* Tall enough for a full list of SEARCH_LIMIT rows, and no taller: .ft-canvas is
+   overflow:hidden, so a list long enough to leave the canvas is a list with rows
+   nobody can reach. In a short window it scrolls rather than being cut off. */
+.ft-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border: 2px solid #2b2b2b;
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  background: #fdfdfb;
+  box-shadow: 3px 3px 0 rgba(43, 43, 43, 0.12);
+  max-height: min(420px, calc(100% - 80px));
+  overflow: auto;
+  padding: 7px;
+}
+
+.ft-search-head {
+  font-family: var(--ft-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ft-ink-soft);
+  padding: 1px 3px 3px;
+}
+
+.ft-search-row {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  border: 2px solid #2b2b2b;
+  border-radius: 9px;
+  background: #fff;
+  padding: 8px 10px;
+}
+
+/* The gold the selection ring and the highlight options are drawn in: one colour
+   for "this is the one" across the whole canvas. */
+.ft-search-row--active {
+  background: #f2c14e;
+  border-color: #c9a227;
+}
+
+/* The small lines under the name go muddy in grey on the gold; tinted from it
+   they stay readable. */
+.ft-search-row--active .ft-search-alias,
+.ft-search-row--active .ft-search-detail,
+.ft-search-row--active .ft-search-approx {
+  color: #5a4d18;
+}
+
+.ft-search-lines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ft-search-name {
+  font-family: var(--ft-script);
+  font-size: 15px;
+  color: #2b2b2b;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An underline rather than bold or <mark>: bold in Gaegu barely reads, and the
+   browser's own mark yellow fights the accent. */
+.ft-search-hit {
+  box-shadow: inset 0 -0.35em 0 rgba(242, 193, 78, 0.6);
+  border-radius: 2px;
+}
+
+/* On the gold row the gold mark disappears, so there it is drawn in ink. */
+.ft-search-row--active .ft-search-hit {
+  box-shadow: inset 0 -0.14em 0 rgba(43, 43, 43, 0.55);
+}
+
+.ft-search-alias {
+  font-family: var(--ft-mono);
+  font-size: 10px;
+  font-style: italic;
+  line-height: 1.3;
+  color: var(--ft-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ft-search-detail {
+  font-family: var(--ft-mono);
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--ft-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ft-search-approx {
+  margin-left: auto;
+  flex: none;
+  font-family: var(--ft-mono);
+  font-size: 12px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-search-empty {
+  font-family: var(--ft-script);
+  font-size: 15px;
+  color: var(--ft-ink-soft);
+  padding: 4px;
+}
+
+.ft-search-more {
+  font-family: var(--ft-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ft-ink-soft);
+  padding: 3px;
+}
+
+/* In the sheet it is a field above the members list, not a note over the paper:
+   no corner to sit in, and the list below is where its answers appear. */
+.ft-search--sheet {
+  position: static;
+  z-index: auto;
+  width: auto;
+  max-width: none;
+  margin-top: 11px;
+}
+
+.ft-sidebar {
+  flex: none;
+  position: relative;
+  display: flex;
+  border-right: 2.5px solid #2b2b2b;
+  background: #fdfdfb;
+  overflow: hidden;
+  transition: width 0.18s ease;
+}
+
+.ft-sidebar--open {
+  width: 320px;
+}
+
+.ft-sidebar--collapsed {
+  width: 28px;
+}
+
+.ft-sidebar-toggle {
+  cursor: pointer;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  transform: translateX(50%);
+  width: 24px;
+  height: 24px;
+  border: 2px solid #2b2b2b;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-family: var(--ft-mono);
+  color: #2b2b2b;
+  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.12);
+  /* Above the panel's sticky header, which is 1. */
+  z-index: 2;
+}
+
+.ft-sidebar-content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 18px 16px;
+}
+
+.ft-sidebar-empty {
+  margin-top: 40px;
+  text-align: center;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  color: var(--ft-ink-soft);
+  padding: 0 12px;
+}
+
+/* A form, so it reads from the left: each label sits over the start of its own
+   field, where the eye already is, rather than over the middle of it. */
+/* A person's entry: a few sentences about them rather than a form. The rules
+   for what is in it — the blanks, the clauses, the three underlines — are
+   further down, under "A person's entry". */
+.ft-edit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+/* The photo, the name and its sign, and ✕. From the top, so a name that wraps
+   to a second line grows downwards and leaves the photo and ✕ where they were. */
+.ft-edit-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+/* In the sidebar the header stays put while the panel scrolls under it, for
+   two reasons: ✕ is always within reach, and the collapse toggle stands in
+   this same corner — with nothing opaque behind it, whatever row scrolled past
+   went under it. The right padding is the toggle's room, so the two never
+   share a spot. */
+.ft-sidebar .ft-edit-header {
+  position: sticky;
+  top: -18px;
+  z-index: 1;
+  margin: -18px -16px 0;
+  padding: 16px 44px 8px 16px;
+  background: #fdfdfb;
+}
+
+/* The padding is the room to land on; the margin hands it back to the row, so
+   the glyph still sits in the corner. */
+.ft-edit-close {
+  cursor: pointer;
+  flex: none;
+  font-family: var(--ft-mono);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ft-ink-soft);
+  border-radius: 7px;
+  padding: 9px 10px;
+  margin: -2px -10px -9px 0;
+}
+
+.ft-edit-close:hover {
+  color: var(--ft-ink);
+  background: #f1efe8;
+}
+
+.ft-edit-photo {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
+  border: 2px dashed #b4b4ac;
+  background: repeating-linear-gradient(45deg, #e9e9e4, #e9e9e4 4px, #f6f6f2 4px, #f6f6f2 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-family: var(--ft-script);
+  font-size: 17px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-edit-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Last in the entry and set a little apart from it: the one control here that
+   takes someone off the canvas. As wide as its words, not the panel: a red
+   bar across the foot of every person is louder than a way out should be. */
+.ft-edit-remove {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 7px 12px;
+  color: var(--ft-danger);
+}
+
+.ft-sheet {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+  max-height: 70dvh;
+  border-top: 2.5px solid #2b2b2b;
+  background: #fdfdfb;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -4px 0 rgba(43, 43, 43, 0.06);
+  padding: 10px 16px max(18px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ft-sheet-handle {
+  position: relative;
+  flex: none;
+  cursor: pointer;
+  width: 44px;
+  height: 5px;
+  border-radius: 5px;
+  background: #b8b6ad;
+  margin: 2px auto 12px;
+}
+
+/* The bar is 5px tall; this is the part a thumb can actually hit. */
+.ft-sheet-handle::after {
+  content: '';
+  position: absolute;
+  inset: -12px -24px;
+}
+
+.ft-sheet-actions {
+  display: flex;
+  gap: 9px;
+}
+
+.ft-sheet-add {
+  cursor: pointer;
+  flex: 1;
+  border: 2.5px solid #2b2b2b;
+  border-radius: 11px;
+  background: #f2c14e;
+  padding: 12px;
+  text-align: center;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.12);
+}
+
+.ft-sheet-menu {
+  cursor: pointer;
+  border: 2.5px solid #2b2b2b;
+  border-radius: 11px;
+  background: #fff;
+  padding: 12px 16px;
+  font-family: var(--ft-script);
+  font-size: 16px;
+}
+
+.ft-sel-card {
+  border: 2px solid #2b2b2b;
+  border-radius: 12px;
+  background: #fff;
+  padding: 11px 13px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 12px;
+}
+
+.ft-sel-avatar {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 8px;
+  border: 2px solid #2b2b2b;
+  background: repeating-linear-gradient(45deg, #e9e9e4, #e9e9e4 4px, #f6f6f2 4px, #f6f6f2 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ft-script);
+  font-size: 14px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-sheet-btn {
+  cursor: pointer;
+  border: 2px solid #2b2b2b;
+  border-radius: 10px;
+  background: #fff;
+  padding: 11px 13px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  text-align: center;
+}
+
+@media (hover: hover) {
+  .ft-sheet-btn:hover,
+  .ft-kin-btn:hover {
+    box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.1);
+  }
+}
+
+.ft-sheet-btn--accent {
+  background: #f2c14e;
+}
+
+.ft-sheet-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ft-sheet-footer-btn {
+  cursor: pointer;
+  flex: 1;
+  border: 2px dashed #b4b4ac;
+  border-radius: 10px;
+  background: #fff;
+  padding: 10px;
+  text-align: center;
+  font-family: var(--ft-script);
+  font-size: 14px;
+  color: #6a6a63;
+}
+
+/* The sheet's answer list. Taller than it was: it used to be a list you went
+   looking for behind a button, and it is now what the search box replies with. */
+.ft-member-list {
+  margin-top: 11px;
+  border-top: 2px dashed #cfcfc7;
+  padding-top: 11px;
+  max-height: 230px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ft-member-row {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 2px solid #2b2b2b;
+  border-radius: 9px;
+  background: #fff;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.ft-member-name {
+  min-width: 0;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ft-member-dates {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--ft-mono);
+  font-size: 10px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-member-avatar {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid #2b2b2b;
+  background: repeating-linear-gradient(45deg, #e9e9e4, #e9e9e4 3px, #f6f6f2 3px, #f6f6f2 6px);
+}
+
+/* ── A person's entry ─────────────────────────────────────────────────────
+   The details panel reads as a few sentences — who they are, when they lived,
+   whose child, sibling, partner and parent they are — and is changed where it
+   stands. Three underlines are the whole of how:
+
+     solid    something to change: a blank to type in, or the words in front
+              of a list of relatives, which open it
+     dotted   a relative's name, which goes to them
+     dashed   something nobody has recorded yet
+
+   The sentence is set in the soft ink and what is recorded in it — a name, a
+   date — in the full one, so the facts are what the eye lands on. */
+
+/* A blank: text edited where it stands. The value is laid out twice in one
+   grid cell — once unseen, by ::after, to give the cell its size, and once as
+   the field that fills it — because a field cannot size itself to its own
+   text. */
+.ft-blank {
+  display: inline-grid;
+  max-width: 100%;
+  vertical-align: baseline;
+  line-height: 1.25;
+  color: var(--ft-ink);
+}
+
+.ft-blank-text {
+  color: var(--ft-ink);
+}
+
+.ft-blank--script {
+  font-family: var(--ft-script);
+}
+
+.ft-blank--mono {
+  font-family: var(--ft-mono);
+  font-size: 13px;
+}
+
+.ft-blank::after,
+.ft-blank > input,
+.ft-blank > textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 1.5px solid var(--ft-ink-soft);
+  /* The pixels on the right are the caret's: with none, the text slides a
+     pixel sideways every time the caret reaches the end of it. */
+  padding: 0 2px 1px 1px;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: pre;
+}
+
+.ft-blank::after {
+  content: attr(data-value);
+  visibility: hidden;
+}
+
+/* No width of its own, then stretched to the cell: left to itself a field
+   asks for room for twenty characters, and the cell would be sized by that
+   instead of by the value. */
+.ft-blank > input,
+.ft-blank > textarea {
+  width: 0;
+  min-width: 100%;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  resize: none;
+  overflow: hidden;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color var(--ft-press);
+}
+
+.ft-blank--multiline::after,
+.ft-blank--multiline > textarea {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A line break typed at the very end has no height until something follows
+   it, so the unseen copy always ends in a space. */
+.ft-blank--multiline::after {
+  content: attr(data-value) ' ';
+}
+
+.ft-blank--empty > input,
+.ft-blank--empty > textarea {
+  border-bottom-style: dashed;
+}
+
+/* What an empty blank says is a hint, and a hint is something said: it is in
+   the handwriting even where the value that replaces it will be typed. */
+.ft-blank--mono > input::placeholder,
+.ft-blank--mono > textarea::placeholder {
+  font-family: var(--ft-script);
+}
+
+/* The header: the name is the entry's title, and what it is also known as
+   sits under it as part of the same answer to "who is this". */
+.ft-entry-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.ft-entry-nameline {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.ft-entry-name {
+  min-width: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ft-entry-quiet {
+  font-weight: 400;
+  color: var(--ft-ink-soft);
+}
+
+/* The sign beside the name, as tall as the name's first line so the two sit
+   level however far the name wraps. For someone who may change it, it carries
+   the same solid rule every other changeable thing does; unrecorded, a dashed
+   ring stands where the sign would be. */
+.ft-entry-sex {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-family: var(--ft-mono);
+  font-size: 17px;
+  line-height: 1.15;
+  color: var(--ft-ink-soft);
+}
+
+.ft-entry-sex--pick > span {
+  border-bottom: 1.5px solid var(--ft-ink-soft);
+  padding: 0 2px;
+}
+
+.ft-entry-sex--unset > span {
+  width: 15px;
+  height: 15px;
+  border: 1.5px dashed var(--ft-ink-soft);
+  border-radius: 50%;
+  padding: 0;
+}
+
+/* A real <select>, unseen, over the sign — the login's country picker is built
+   the same way, for the same reason: the phone's own wheel, type-ahead and
+   arrow keys, with nothing here drawing a menu. */
+.ft-entry-sex-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+  /* Unseen, but still a field as far as a phone deciding whether to zoom in
+     on it is concerned. */
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* The select is invisible and .ft-root drops a select's own ring, so the sign
+   has to say where the keyboard is. */
+.ft-entry-sex--pick:has(.ft-entry-sex-select:focus-visible) {
+  outline: 2.5px dashed var(--ft-gold-deep);
+  outline-offset: 1px;
+}
+
+.ft-entry-aka {
+  margin-top: 2px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ft-ink-soft);
+}
+
+.ft-entry-nickname {
+  color: var(--ft-ink);
+}
+
+/* The sentences. One line per kind of fact, close together: they are one
+   account of one person, not a list of sections. */
+.ft-entry-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--ft-script);
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ft-ink-soft);
+}
+
+/* The word in front of a blank is part of what a pointer can land on. */
+.ft-entry-field {
+  cursor: text;
+}
+
+/* The three underlines. Each is a box of its own rather than a run of text,
+   so its rule sits the same distance under the letters whichever it is, and a
+   phrase is never broken across two lines with half an underline on each. */
+.ft-entry-handle,
+.ft-entry-hint,
+.ft-kin-name--link {
+  display: inline-block;
+  max-width: 100%;
+  cursor: pointer;
+  line-height: 1.25;
+  border-bottom: 1.5px solid var(--ft-ink-soft);
+  transition:
+    color var(--ft-press),
+    border-color var(--ft-press);
+}
+
+.ft-kin-name {
+  color: var(--ft-ink);
+}
+
+.ft-kin-name--link {
+  border-bottom-style: dotted;
+}
+
+.ft-entry-hint {
+  border-bottom-style: dashed;
+}
+
+/* Open is the one that is on, so its rule is the highlighter's. */
+.ft-entry-handle--open {
+  color: var(--ft-ink);
+  border-bottom: 2px solid var(--ft-gold-deep);
+}
+
+@media (hover: hover) {
+  .ft-entry-handle:hover,
+  .ft-entry-hint:hover {
+    color: var(--ft-ink);
+    border-bottom-color: var(--ft-ink);
+  }
+
+  .ft-entry-handle--open:hover {
+    border-bottom-color: var(--ft-gold-deep);
+  }
+
+  .ft-kin-name--link:hover {
+    color: #7a6a2f;
+    border-bottom-color: var(--ft-gold-deep);
+  }
+
+  .ft-blank > input:hover,
+  .ft-blank > textarea:hover {
+    border-bottom-color: var(--ft-ink);
+  }
+
+  .ft-entry-sex--pick:hover {
+    color: var(--ft-ink);
+    background: #f1efe8;
+  }
+
+  .ft-kin-x:hover {
+    color: var(--ft-danger);
+  }
+}
+
+/* After the hover rule, so the blank the caret is in stays gold under the
+   pointer that put it there. */
+.ft-blank > input:focus-visible,
+.ft-blank > textarea:focus-visible {
+  border-bottom-color: var(--ft-gold-deep);
+  box-shadow: 0 1px 0 var(--ft-gold-deep);
+}
+
+/* A tag inside a sentence: a relative in an open clause, or a nickname. */
+.ft-entry-pill,
+.ft-entry-aka .ft-nickname-chip {
+  margin: 2px 5px 2px 0;
+  vertical-align: middle;
+}
+
+/* A tag with nobody to unrecord has no ✕ to leave room beside. */
+.ft-entry-pill:not(:has(.ft-kin-x)) {
+  padding-right: 10px;
+}
+
+.ft-kin-x {
+  cursor: pointer;
+  flex: none;
+  font-family: var(--ft-mono);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ft-ink-soft);
+  border-radius: 6px;
+  padding: 4px 5px;
+}
+
+/* A partnership in the open clause: its kind, then who it is with. */
+.ft-kin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  margin: 3px 0;
+}
+
+/* What changes an open clause: a picker, the one gold Add, and "done". */
+.ft-entry-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 4px 0 8px;
+  animation: ft-entry-open var(--ft-press);
+}
+
+/* Set off from the rows above it by the dashed line this app rules a divider
+   with: those are the partnerships there are, this is one being added. */
+.ft-entry-edit--after-rows {
+  margin-top: 7px;
+  border-top: 2px dashed #cfcfc7;
+  padding-top: 9px;
+}
+
+@keyframes ft-entry-open {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-entry-edit {
+    animation: none;
+  }
+}
+
+/* The pickers inside a clause: the same field, set as tight as the Add beside
+   it rather than as tall as a field that has a label over it. */
+.ft-entry-who,
+.ft-kin-kind {
+  width: auto;
+  min-width: 0;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  padding-left: 9px;
+  border-radius: 8px;
+}
+
+.ft-entry-who {
+  flex: 1 1 140px;
+}
+
+.ft-kin-kind {
+  flex: 0 1 auto;
+}
+
+.ft-entry-edit .ft-kin-sub {
+  flex: 1 1 160px;
+}
+
+/* A word, underlined the way this app underlines a word that can be pressed. */
+.ft-entry-done {
+  display: inline-block;
+  margin-left: 8px;
+  cursor: pointer;
+  padding: 5px 2px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ft-ink);
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #b9b9b0;
+  text-underline-offset: 3px;
+}
+
+.ft-entry-edit .ft-entry-done {
+  margin-left: auto;
+}
+
+/* Notes are whatever the family wrote, at whatever length: the one blank that
+   takes the full width and keeps its line breaks. */
+.ft-entry-notes {
+  display: grid;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ft-blank-text.ft-entry-notes {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A finger, and a phone that zooms the whole page into any field set smaller
+   than 16px. Every field in the entry is at least that, the sentences grow
+   with them so a date is not set larger than the words around it, and the
+   lines sit further apart, because each one starts with something to press. */
+@media (pointer: coarse) {
+  .ft-entry-body {
+    gap: 5px;
+    font-size: 20px;
+    line-height: 1.5;
+  }
+
+  .ft-entry-aka {
+    font-size: 17px;
+  }
+
+  .ft-entry-edit .ft-kin-btn {
+    padding: 9px 14px;
+    font-size: 17px;
+  }
+
+  .ft-blank--mono,
+  .ft-entry-notes,
+  .ft-entry-who,
+  .ft-kin-kind {
+    font-size: 16px;
+  }
+
+  .ft-entry-pill,
+  .ft-nickname-chip {
+    padding-top: 4px;
+    padding-bottom: 4px;
+    font-size: 17px;
+  }
+
+  .ft-kin-x {
+    padding: 7px 8px;
+  }
+
+  .ft-entry-done {
+    padding: 8px 4px;
+    font-size: 17px;
+  }
+
+  .ft-entry-sex {
+    width: 36px;
+    height: 36px;
+    margin: -4px 0;
+  }
+
+  .ft-edit-close {
+    padding: 13px 14px;
+    margin: -6px -14px -13px 0;
+  }
+
+  .ft-edit-remove {
+    padding: 10px 14px;
+  }
+}
+
+.ft-kin-btn {
+  cursor: pointer;
+  flex: none;
+  border: 2px solid #2b2b2b;
+  border-radius: 9px 7px 10px 8px / 7px 10px 8px 9px;
+  background: #fff;
+  padding: 7px 10px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ft-kin-btn--accent {
+  background: #f2c14e;
+}
+
+/* The typed note where an open clause has nothing to offer: two parents
+   already recorded, or no parent yet for a sibling to share. */
+.ft-kin-sub {
+  text-align: left;
+  font-family: var(--ft-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--ft-ink-soft);
+  text-transform: uppercase;
+}

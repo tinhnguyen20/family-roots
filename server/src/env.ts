@@ -1,0 +1,90 @@
+import 'dotenv/config'
+
+function required(name: string): string {
+  const v = process.env[name]
+  if (!v) throw new Error(`Missing required env var: ${name}`)
+  return v
+}
+
+/** A tuning knob: the default stands unless the var is set to a real number. */
+function num(name: string, fallback: number): number {
+  const raw = process.env[name]
+  if (raw === undefined || raw === '') return fallback
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(`${name} must be a non-negative number, got: ${raw}`)
+  }
+  return parsed
+}
+
+export const env = {
+  port: Number(process.env.PORT ?? 4000),
+  clientOrigin: required('CLIENT_ORIGIN'),
+  databaseUrl: required('DATABASE_URL'),
+  // Not required(): a missing Redis degrades to single-instance behavior
+  // (see ws/redisRelay.ts) rather than refusing to boot, so local dev works
+  // with Redis stopped.
+  redisUrl: process.env.REDIS_URL ?? 'redis://127.0.0.1:6379',
+  jwtAccessSecret: required('JWT_ACCESS_SECRET'),
+  jwtRefreshSecret: required('JWT_REFRESH_SECRET'),
+  accessTokenTtlSeconds: 60 * 60,
+  refreshTokenTtlDays: 30,
+  twilioAccountSid: required('TWILIO_ACCOUNT_SID'),
+  twilioAuthToken: required('TWILIO_AUTH_TOKEN'),
+  twilioVerifyServiceSid: required('TWILIO_VERIFY_SERVICE_SID'),
+  isProduction: process.env.NODE_ENV === 'production',
+
+  // ── Capacity knobs ──────────────────────────────────────────────
+  // Every default below is the literal the code used before it was a knob, so
+  // nothing changes until one is set. These are what to reach for when an
+  // instance is holding more than it can afford.
+
+  /** How long a room with no sockets stays resident, in case of a reconnect. */
+  roomIdleEvictMs: num('ROOM_IDLE_EVICT_MS', 3000),
+  /**
+   * Soft ceiling on rooms held at once. Each one is a whole Y.Doc plus its
+   * tombstones, so on large trees this is the instance's memory bound. Rooms
+   * with a live socket are never evicted to meet it.
+   */
+  roomMaxResident: num('ROOM_MAX_RESIDENT', 200),
+  /** Quiet period before a changed doc is written back to YjsDoc. */
+  docSaveDebounceMs: num('DOC_SAVE_DEBOUNCE_MS', 2000),
+
+  /** Pause between WAL drain cycles. */
+  walDrainIntervalMs: num('WAL_DRAIN_INTERVAL_MS', 100),
+  /** Trees drained concurrently per cycle. Each tree is still drained in order. */
+  walDrainTreesPerCycle: num('WAL_DRAIN_TREES_PER_CYCLE', 8),
+  /** Events drained per tree per cycle. */
+  walDrainEventsPerTree: num('WAL_DRAIN_EVENTS_PER_TREE', 50),
+  /**
+   * How long the drain lease survives without a renewal. The holder refreshes it
+   * every third of this on its own timer, so this is not a limit on how long a
+   * cycle may run — it is how long every other instance waits before taking over
+   * from a holder that died without releasing it.
+   */
+  walDrainLeaseTtlMs: num('WAL_DRAIN_LEASE_TTL_MS', 3000),
+
+  /**
+   * Largest frame a client may send. Clients mutate through REST, so what they
+   * send over the socket is a state vector, a small delta and awareness — this
+   * is generous for all three and still bounds what one frame can cost.
+   */
+  wsMaxPayloadBytes: num('WS_MAX_PAYLOAD_BYTES', 8 * 1024 * 1024),
+  /** Queued bytes past which a socket counts as behind. */
+  clientMaxBufferedBytes: num('CLIENT_MAX_BUFFERED_BYTES', 2 * 1024 * 1024),
+  /**
+   * How long it may stay behind before it is disconnected. Long enough that a
+   * big first sync draining over a slow link is not mistaken for a stuck client.
+   */
+  clientSlowGraceMs: num('CLIENT_SLOW_GRACE_MS', 10_000),
+  /** How often each socket is pinged, and re-checked for being behind. */
+  clientPingIntervalMs: num('CLIENT_PING_INTERVAL_MS', 30_000),
+  /** Unanswered pings before a socket is assumed dead and terminated. */
+  clientMaxMissedPongs: num('CLIENT_MAX_MISSED_PONGS', 2),
+  /**
+   * How long awareness changes are gathered before one frame goes out. Cursor
+   * moves from N collaborators in the same window become one broadcast each
+   * instead of N, and one Redis publish instead of N.
+   */
+  awarenessFlushMs: num('AWARENESS_FLUSH_MS', 50),
+}

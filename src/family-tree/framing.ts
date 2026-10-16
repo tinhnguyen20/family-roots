@@ -1,0 +1,76 @@
+import type { FamilyBox } from './families'
+import type { Viewport } from './types'
+
+/**
+ * Where the canvas has to stand for a family to be whole on screen.
+ *
+ * Whole means inside the canvas and under nothing that floats over it: the line
+ * along the top (search, the hint, the highlight toolbar), the bar and the note
+ * along the bottom, and the zoom controls in the bottom-right corner.
+ *
+ * Plain arithmetic. The editor measures what is covering the canvas, because
+ * only the DOM knows; this file is told, and answers with a viewport.
+ */
+
+/** How much of the canvas something floating over it takes, in screen pixels. */
+export interface Covered {
+  /** The whole width, down from the top edge. */
+  top: number
+  /** The whole width, up from the bottom edge. */
+  bottom: number
+  /** The zoom controls: in from the right edge and up from the bottom one. */
+  corner: { width: number; height: number } | null
+}
+
+interface Room {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/**
+ * Paper kept between a family and whatever bounds it. The ring round a selected
+ * person stands 6px outside their box, and a box flush against the bar reads as
+ * tucked under it.
+ */
+const MARGIN = 14
+
+/**
+ * Never in past the family's natural size: two boxes are not made to fill the
+ * screen. There is no limit the other way, because a family cut off at the edge
+ * is the thing this exists to prevent.
+ */
+const NATURAL = 1
+
+const zoomFor = (box: FamilyBox, room: Room) =>
+  Math.min(NATURAL, room.width / Math.max(box.width, 1), room.height / Math.max(box.height, 1))
+
+export function viewportShowing(
+  box: FamilyBox,
+  canvas: { width: number; height: number },
+  covered: Covered,
+): Viewport {
+  const room = (right: number, bottom: number): Room => ({
+    left: MARGIN,
+    top: covered.top + MARGIN,
+    // A canvas with no room left still has to answer with a zoom above zero.
+    width: Math.max(1, canvas.width - right - 2 * MARGIN),
+    height: Math.max(1, canvas.height - covered.top - bottom - 2 * MARGIN),
+  })
+
+  // The zoom controls take a corner, not an edge, so there are two ways round
+  // them: stand beside them and keep the height, or above them and keep the
+  // width. Whichever shows the family larger. A wide row of children wants the
+  // width; a couple over one child wants the height.
+  const beside = room(covered.corner?.width ?? 0, covered.bottom)
+  const over = room(0, Math.max(covered.bottom, covered.corner?.height ?? 0))
+  const chosen = zoomFor(box, over) > zoomFor(box, beside) ? over : beside
+
+  const zoom = zoomFor(box, chosen)
+  return {
+    x: chosen.left + (chosen.width - box.width * zoom) / 2 - box.x * zoom,
+    y: chosen.top + (chosen.height - box.height * zoom) / 2 - box.y * zoom,
+    zoom,
+  }
+}

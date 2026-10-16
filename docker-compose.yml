@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: family_roots
+      POSTGRES_PASSWORD: family_roots
+      POSTGRES_DB: family_roots
+    ports:
+      - '5433:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U family_roots']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    profiles: [prod]
+    build: ./server
+    restart: unless-stopped
+    env_file: ./server/.env
+    environment:
+      DATABASE_URL: postgresql://family_roots:family_roots@postgres:5432/family_roots
+      REDIS_URL: redis://redis:6379
+      CLIENT_ORIGIN: http://localhost:5183
+      NODE_ENV: development
+    ports:
+      - '4000:4000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: sh -c "npx prisma migrate deploy && node dist/index.js"
+
+  web:
+    profiles: [prod]
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: http://localhost:4000/api
+        VITE_MODE: development
+    restart: unless-stopped
+    ports:
+      - '5183:5183'
+    depends_on:
+      - server
+
+volumes:
+  postgres-data:

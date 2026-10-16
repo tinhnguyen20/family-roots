@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TreeRole {
+  VIEWER
+  COMMENTER
+  EDITOR
+  ADMIN
+}
+
+enum EdgeKind {
+  /// Every edge written before unions existed. Backfilled to UNION; kept because
+  /// Postgres cannot drop an enum value, and nothing writes it any more.
+  SPOUSE
+  PARENT
+  UNION
+}
+
+model User {
+  id            String         @id @default(cuid())
+  phone         String         @unique
+  name          String?
+  createdAt     DateTime       @default(now())
+  ownedTrees    FamilyTree[]   @relation("TreeOwner")
+  memberships   TreeMember[]
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model FamilyTree {
+  id        String         @id @default(cuid())
+  name      String
+  ownerId   String
+  owner     User           @relation("TreeOwner", fields: [ownerId], references: [id])
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  persons   Person[]
+  edges     RelationEdge[]
+  members   TreeMember[]
+  invites   TreeInvite[]
+  events    EventLog[]
+  yjsDoc    YjsDoc?
+}
+
+model Person {
+  id        String     @id @default(cuid())
+  treeId    String
+  tree      FamilyTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  name      String
+  /// Other names this person goes by — nicknames, pet names, "also known as".
+  nicknames String[]   @default([])
+  birth     String     @default("")
+  death     String     @default("")
+  notes     String     @default("")
+  photoUrl  String     @default("")
+  /// '', 'female' or 'male'. Deliberately a string, not an enum: the client owns
+  /// the vocabulary and the server never branches on the value — the same bargain
+  /// RelationEdge.unionKind makes.
+  sex       String     @default("")
+  x         Float      @default(0)
+  y         Float      @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  edgesFrom RelationEdge[] @relation("EdgeFrom")
+  edgesTo   RelationEdge[] @relation("EdgeTo")
+
+  @@index([treeId])
+}
+
+model RelationEdge {
+  id     String     @id @default(cuid())
+  treeId String
+  tree   FamilyTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  fromId String
+  from   Person     @relation("EdgeFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId   String
+  to     Person     @relation("EdgeTo", fields: [toId], references: [id], onDelete: Cascade)
+  kind   EdgeKind
+  /// Which kind of union, when kind is UNION. Deliberately a string, not an enum:
+  /// the client owns the set of kinds, so adding one needs no migration here and
+  /// the server never branches on the value.
+  unionKind String?
+  since     String?
+  until     String?
+
+  @@index([treeId])
+  @@unique([fromId, toId, kind])
+}
+
+model TreeMember {
+  id       String     @id @default(cuid())
+  treeId   String
+  tree     FamilyTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     TreeRole
+  joinedAt DateTime   @default(now())
+
+  @@unique([treeId, userId])
+  @@index([userId])
+}
+
+model TreeInvite {
+  id        String     @id @default(cuid())
+  treeId    String
+  tree      FamilyTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  token     String     @unique
+  role      TreeRole
+  createdAt DateTime   @default(now())
+  expiresAt DateTime?
+
+  @@index([treeId])
+}
+
+enum EventKind {
+  PERSON_CREATE
+  PERSON_UPDATE
+  PERSON_DELETE
+  EDGE_CREATE
+  EDGE_UPDATE
+  EDGE_DELETE
+  TREE_RENAME
+  PERSON_POSITIONS_UPDATE
+}
+
+enum EventStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+model EventLog {
+  id          String      @id @default(cuid())
+  treeId      String
+  tree        FamilyTree  @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  actorId     String
+  kind        EventKind
+  payload     Json
+  status      EventStatus @default(PENDING)
+  processedAt DateTime?
+  failReason  String?
+  createdAt   DateTime    @default(now())
+
+  @@index([status, createdAt])
+  @@index([treeId, status])
+}
+
+model YjsDoc {
+  treeId    String     @id
+  tree      FamilyTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  state     Bytes
+  updatedAt DateTime   @updatedAt
+}

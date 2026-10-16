@@ -1,0 +1,56 @@
+{
+  "_readme": [
+    "The single source of truth for local test data.",
+    "Nothing here is hardcoded anywhere else: the dev-login route, the DEV-only",
+    "login buttons and `npm run seed` (in server/) all read this file.",
+    "Edit a phone or add a user here and every one of them follows.",
+    "Not shipped to production: the file is outside the server image, the",
+    "dev-login route 404s when NODE_ENV=production, and the client folds its",
+    "export to [] outside DEV so the bundler drops it. See README."
+  ],
+
+  "users": [
+    {
+      "key": "primary",
+      "phone": "+15550000000",
+      "name": "Dev User",
+      "label": "Dev User"
+    },
+    {
+      "key": "collaborator",
+      "phone": "+15550000001",
+      "name": "Collab User",
+      "label": "Collab User"
+    }
+  ],
+
+  "trees": [
+    {
+      "id": "seedtree0000000000000000",
+      "name": "Hoang Family (seed)",
+      "ownerKey": "primary",
+      "members": [
+        { "userKey": "primary", "role": "ADMIN" },
+        { "userKey": "collaborator", "role": "EDITOR" }
+      ],
+      "persons": [
+        { "id": "seedperson00000000000ada", "name": "Ada Hoang", "birth": "1938", "notes": "Seeded matriarch.", "x": 120, "y": 60 },
+        { "id": "seedperson00000000000bao", "name": "Bao Hoang", "birth": "1935", "death": "2011", "x": 420, "y": 60 },
+        { "id": "seedperson00000000000chi", "name": "Chi Hoang", "birth": "1962", "x": 60, "y": 300 },
+        { "id": "seedperson00000000000dat", "name": "Dat Hoang", "birth": "1965", "x": 360, "y": 300 },
+        { "id": "seedperson00000000000eve", "name": "Eve Tran", "birth": "1966", "x": 640, "y": 300 },
+        { "id": "seedperson0000000000finn", "name": "Finn Hoang", "birth": "1994", "x": 500, "y": 540 }
+      ],
+      "edges": [
+        { "id": "seededge000000000000000a", "fromId": "seedperson00000000000ada", "toId": "seedperson00000000000bao", "kind": "UNION", "unionKind": "marriage" },
+        { "id": "seededge000000000000000b", "fromId": "seedperson00000000000ada", "toId": "seedperson00000000000chi", "kind": "PARENT" },
+        { "id": "seededge000000000000000c", "fromId": "seedperson00000000000bao", "toId": "seedperson00000000000chi", "kind": "PARENT" },
+        { "id": "seededge000000000000000d", "fromId": "seedperson00000000000ada", "toId": "seedperson00000000000dat", "kind": "PARENT" },
+        { "id": "seededge000000000000000e", "fromId": "seedperson00000000000bao", "toId": "seedperson00000000000dat", "kind": "PARENT" },
+        { "id": "seededge000000000000000f", "fromId": "seedperson00000000000dat", "toId": "seedperson00000000000eve", "kind": "UNION", "unionKind": "marriage" },
+        { "id": "seededge000000000000000g", "fromId": "seedperson00000000000dat", "toId": "seedperson0000000000finn", "kind": "PARENT" },
+        { "id": "seededge000000000000000h", "fromId": "seedperson00000000000eve", "toId": "seedperson0000000000finn", "kind": "PARENT" }
+      ]
+    }
+  ]
+}

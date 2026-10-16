@@ -1,0 +1,41 @@
+import http from 'node:http'
+import express from 'express'
+import cors from 'cors'
+import cookieParser from 'cookie-parser'
+import { env } from './env.js'
+import { authRouter } from './routes/auth.js'
+import { treesRouter } from './routes/trees.js'
+import { errorHandler } from './middleware/errorHandler.js'
+import { attachWsServer } from './ws/wsServer.js'
+import { startWalDrain } from './workers/walDrain.js'
+import { prismaWalStore } from './workers/prismaWalStore.js'
+import { createRedisDrainLease } from './workers/redisDrainLease.js'
+
+const app = express()
+
+app.use(cors({ origin: env.clientOrigin, credentials: true }))
+app.use(express.json())
+app.use(cookieParser())
+
+app.get('/api/health', (_req, res) => res.json({ ok: true }))
+app.use('/api/auth', authRouter)
+app.use('/api/trees', treesRouter)
+
+app.use(errorHandler)
+
+const server = http.createServer(app)
+attachWsServer(server)
+
+// One instance drains the WAL at a time, so adding instances does not multiply
+// the work. The lease fails open, so a single instance with no Redis still drains.
+startWalDrain({
+  store: prismaWalStore,
+  lease: createRedisDrainLease({ ttlMs: env.walDrainLeaseTtlMs }),
+  intervalMs: env.walDrainIntervalMs,
+  treesPerCycle: env.walDrainTreesPerCycle,
+  eventsPerTree: env.walDrainEventsPerTree,
+})
+
+server.listen(env.port, () => {
+  console.log(`family-roots server listening on :${env.port}`)
+})

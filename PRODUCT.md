@@ -1,0 +1,151 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+Confirmed with the owner on 2026-10-06 unless a line says it was read from the
+build. "Read from the build" means the code does this today; it has not been
+confirmed as a commitment.
+
+## Platform
+
+web
+
+## Users
+
+Any family. This is a product for the general public, not a private tool for one
+household: anyone can sign up, start a tree, and bring their relatives into it.
+
+Two kinds of people use a tree:
+
+- **The person who starts it.** They name the tree, add the first people, and
+  send one invite link to the family.
+- **The relatives they invite.** They arrive by that link, holding whatever role
+  it grants, to look, fill in what they know, or correct what is wrong.
+
+Relatives mostly open it on a phone. The phone layout matters as much as the
+desktop canvas.
+
+## Product Purpose
+
+A family builds one shared tree together instead of each person keeping their
+own version of it.
+
+What success means has not been defined. See Open decisions.
+
+## Positioning
+
+Three things, all intended, that set it apart from Ancestry, MyHeritage and
+FamilySearch:
+
+- **Built together, live.** Several relatives edit the same canvas at once and
+  see each other's changes as they happen. One invite link with a role brings
+  the family in.
+- **Private to the family.** A tree is seen only by the people invited to it.
+  Nothing is public, searchable, or matched against anyone else's tree.
+- **Lineage only.** It records who descends from whom and the marriages lineage
+  runs through, and deliberately nothing else: no records research, no DNA, no
+  hints, no matching.
+
+## Operating Context
+
+The path through the product, read from the build:
+
+1. **Sign in** with a phone number and a one-time code sent by text.
+2. **Dashboard:** the trees this person belongs to, each with their role on it.
+   From here they open a tree, start a new one, change the name collaborators
+   see them by, or (as an admin) delete a tree.
+3. **New tree:** name it, pick the role the invite link grants, copy the link.
+4. **Editor:** a canvas of people joined by lines.
+   - Add a person, or add a parent, child, partner or sibling around someone.
+   - Edit a person: name, nicknames, date of birth, date of death, sex, notes.
+   - Record parents, partners and children against people already on the canvas.
+   - Search by name or nickname; highlight one person's immediate family, their
+     mother's side or their father's side.
+   - Drag people to arrange them, auto-layout, show generation guides. Nothing
+     in the editor undoes an edit.
+   - Step through the families at the bottom of the tree, one couple and their
+     children at a time: each is brought whole onto the screen and lit, with a
+     note saying whose children its parents are and a way up to that family.
+   - See who else is in the tree right now.
+
+On a wide screen the editor is a canvas with a details sidebar. On a phone the
+details and the search live in a sheet that rises from the bottom.
+
+A relative joining by link who is not signed in is taken through sign-in first
+and then straight into the tree.
+
+## Capabilities and Constraints
+
+### Fixed
+
+- **Sign-in is a phone number and a texted code.** No passwords, no email
+  accounts. This is not changing.
+- **Phone-first.** Every surface has to work on a phone, not merely survive on
+  one.
+
+### Read from the build
+
+- **Roles:** "Can view", "Can comment", "Can edit", "Admin". Only an admin can
+  delete a tree. The interface offers a person only what their role allows.
+- **Relationship model:**
+  - A person has at most two recorded parents.
+  - A partnership is "Married" or "Previously married". The vocabulary was
+    narrowed to those two on purpose: a tree tracks lineage and the partnerships
+    lineage runs through, not every relationship a person has had.
+  - A child belongs to a couple, not to a person. When it is unclear which
+    couple, the product asks rather than guessing, because a wrong parent is an
+    error nobody can see.
+  - Sex is optional ("not recorded" is a real answer). It is what lets the
+    product call one side of a family "Mom's side" and the other "Dad's side".
+- **Deleting a whole tree** takes two presses and typing the tree's name back.
+  It removes every person and relationship for everyone who shares the tree.
+- **Search** ignores diacritics and tolerates near-misses, so a name typed
+  without its marks still finds the person.
+- **Changes are live.** An edit by one person appears on everyone else's canvas
+  without a reload.
+
+### Terminology
+
+Use these words the way the interface does: **tree**; **person** (a "member" of
+a tree in some labels); **parent**, **partner**, **child**, **sibling**;
+**descendants**; **nickname**; **role**; **invite link**.
+
+### Open decisions
+
+- **The product's name.** The interface says "our family tree"; the repository
+  is `family-roots`. Neither has been confirmed as the name.
+- **What success means**, and how it would be measured.
+- **Commenting.** A "Can comment" role exists and can be granted. The build has
+  no way to leave a comment.
+- **Photos.** A person can carry a photo and the interface displays one, but
+  there is no way to add one.
+- **Vietnamese names.** The build handles them (search, two-line name fitting)
+  and the test data is full of them, but this has not been stated as a
+  requirement.
+- **Accessibility standard.** None has been set.
+- **Pricing, licensing, and where it is deployed.** Not established.
+
+## Evidence on Hand
+
+- A working product: sign-in, dashboard, tree creation and sharing, and the
+  editor, on desktop and phone.
+- Development fixtures only: the seed tree in `test-users.json` and the offline
+  editor fixtures in `e2e/fixtures/editorHarness.tsx`.
+
+There are no testimonials, customer names, usage numbers, press, case studies,
+or pricing. Future work must not invent any.
+
+## Product Principles
+
+1. **The tree belongs to the family that builds it.** Private by default; no
+   feature may expose a tree, or the people in it, to anyone not invited.
+2. **Other people are editing right now.** Design every screen for the case
+   where a relative is changing the same tree at the same moment. Someone
+   disappearing from view must never look like someone being deleted.
+3. **Lineage, and nothing that is not lineage.** A feature that does not help
+   record who descends from whom does not belong, however common it is in other
+   genealogy tools.
+4. **Never guess a family fact.** When the product does not know who a parent
+   is or which couple a child belongs to, it asks or leaves it unrecorded.
+5. **A phone is the main device.** If something only works with a mouse and a
+   wide screen, it is not finished.

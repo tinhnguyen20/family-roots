@@ -1,0 +1,391 @@
+---
+name: our family tree
+description: A shared family notebook — ink on paper, one highlighter, handwriting for people and typewriter for facts.
+colors:
+  ink: "#2b2b2b"
+  ink-soft: "#6a6a63"
+  ink-faint: "#74746d"
+  highlighter-gold: "#f2c14e"
+  gold-deep: "#c9a227"
+  gold-ink: "#5a4d18"
+  gold-wash: "#fff7d6"
+  danger: "#a23b3b"
+  danger-deep: "#7d2d2d"
+  danger-ink: "#7a5454"
+  danger-wash: "#fdf4f4"
+  desk: "#e7e5df"
+  paper: "#fdfdfb"
+  canvas: "#fbfbf8"
+  bar: "#f7f7f1"
+  field: "#ffffff"
+  field-locked: "#f1efe8"
+  rule: "#cfcfc7"
+  rule-strong: "#b8b6ad"
+typography:
+  display:
+    fontFamily: "'Gaegu', 'Patrick Hand', cursive"
+    fontSize: "27px"
+    fontWeight: 400
+    lineHeight: 1.1
+    letterSpacing: "0"
+  headline:
+    fontFamily: "'Gaegu', 'Patrick Hand', cursive"
+    fontSize: "26px"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "0"
+  title:
+    fontFamily: "'Gaegu', 'Patrick Hand', cursive"
+    fontSize: "20px"
+    fontWeight: 400
+    lineHeight: 1.2
+  body:
+    fontFamily: "'Gaegu', 'Patrick Hand', cursive"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.3
+  data:
+    fontFamily: "'Spline Sans Mono', ui-monospace, monospace"
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: "'Spline Sans Mono', ui-monospace, monospace"
+    fontSize: "11px"
+    fontWeight: 400
+    lineHeight: 1.4
+    letterSpacing: "0.04em"
+rounded:
+  sm: "8px"
+  md: "10px"
+  lg: "12px"
+  pill: "18px"
+  sheet: "20px 20px 0 0"
+  wobble-field: "9px 7px 10px 8px / 7px 10px 8px 9px"
+  wobble-node: "11px 9px 12px 8px / 8px 12px 9px 11px"
+  wobble-button: "12px 9px 13px 8px / 8px 13px 9px 12px"
+  wobble-choice: "13px 10px 14px 9px / 9px 14px 10px 13px"
+  wobble-card: "18px 14px 20px 12px / 12px 20px 14px 18px"
+  leaf: "50% 50% 50% 4px"
+spacing:
+  tight: "6px"
+  row: "10px"
+  group: "14px"
+  section: "20px"
+  card: "28px"
+components:
+  card:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.wobble-card}"
+    padding: "30px 28px"
+  button-primary:
+    backgroundColor: "{colors.highlighter-gold}"
+    textColor: "{colors.ink}"
+    typography: "{typography.title}"
+    rounded: "{rounded.wobble-button}"
+    padding: "14px"
+  button-danger:
+    backgroundColor: "{colors.danger}"
+    textColor: "{colors.paper}"
+    typography: "{typography.title}"
+    rounded: "{rounded.wobble-button}"
+    padding: "11px"
+  button-danger-quiet:
+    backgroundColor: "transparent"
+    textColor: "{colors.danger}"
+    typography: "{typography.title}"
+    rounded: "{rounded.wobble-button}"
+    padding: "11px"
+  button-danger-quiet-hover:
+    backgroundColor: "{colors.danger-wash}"
+  button-plain:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "11px 13px"
+  choice-primary:
+    backgroundColor: "{colors.highlighter-gold}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.wobble-choice}"
+    padding: "20px"
+  choice-secondary:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.wobble-choice}"
+    padding: "20px"
+  tree-row:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.wobble-choice}"
+    padding: "13px 16px 12px"
+  input:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.wobble-field}"
+    padding: "11px 12px"
+  input-disabled:
+    backgroundColor: "{colors.field-locked}"
+    textColor: "#5f5f58"
+  person-node:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.wobble-node}"
+    width: "140px"
+    height: "58px"
+    padding: "0 8px"
+  chip:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "4px 11px"
+  person-entry:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink-soft}"
+  hint-note:
+    backgroundColor: "{colors.gold-wash}"
+    textColor: "{colors.gold-ink}"
+    rounded: "{rounded.md}"
+    padding: "6px 10px"
+  option-active:
+    backgroundColor: "{colors.highlighter-gold}"
+    textColor: "{colors.ink}"
+---
+
+# Design System: our family tree
+
+## Overview
+
+**Creative North Star: "The Family Notebook"**
+
+This is a notebook that gets passed around a family and added to. Names are written in by hand. Dates, phone numbers and roles are typed. Every box is an inked outline on paper, and there is one highlighter in the pencil case, used for the thing you are meant to do next and the thing you are pointing at. Nothing else on the page is coloured unless it is about to remove something.
+
+The mood is playful and careful at once. Playful shows in the hand: lowercase copy, corners that are never quite even, a pen line that wobbles. Careful shows in what the system refuses to be casual about: a control that deletes is red and says so, a field you may not change is visibly locked, and a person who fades out of view never looks like a person who was removed. The interface is quiet until needed. Boxes are plain and stay out of the way; only the main action and the current selection speak up.
+
+It must never look like genealogy software (dense record forms, data tables, pedigree charts), like corporate SaaS (clean sans-serif, blue accents, soft grey cards under blurred shadows), or like a children's app (bright primaries, mascots, bubbly shapes). The hand-drawn quality is a working notebook, not a cartoon.
+
+**Key Characteristics:**
+- Ink outlines on off-white paper; almost no fills.
+- One accent, Highlighter Gold, reserved for the main action and the current selection.
+- Two faces with two jobs: handwriting for what people say, typewriter for what the system records.
+- Corners with four slightly different radii, so nothing looks machine-cut.
+- Hard, un-blurred offset shadows that mean one sheet is lying on another.
+- Dashed lines for anything provisional or pointed-at: a selection ring, a focus ring, a hint, a placeholder.
+
+## Colors
+
+Graphite ink and warm off-white paper, with one highlighter and one red pen.
+
+### Primary
+- **Highlighter Gold** (`highlighter-gold`): the single accent. It fills the one main action on a screen (Create a new tree, New family tree, ＋ Person, Share, Send code) and whichever option or row is currently on (the active highlight reading, the active search result, an active toggle).
+- **Gold Deep** (`gold-deep`): the line version of the same accent. The dashed ring round the selected person, the keyboard focus ring, the frame of a focused field, the border of a gold option, the caret.
+- **Gold Ink** (`gold-ink`): small text that sits on gold or on the gold wash, where grey would go muddy.
+- **Gold Wash** (`gold-wash`): the paper of the hint note in the corner of the canvas, and nothing else.
+
+### Secondary
+- **Red Pen** (`danger`): destruction and errors only. Delete a family tree, Remove person, the ⌫ chip, the frame of the tree lined up for deletion, error messages.
+- **Red Pen Deep** (`danger-deep`): the border of a filled red button.
+- **Red Wash** (`danger-wash`): the ground of the delete confirmation box and the hover of the outlined delete button.
+- **Red Ink** (`danger-ink`): small text on the red wash.
+
+### Neutral
+- **Ink** (`ink`): every outline, every connecting line on the canvas, and all primary text.
+- **Ink Soft** (`ink-soft`): secondary text. Labels, roles, dates, sub-lines, ✕ glyphs. It is the lightest grey that still reads on the paper.
+- **Ink Faint** (`ink-faint`): placeholder text only.
+- **Desk** (`desk`): the surface behind a card on the landing, sign-in, dashboard and new-tree screens.
+- **Paper** (`paper`): cards, the sidebar, the phone sheet, floating panels.
+- **Canvas** (`canvas`): the editor's dotted ground.
+- **Bar** (`bar`): the editor's top bar.
+- **Field** (`field`): anything you can type in or press that is not the main action: inputs, person boxes, plain buttons, list rows.
+- **Field Locked** (`field-locked`): a field that can be read but not changed, and the hover wash on quiet controls.
+- **Rule** (`rule`): the canvas dots, dashed dividers, the command-bar divider.
+- **Rule Strong** (`rule-strong`): the border of a locked field, the sheet's grab handle, scrollbar thumbs.
+
+### Named Rules
+**The One Highlighter Rule.** Gold means exactly two things: "this is the main thing to do here" and "this is the one that is on". A screen has one gold action. If a second thing wants gold, one of them is not the main action.
+
+**The Red Pen Rule.** Red appears only on something that removes data or reports a failure. A destructive control is outlined in red while it is merely available, and filled red only once there is something lined up to destroy.
+
+**The Tinted Small Print Rule.** Secondary text on a coloured ground is tinted from that ground (`gold-ink` on gold, `danger-ink` on the red wash). Paper grey on colour is never used.
+
+## Typography
+
+**Display Font:** Gaegu (with Patrick Hand, then cursive)
+**Body Font:** Gaegu (with Patrick Hand, then cursive)
+**Label/Mono Font:** Spline Sans Mono (with ui-monospace, monospace)
+
+**Character:** A thin, loose handwriting next to a plain typewriter face. The handwriting carries warmth; the mono carries precision. Patrick Hand stands behind Gaegu because Gaegu has no Vietnamese glyphs, and without it every ễ, ơ and Đ in a name drops to the system cursive.
+
+### Hierarchy
+- **Display** (400, 27px, 1.1): the product name beside the leaf mark on the way in. Used once.
+- **Headline** (700, 26px, 1.15): the title of a card screen — "Your family trees", "Log in", "New family tree".
+- **Title** (400, 19–21px, 1.2): the words on a main button, a choice, a tree's name in a row or in the top bar, the delete confirmation's question.
+- **Body** (400, 15–16px, 1.3): every other handwritten word — small buttons, chips, search results, hints, empty-state remarks. On a person box the name is set at 13px (given names) over 16px (surname) and shrinks to fit, never below 9px.
+- **Data** (mono 400, 13px): values the system holds exactly — dates, phone numbers, the options in a select, notes.
+- **Label** (mono 400, 10–11px, 1.4, 0.04em, written in capitals for field labels): field labels, roles, sub-lines, section heads, counts, the tree id.
+
+### Named Rules
+**The Two Hands Rule.** If a person would say it or name it, it is handwritten: names, titles, buttons, remarks. If the system records or measures it, it is typed: dates, numbers, roles, labels, ids. A date in handwriting or a button in mono is a mistake.
+
+**The Own Leading Rule.** The page hands down a line-height in pixels sized for 18px text. Any text under 13px sets its own unitless line-height (1.3–1.5), or a wrapped line opens to more than twice its type size.
+
+**The Readable Grey Rule.** No text is lighter than `ink-soft`, and no placeholder lighter than `ink-faint`. Both clear 4.5:1 on the paper; anything paler does not.
+
+## Layout
+
+There are two layouts.
+
+**Card screens** (landing, sign-in, dashboard, new tree) are one card centred on the desk with 28px of screen padding around it. The card is 400–460px wide at most and takes the full width on a phone. It is centred with auto margins so a card taller than the window scrolls from its first line. Landing and sign-in are centre-aligned. The dashboard is a list to read down, so everything in it starts from the left edge.
+
+**The editor** fills the window. A top bar carries the leaf (the way back to the list), the tree's name, who else is here, and Share. Below it the canvas is a dotted sheet on a 20px grid. Things float over the canvas in fixed corners so they never fight: search top-left (260px), the hint or highlight note top-right (200px at most), the command bar bottom-centre with the parents note standing on it, zoom controls bottom-right. A details sidebar sits on the left: 320px open, 28px collapsed. It holds the open person's entry. Person boxes are a fixed 140 × 58px.
+
+**Below 780px** the editor changes shape rather than shrinking. The sidebar becomes a sheet rising from the bottom (at most 70% of the viewport height) and search moves into that sheet. The command bar stays on the canvas, at its bottom centre, slimmer than on a wide screen and holding the family arrows alone: ＋ Add member is in the sheet. The bar and the parents note keep clear of the zoom controls and of the canvas's 16px gutters. Heights use `dvh` so the sheet is not cut off by a phone's URL bar.
+
+Spacing has no formal scale. The steps that recur are 6px (inside a control), 10px (between rows in a list), 14px (between fields in a form, between a button and the link beside it), 20px (between sections of a card) and 28px (a card's own padding). Forms are left-aligned with each label directly over the start of its field.
+
+## Elevation & Depth
+
+Depth is paper lying on paper. A shadow is hard, un-blurred, and offset down and to the right, and it means this sheet sits on top of that one. The further the offset, the higher the sheet. Things drawn directly on a sheet — fields, rows inside a card, sections of a form — have no shadow at all.
+
+### Shadow Vocabulary
+- **On the canvas** (`box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.1)`): person boxes, the chips around a selected person. The lowest sheet.
+- **Floating control** (`box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.12)`): the search field, the sidebar toggle, the highlight toolbar, the parents note.
+- **Raised** (`box-shadow: 3px 3px 0 rgba(43, 43, 43, 0.14)`): main buttons, the gold choice, the command bar, the zoom controls, the search results panel.
+- **Card** (`box-shadow: 5px 5px 0 rgba(43, 43, 43, 0.12)`): the one card on a card screen. The highest sheet.
+- **Sheet** (`box-shadow: 0 -4px 0 rgba(43, 43, 43, 0.06)`): the phone sheet, which rises from below, so its shadow falls upward.
+- **Gold** (`box-shadow: 2px 2px 0 rgba(201, 162, 39, 0.25)`): a focused field.
+- **Red** (`box-shadow: 3px 3px 0 rgba(162, 59, 59, 0.18)`): the tree lined up for deletion.
+
+### Named Rules
+**The Paper on Paper Rule.** A shadow states that one sheet lies on another. It is never blurred, never centred, never coloured for decoration, and never put on something that is drawn on the sheet it sits in.
+
+**The Lift and Press Rule.** An inked control lifts one pixel up and left under the pointer and sinks one pixel down and right when pressed (`translate`, 0.12s, `cubic-bezier(0.22, 1, 0.36, 1)`). A control that cannot be pressed right now does not move. Hover effects apply only where the device can hover.
+
+## Shapes
+
+Everything is an outline drawn in pen. The standard line is 2px of ink; the structural boxes (the card, main buttons, choices, the sidebar's edge, the phone sheet's top) are 2.5px. Inside a person box and the zoom controls the line thins to 1.5px.
+
+Corners are uneven on purpose. The main containers each carry four different radii with different horizontal and vertical values, so a box looks drawn rather than cut: fields (`wobble-field`), person boxes (`wobble-node`), buttons (`wobble-button`), choices and rows (`wobble-choice`), the card (`wobble-card`). Small utility controls inside the editor use a plain 8–12px radius. Chips around a person are pills (18px). Avatars for people present in the tree are circles; a person's placeholder portrait is a rounded square hatched with diagonal stripes.
+
+The mark is a leaf: a circle with one corner left nearly square (`leaf`), drawn as a 2px outline. It is the logo, the favicon, and the way home from the editor.
+
+A dashed line always means provisional or pointed-at. Dashed gold is the selection ring, the focus ring and the hint note. Dashed grey is an empty photo slot, a tertiary button, a divider, and in a person's entry an empty blank or a hint. A marriage that ended is drawn as a dashed line between two people.
+
+### Named Rules
+**The Unruled Corner Rule.** A main container never has four equal corners. If a new box needs a radius, give it four, a pixel or two apart.
+
+**The Dashed Means Not Fixed Rule.** Solid ink is a fact or a control. Dashes are attention, a placeholder, or something that is no longer so. Do not use a dashed line as plain decoration.
+
+**The Three Underlines Rule.** Inside a sentence, a solid rule under words means they can be changed, a dotted one under a name goes to that person, and a dashed one marks something nobody has recorded yet. All three are 1.5px in Ink Soft. A word that is only being said is never underlined.
+
+## Components
+
+Components are quiet until needed: white or paper-coloured boxes with an ink outline, saying nothing until they are the main action or the current selection.
+
+### Buttons
+- **Shape:** uneven inked corners (`wobble-button`), 2.5px ink outline, a raised shadow.
+- **Primary:** Highlighter Gold fill, ink handwriting at 20px, 14px padding, full width in a card. One per screen.
+- **Plain:** white fill, 2px ink outline, 15px handwriting, plain 10px radius. Used for every secondary action in the editor (All members).
+- **Danger:** outlined in Red Pen with red handwriting while it is only the way into deleting; filled Red Pen with paper-coloured text once a target is chosen. "Remove person" at the foot of a person's entry is a plain button with red text, as wide as its words.
+- **Locked:** 45% opacity, no shadow, no movement, default cursor. It stays legible so it reads as the next step and not as something broken.
+- **Hover / Focus:** lifts one pixel and its shadow grows a pixel; pressed, it sinks and the shadow shrinks to 1px. Keyboard focus is a 2.5px dashed gold outline, 3px out.
+- **Text link:** handwriting at 15px with a wavy underline in grey ("log out", "cancel", "done"). The wavy underline is the mark of a clickable word.
+
+### Chips
+- **Style:** white pills (18px radius) with a 2px ink outline and 13px handwriting. They appear around a selected person, one on each side: ＋ parent above, ＋ child below, ＋ partner right, ＋ sibling left, and a red-outlined ⌫ at the corner.
+- **New or existing:** ＋ parent and ＋ child ask a question before they add anyone. Pressed, the chip gives its place to two pills, "new" and "existing", side by side and together narrower than the person box, so the pair above a person stays clear of the ⌫. "existing" fills Highlighter Gold for as long as the canvas is waiting for someone to be picked, and takes the Locked treatment when nobody in the tree could be.
+- **No third parent:** a person with two recorded parents has no ＋ parent chip at all. The other chips keep their sides.
+- **Tags:** the same pill at 14px radius, for a nickname or for a relative inside an open clause of a person's entry, each carrying the ✕ that unrecords it.
+
+### Cards / Containers
+- **Corner Style:** the most uneven corners in the system (`wobble-card`).
+- **Background:** Paper on the Desk.
+- **Shadow Strategy:** the Card shadow, the highest sheet. There is one card per screen and cards are never nested.
+- **Border:** 2.5px ink.
+- **Internal Padding:** 30px top and bottom, 28px at the sides.
+- **Choices and rows:** inside a card, a choice is an inked box (`wobble-choice`) holding a handwritten line over a typed sub-line. On the landing screen there are two, centred, 20px padded, one gold and one white. On the dashboard each tree is the same box set tighter and from the left. A long list scrolls inside the card and fades out over its last 22px, so a row cut off by the edge reads as more to scroll to.
+- **Confirmation box:** a red-outlined box on the red wash, sitting directly under the list it refers to, asking for the tree's name to be typed back.
+
+### Inputs / Fields
+- **Style:** white, 2px ink outline, uneven corners (`wobble-field`), 11px by 12px padding. Names are typed in handwriting at 18px; dates and other exact values in mono at 13px.
+- **Label:** mono capitals in Ink Soft, left-aligned directly above the field.
+- **Focus:** the frame turns Gold Deep and gains a gold shadow. A field made of several parts (search, the phone number with its country picker) carries the frame on its wrapper and turns gold as one.
+- **Disabled:** Field Locked ground, Rule Strong border, darker grey text. Still legible, visibly not a place to type.
+- **Select:** the same field with one drawn ink chevron on the right, replacing each platform's own arrow.
+- **In a sentence:** a person's details are not framed fields. See Person Entry for the blank.
+
+### Navigation
+- **Top bar:** Bar-coloured strip with a 2px ink rule beneath. Left: the leaf (22px, fills gold on hover, goes back to the list of trees), the tree's name in handwriting, the tree id in small mono. Right: overlapping circular avatars of who is present, then a small gold Share button. A long tree name trails off before it pushes anything out of the bar.
+- **Phone:** the same bar without the tree id.
+- **Sidebar:** Paper, 2.5px ink rule on its right edge, collapsed to a 28px strip by a small round toggle. Its header, the open person's photo, name and ✕, stays put while the entry scrolls.
+
+### Person Box
+The unit of the canvas. A fixed 140 × 58px white box with a 2px ink outline, uneven corners and the lowest shadow. Inside: a hatched 30px square holding the person's initial, then the name on two handwritten lines (given names in a softer ink above, surname in full ink below) and the dates in small mono. Selected, it gains a dashed gold ring 6px outside it and the chips appear. Outside an active highlight it fades to 22% opacity and stays clickable. Lines between people are 2px ink; a marriage is marked by a small outlined heart on the line.
+
+### Person Entry
+The details panel, in the sidebar and in the phone sheet. It is a few sentences about one person rather than a form, and it is changed where it stands. From the top: a 44px photo, the name as its title (handwriting, 24px, 700) with the sex sign beside it and what they are also known as beneath; then one line per kind of fact (born and died, child of, sibling of, married to, parent of); then notes, and Remove person. The sentences are set in Ink Soft at 17px, and what is recorded in them (a name, a date) in Ink, so the facts are what the eye lands on. On a phone the sentences are 20px and every field at least 16px, the size below which a phone zooms the page into a field.
+
+- **Blank:** a typed value is a field inside the sentence, as wide as what is in it, with a 1.5px rule under it and no frame. Names are in handwriting, dates and notes in mono, and the hint an empty blank shows is in handwriting. It is always a field, never text that turns into one. Focused, its rule turns Gold Deep.
+- **Clause:** a list of relatives, or of nicknames, is a sentence until the words in front of it are pressed. Then it opens in place: each name becomes a tag carrying the ✕ that unrecords it, a picker and a small gold Add appear beneath, and "done" puts it away. One clause is open at a time, and its words carry a 2px Gold Deep rule while it is.
+- **Hints:** a fact nobody has recorded gets no line of its own. The empty clauses are gathered into one line of hints ("add parents · add a partner"), each of which opens its clause ready to add.
+- **Sex sign:** ♀ or ♂ in Ink Soft beside the name, with the platform's own picker laid over it unseen. Unrecorded, it is a small dashed ring for someone who may change it and nothing at all for a reader.
+- **Reader:** someone who may not edit gets the same sentences as plain text: no rules, hints, pickers or ✕, and nothing said about what is not recorded. Names still go to their person.
+
+### Hint Note
+A sticky note in the top-right of the canvas: Gold Wash ground, 2px dashed Gold Deep outline, Gold Ink handwriting. With nobody selected it says how to use the canvas. With someone selected it becomes the highlight control: a small mono title and a column of white options, of which the active one is filled gold. While a parent or child is being picked from the people already in the tree it says that instead: whose relative, how to answer (click a person, or search), why the last click recorded nothing, and a cancel. On a phone the same note leads the sheet, with the cancel as a dashed button beside it.
+
+### Search
+A white field top-left with a mono ⌕, opening a paper panel of result rows beneath it. Each row is a small inked box with a hatched circle, the name in handwriting with the matched letters underlined in translucent gold, and a typed line beneath. While a relative is being picked the placeholder becomes the question ("who is Dan’s parent?") and only people who could be the answer are listed. The row under the cursor is filled gold, and its match mark switches to ink so it stays visible.
+
+### Command Bar
+A paper pill at the bottom centre of the canvas with a raised shadow, in both layouts. On a wide screen it holds a small gold ＋ Person for someone who may edit, a short grey rule, and then the family bar. On a phone it holds the family bar alone.
+
+- **Family bar:** two arrows, ‹ and ›, with the position between them. They step through the families at the bottom of the tree, left to right: one or two parents and their children, where none of those children has children of their own. Each step moves and zooms the canvas until the whole family is on screen, lights its members and fades everyone else.
+- **Style:** quiet text actions in the bar's own hand, with the Field Locked wash on hover. Nothing in the family bar is gold, so ＋ Person is still the one main action beside it.
+- **Position:** a count, so it is typed: mono, 11px. It reads "5 families" before the first step, "2 of 5" once there is a place, and "above 2 of 5" while the canvas is on a family reached by going up. Once there is a place it can be pressed, to frame that family again. It keeps one width whatever it reads, so the arrows never move under a thumb.
+- **Locked:** previous before the first step and at the first family, next at the last. The Locked treatment: 45% opacity, no hover wash, no movement, still a tab stop.
+- **Nothing to step through:** with no family in the tree the arrows and the position are not drawn. The bar is then ＋ Person alone, and for a reader or on a phone there is no bar.
+- **On a phone:** the same bar drawn slimmer and nearer the edge: a 2px line, 2px of padding, 6px off the sheet, about 35px tall in all. With the sheet open on somebody the canvas is barely taller than their box, and the bar must leave what room it can to the chips round them. Each arrow still takes a press at least 44px tall and wide. An entry long enough to raise the sheet to its full height still puts the bar over the foot of the ＋ child chip; that is accepted.
+- **What it does not hold:** fit and undo. The whole tree at once is the fit button in the zoom controls. Nothing in the app undoes an edit.
+
+### Parents Note
+A small sheet of paper standing directly on the command bar while a family is framed: Paper ground, 2px ink outline, uneven corners and the Floating control shadow. It says whose children the family's parents are, one sentence per parent who has a recorded parent ("Mona, child of Maya and Miguel"), set like a line of a person's entry: the words in Ink Soft at 15px, the names in Ink. A parent with nobody recorded above them gets no line, and with no lines there is no note.
+
+- **Names:** each name after "child of" carries the dotted rule of a name that goes somewhere, and pressing it goes up to that family, framed and lit like any other. The parent's own name is only being said, so it has no rule and cannot be pressed.
+- **Width:** never wider than the canvas less its gutters and the zoom controls. A name is never cut short. A sentence that does not fit runs on to another line, set flush left with a hanging indent so each sentence's start still reads. It breaks only between names, and a name keeps the comma after it. Only a name longer than the whole note breaks, between its own words.
+- **Under a finger:** 16px on a 28px line, a run-on line included, and a name takes the whole height of its line, so its press is 28px tall and two names never share a strip. Below the 44px the bar's arrows get: at 44px a sentence run on to a second line stood the note too tall over the canvas.
+- **When it is away:** while someone is selected, whose entry says the same thing, and while a relative is being picked.
+- **Not the hint note:** no Gold Wash and no dashes. Those say something and do nothing; the names in this note are pressed.
+
+### Icons
+Icons are Unicode glyphs set in the text itself: ＋ ⌫ ✕ ‹ › ⌕ ⊟ ↪ ▾. ‹ and › are the sidebar's toggle and the family arrows. There is no icon library and no drawn icon set.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** use Highlighter Gold for one main action per screen and for whatever is currently selected or switched on, and nowhere else.
+- **Do** write what a person says or names in Gaegu and what the system records in Spline Sans Mono.
+- **Do** outline every box in ink: 2px as standard, 2.5px for the card, main buttons, choices and the sidebar's edge.
+- **Do** give a main container four different corner radii, a pixel or two apart.
+- **Do** make shadows hard, offset down and to the right, and proportional to height: 2px on the canvas, 3px for raised controls, 5px for the card.
+- **Do** show keyboard focus as a 2.5px dashed Gold Deep outline, 3px out, and field focus as a Gold Deep frame.
+- **Do** keep small text at `ink-soft` or darker, and give any text under 13px its own unitless line-height.
+- **Do** tint small text from the ground it sits on when that ground is gold or red.
+- **Do** fade what is out of focus rather than hiding it, and keep it clickable.
+- **Do** make every control reachable by Tab and operable with Enter and Space.
+- **Do** change the editor's shape under 780px: details and search move into the bottom sheet.
+- **Do** write a person's details as sentences with blanks in them, and keep to the three underlines: solid to change, dotted to go to someone, dashed for what is not recorded.
+
+### Don't:
+- **Don't** make it look like genealogy software: no dense record forms, data tables, or pedigree charts.
+- **Don't** make it look like corporate SaaS: no clean sans-serif interface type, no blue accents, no soft grey cards under blurred shadows.
+- **Don't** make it look childish or cartoonish: no bright primary colours, mascots, or bubbly shapes.
+- **Don't** blur a shadow, centre it, or colour it for decoration.
+- **Don't** put a shadow on something drawn on the sheet it sits in, or nest one card inside another.
+- **Don't** use red for anything that does not remove data or report a failure.
+- **Don't** fill a destructive button red before there is something lined up to destroy.
+- **Don't** introduce a second accent colour or a third typeface.
+- **Don't** set text in a grey lighter than `ink-soft`.
+- **Don't** use a dashed line as decoration; dashes mean provisional or pointed-at.
+- **Don't** make someone who is out of view look like someone who was deleted.

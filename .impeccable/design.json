@@ -1,0 +1,561 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-06T22:15:21Z",
+  "title": "Design System: our family tree",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(28.9% 0.0 0)",
+        "tonalRamp": [
+          "oklch(15.0% 0.0 0)",
+          "oklch(26.4% 0.0 0)",
+          "oklch(37.9% 0.0 0)",
+          "oklch(49.3% 0.0 0)",
+          "oklch(60.7% 0.0 0)",
+          "oklch(72.1% 0.0 0)",
+          "oklch(83.6% 0.0 0)",
+          "oklch(95.0% 0.0 0)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Ink Soft",
+        "canonical": "oklch(52.2% 0.011 106.8)",
+        "tonalRamp": [
+          "oklch(15.0% 0.011 106.8)",
+          "oklch(26.4% 0.011 106.8)",
+          "oklch(37.9% 0.011 106.8)",
+          "oklch(49.3% 0.011 106.8)",
+          "oklch(60.7% 0.011 106.8)",
+          "oklch(72.1% 0.011 106.8)",
+          "oklch(83.6% 0.011 106.8)",
+          "oklch(95.0% 0.011 106.8)"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Ink Faint",
+        "canonical": "oklch(55.7% 0.011 106.7)",
+        "tonalRamp": [
+          "oklch(15.0% 0.011 106.7)",
+          "oklch(26.4% 0.011 106.7)",
+          "oklch(37.9% 0.011 106.7)",
+          "oklch(49.3% 0.011 106.7)",
+          "oklch(60.7% 0.011 106.7)",
+          "oklch(72.1% 0.011 106.7)",
+          "oklch(83.6% 0.011 106.7)",
+          "oklch(95.0% 0.011 106.7)"
+        ]
+      },
+      "highlighter-gold": {
+        "role": "primary",
+        "displayName": "Highlighter Gold",
+        "canonical": "oklch(83.4% 0.141 85.4)",
+        "tonalRamp": [
+          "oklch(15.0% 0.141 85.4)",
+          "oklch(26.4% 0.141 85.4)",
+          "oklch(37.9% 0.141 85.4)",
+          "oklch(49.3% 0.141 85.4)",
+          "oklch(60.7% 0.141 85.4)",
+          "oklch(72.1% 0.141 85.4)",
+          "oklch(83.6% 0.141 85.4)",
+          "oklch(95.0% 0.141 85.4)"
+        ]
+      },
+      "gold-deep": {
+        "role": "primary",
+        "displayName": "Gold Deep",
+        "canonical": "oklch(72.8% 0.138 89.7)",
+        "tonalRamp": [
+          "oklch(15.0% 0.138 89.7)",
+          "oklch(26.4% 0.138 89.7)",
+          "oklch(37.9% 0.138 89.7)",
+          "oklch(49.3% 0.138 89.7)",
+          "oklch(60.7% 0.138 89.7)",
+          "oklch(72.1% 0.138 89.7)",
+          "oklch(83.6% 0.138 89.7)",
+          "oklch(95.0% 0.138 89.7)"
+        ]
+      },
+      "gold-ink": {
+        "role": "primary",
+        "displayName": "Gold Ink",
+        "canonical": "oklch(42.2% 0.073 95.2)",
+        "tonalRamp": [
+          "oklch(15.0% 0.073 95.2)",
+          "oklch(26.4% 0.073 95.2)",
+          "oklch(37.9% 0.073 95.2)",
+          "oklch(49.3% 0.073 95.2)",
+          "oklch(60.7% 0.073 95.2)",
+          "oklch(72.1% 0.073 95.2)",
+          "oklch(83.6% 0.073 95.2)",
+          "oklch(95.0% 0.073 95.2)"
+        ]
+      },
+      "gold-wash": {
+        "role": "primary",
+        "displayName": "Gold Wash",
+        "canonical": "oklch(97.4% 0.044 95.8)",
+        "tonalRamp": [
+          "oklch(15.0% 0.044 95.8)",
+          "oklch(26.4% 0.044 95.8)",
+          "oklch(37.9% 0.044 95.8)",
+          "oklch(49.3% 0.044 95.8)",
+          "oklch(60.7% 0.044 95.8)",
+          "oklch(72.1% 0.044 95.8)",
+          "oklch(83.6% 0.044 95.8)",
+          "oklch(95.0% 0.044 95.8)"
+        ]
+      },
+      "danger": {
+        "role": "secondary",
+        "displayName": "Red Pen",
+        "canonical": "oklch(49.7% 0.137 23.5)",
+        "tonalRamp": [
+          "oklch(15.0% 0.137 23.5)",
+          "oklch(26.4% 0.137 23.5)",
+          "oklch(37.9% 0.137 23.5)",
+          "oklch(49.3% 0.137 23.5)",
+          "oklch(60.7% 0.137 23.5)",
+          "oklch(72.1% 0.137 23.5)",
+          "oklch(83.6% 0.137 23.5)",
+          "oklch(95.0% 0.137 23.5)"
+        ]
+      },
+      "danger-deep": {
+        "role": "secondary",
+        "displayName": "Red Pen Deep",
+        "canonical": "oklch(41.4% 0.112 23.3)",
+        "tonalRamp": [
+          "oklch(15.0% 0.112 23.3)",
+          "oklch(26.4% 0.112 23.3)",
+          "oklch(37.9% 0.112 23.3)",
+          "oklch(49.3% 0.112 23.3)",
+          "oklch(60.7% 0.112 23.3)",
+          "oklch(72.1% 0.112 23.3)",
+          "oklch(83.6% 0.112 23.3)",
+          "oklch(95.0% 0.112 23.3)"
+        ]
+      },
+      "danger-ink": {
+        "role": "secondary",
+        "displayName": "Red Ink",
+        "canonical": "oklch(48.7% 0.051 19.1)",
+        "tonalRamp": [
+          "oklch(15.0% 0.051 19.1)",
+          "oklch(26.4% 0.051 19.1)",
+          "oklch(37.9% 0.051 19.1)",
+          "oklch(49.3% 0.051 19.1)",
+          "oklch(60.7% 0.051 19.1)",
+          "oklch(72.1% 0.051 19.1)",
+          "oklch(83.6% 0.051 19.1)",
+          "oklch(95.0% 0.051 19.1)"
+        ]
+      },
+      "danger-wash": {
+        "role": "secondary",
+        "displayName": "Red Wash",
+        "canonical": "oklch(97.4% 0.01 17.3)",
+        "tonalRamp": [
+          "oklch(15.0% 0.01 17.3)",
+          "oklch(26.4% 0.01 17.3)",
+          "oklch(37.9% 0.01 17.3)",
+          "oklch(49.3% 0.01 17.3)",
+          "oklch(60.7% 0.01 17.3)",
+          "oklch(72.1% 0.01 17.3)",
+          "oklch(83.6% 0.01 17.3)",
+          "oklch(95.0% 0.01 17.3)"
+        ]
+      },
+      "desk": {
+        "role": "neutral",
+        "displayName": "Desk",
+        "canonical": "oklch(92.2% 0.008 91.5)",
+        "tonalRamp": [
+          "oklch(15.0% 0.008 91.5)",
+          "oklch(26.4% 0.008 91.5)",
+          "oklch(37.9% 0.008 91.5)",
+          "oklch(49.3% 0.008 91.5)",
+          "oklch(60.7% 0.008 91.5)",
+          "oklch(72.1% 0.008 91.5)",
+          "oklch(83.6% 0.008 91.5)",
+          "oklch(95.0% 0.008 91.5)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "oklch(99.3% 0.003 106.4)",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 106.4)",
+          "oklch(26.4% 0.003 106.4)",
+          "oklch(37.9% 0.003 106.4)",
+          "oklch(49.3% 0.003 106.4)",
+          "oklch(60.7% 0.003 106.4)",
+          "oklch(72.1% 0.003 106.4)",
+          "oklch(83.6% 0.003 106.4)",
+          "oklch(95.0% 0.003 106.4)"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "canonical": "oklch(98.7% 0.004 106.5)",
+        "tonalRamp": [
+          "oklch(15.0% 0.004 106.5)",
+          "oklch(26.4% 0.004 106.5)",
+          "oklch(37.9% 0.004 106.5)",
+          "oklch(49.3% 0.004 106.5)",
+          "oklch(60.7% 0.004 106.5)",
+          "oklch(72.1% 0.004 106.5)",
+          "oklch(83.6% 0.004 106.5)",
+          "oklch(95.0% 0.004 106.5)"
+        ]
+      },
+      "bar": {
+        "role": "neutral",
+        "displayName": "Bar",
+        "canonical": "oklch(97.4% 0.008 106.5)",
+        "tonalRamp": [
+          "oklch(15.0% 0.008 106.5)",
+          "oklch(26.4% 0.008 106.5)",
+          "oklch(37.9% 0.008 106.5)",
+          "oklch(49.3% 0.008 106.5)",
+          "oklch(60.7% 0.008 106.5)",
+          "oklch(72.1% 0.008 106.5)",
+          "oklch(83.6% 0.008 106.5)",
+          "oklch(95.0% 0.008 106.5)"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Field",
+        "canonical": "oklch(100.0% 0.0 0)",
+        "tonalRamp": [
+          "oklch(15.0% 0.0 0)",
+          "oklch(26.4% 0.0 0)",
+          "oklch(37.9% 0.0 0)",
+          "oklch(49.3% 0.0 0)",
+          "oklch(60.7% 0.0 0)",
+          "oklch(72.1% 0.0 0)",
+          "oklch(83.6% 0.0 0)",
+          "oklch(95.0% 0.0 0)"
+        ]
+      },
+      "field-locked": {
+        "role": "neutral",
+        "displayName": "Field Locked",
+        "canonical": "oklch(95.2% 0.01 93.6)",
+        "tonalRamp": [
+          "oklch(15.0% 0.01 93.6)",
+          "oklch(26.4% 0.01 93.6)",
+          "oklch(37.9% 0.01 93.6)",
+          "oklch(49.3% 0.01 93.6)",
+          "oklch(60.7% 0.01 93.6)",
+          "oklch(72.1% 0.01 93.6)",
+          "oklch(83.6% 0.01 93.6)",
+          "oklch(95.0% 0.01 93.6)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "oklch(85.2% 0.011 106.6)",
+        "tonalRamp": [
+          "oklch(15.0% 0.011 106.6)",
+          "oklch(26.4% 0.011 106.6)",
+          "oklch(37.9% 0.011 106.6)",
+          "oklch(49.3% 0.011 106.6)",
+          "oklch(60.7% 0.011 106.6)",
+          "oklch(72.1% 0.011 106.6)",
+          "oklch(83.6% 0.011 106.6)",
+          "oklch(95.0% 0.011 106.6)"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Rule Strong",
+        "canonical": "oklch(77.5% 0.013 96.5)",
+        "tonalRamp": [
+          "oklch(15.0% 0.013 96.5)",
+          "oklch(26.4% 0.013 96.5)",
+          "oklch(37.9% 0.013 96.5)",
+          "oklch(49.3% 0.013 96.5)",
+          "oklch(60.7% 0.013 96.5)",
+          "oklch(72.1% 0.013 96.5)",
+          "oklch(83.6% 0.013 96.5)",
+          "oklch(95.0% 0.013 96.5)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The product name beside the leaf mark on the way in. Used once."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The title of a card screen."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Main buttons, choices, a tree's name."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Every other handwritten word: small buttons, chips, results, hints."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Values the system holds exactly: dates, phone numbers, select options, notes."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, roles, sub-lines, section heads, counts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "on-canvas",
+        "value": "2px 2px 0 rgba(43, 43, 43, 0.1)",
+        "purpose": "Person boxes and the chips around a selected person. The lowest sheet."
+      },
+      {
+        "name": "floating-control",
+        "value": "2px 2px 0 rgba(43, 43, 43, 0.12)",
+        "purpose": "The search field and the sidebar toggle."
+      },
+      {
+        "name": "raised",
+        "value": "3px 3px 0 rgba(43, 43, 43, 0.14)",
+        "purpose": "Main buttons, the gold choice, the command bar, the zoom controls."
+      },
+      {
+        "name": "card",
+        "value": "5px 5px 0 rgba(43, 43, 43, 0.12)",
+        "purpose": "The one card on a card screen. The highest sheet."
+      },
+      {
+        "name": "sheet",
+        "value": "0 -4px 0 rgba(43, 43, 43, 0.06)",
+        "purpose": "The phone sheet, whose shadow falls upward."
+      },
+      {
+        "name": "gold",
+        "value": "2px 2px 0 rgba(201, 162, 39, 0.25)",
+        "purpose": "A focused field."
+      },
+      {
+        "name": "red",
+        "value": "3px 3px 0 rgba(162, 59, 59, 0.18)",
+        "purpose": "The tree lined up for deletion."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "0.12s cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Lift on hover and sink on press, for every inked control."
+      },
+      {
+        "name": "dim",
+        "value": "0.16s ease",
+        "purpose": "People and lines fading in and out of a highlight on the canvas."
+      },
+      {
+        "name": "sidebar",
+        "value": "0.18s ease",
+        "purpose": "The details sidebar opening and collapsing."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-editor",
+        "value": "780px"
+      },
+      {
+        "name": "root-type",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen.",
+      "html": "<button class=\"ds-btn-primary\">＋ New family tree</button>",
+      "css": ".ds-btn-primary { cursor: pointer; width: 100%; background: #f2c14e; color: #2b2b2b; border: 2.5px solid #2b2b2b; border-radius: 12px 9px 13px 8px / 8px 13px 9px 12px; padding: 14px; font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 20px; box-shadow: 3px 3px 0 rgba(43,43,43,.14); transition: translate .12s cubic-bezier(.22,1,.36,1), box-shadow .12s cubic-bezier(.22,1,.36,1), background-color .12s; } .ds-btn-primary:hover { translate: -1px -1px; box-shadow: 4px 4px 0 rgba(43,43,43,.16); } .ds-btn-primary:active { translate: 1px 1px; box-shadow: 1px 1px 0 rgba(43,43,43,.14); } .ds-btn-primary:focus-visible { outline: 2.5px dashed #c9a227; outline-offset: 3px; }"
+    },
+    {
+      "name": "Quiet Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger-quiet",
+      "description": "The way into a destructive action, before a target is chosen. Fills red only once something is lined up.",
+      "html": "<button class=\"ds-btn-danger-quiet\">⌫ Delete a family tree</button>",
+      "css": ".ds-btn-danger-quiet { cursor: pointer; width: 100%; background: transparent; color: #a23b3b; border: 2.5px solid #a23b3b; border-radius: 12px 9px 13px 8px / 8px 13px 9px 12px; padding: 11px; font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 18px; transition: translate .12s cubic-bezier(.22,1,.36,1), box-shadow .12s cubic-bezier(.22,1,.36,1), background-color .12s; } .ds-btn-danger-quiet:hover { translate: -1px -1px; background: #fdf4f4; box-shadow: 3px 3px 0 rgba(162,59,59,.16); } .ds-btn-danger-quiet:active { translate: 1px 1px; box-shadow: 1px 1px 0 rgba(43,43,43,.14); } .ds-btn-danger-quiet:focus-visible { outline: 2.5px dashed #c9a227; outline-offset: 3px; }"
+    },
+    {
+      "name": "Plain Button",
+      "kind": "button",
+      "refersTo": "button-plain",
+      "description": "Every secondary action in the editor.",
+      "html": "<button class=\"ds-btn-plain\">＋ Add parent</button>",
+      "css": ".ds-btn-plain { cursor: pointer; width: 100%; background: #fff; color: #2b2b2b; border: 2px solid #2b2b2b; border-radius: 10px; padding: 11px 13px; font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 15px; transition: translate .12s cubic-bezier(.22,1,.36,1), box-shadow .12s cubic-bezier(.22,1,.36,1), background-color .12s; } .ds-btn-plain:hover { translate: -1px -1px; box-shadow: 2px 2px 0 rgba(43,43,43,.1); } .ds-btn-plain:active { translate: 1px 1px; } .ds-btn-plain:focus-visible { outline: 2.5px dashed #c9a227; outline-offset: 3px; }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A labelled field: typed label above, handwriting inside, gold frame on focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">NAME</span><input class=\"ds-field-input\" value=\"Nguyễn Thị Minh Khai\" /></label>",
+      "css": ".ds-field { display: block; text-align: left; } .ds-field-label { display: block; font-family: var(--ft-mono, 'Spline Sans Mono', ui-monospace, monospace); font-size: 11px; line-height: 1.4; letter-spacing: .04em; color: #6a6a63; } .ds-field-input { width: 100%; box-sizing: border-box; margin-top: 6px; background: #fff; color: #2b2b2b; border: 2px solid #2b2b2b; border-radius: 9px 7px 10px 8px / 7px 10px 8px 9px; padding: 11px 12px; font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 18px; caret-color: #c9a227; outline: none; } .ds-field-input:focus-visible { border-color: #c9a227; box-shadow: 2px 2px 0 rgba(201,162,39,.25); }"
+    },
+    {
+      "name": "Tree Row",
+      "kind": "card",
+      "refersTo": "tree-row",
+      "description": "A tree in the dashboard list: its name in handwriting, the role held on it typed beneath.",
+      "html": "<div class=\"ds-tree-row\" role=\"button\" tabindex=\"0\"><div class=\"ds-tree-row-name\">Nguyen Family Tree</div><div class=\"ds-tree-row-role\">Admin</div></div>",
+      "css": ".ds-tree-row { cursor: pointer; text-align: left; background: #fff; border: 2.5px solid #2b2b2b; border-radius: 13px 10px 14px 9px / 9px 14px 10px 13px; padding: 13px 16px 12px; transition: translate .12s cubic-bezier(.22,1,.36,1), box-shadow .12s cubic-bezier(.22,1,.36,1), background-color .12s; } .ds-tree-row:hover { translate: -1px -1px; box-shadow: 3px 3px 0 rgba(43,43,43,.1); } .ds-tree-row:active { translate: 1px 1px; } .ds-tree-row:focus-visible { outline: 2.5px dashed #c9a227; outline-offset: 3px; } .ds-tree-row-name { font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 20px; line-height: 1.2; color: #2b2b2b; } .ds-tree-row-role { margin-top: 3px; font-family: var(--ft-mono, 'Spline Sans Mono', ui-monospace, monospace); font-size: 11px; line-height: 1.4; color: #6a6a63; }"
+    },
+    {
+      "name": "Person Box",
+      "kind": "custom",
+      "refersTo": "person-node",
+      "description": "The unit of the canvas, shown selected: a dashed gold ring six pixels outside the box.",
+      "html": "<div class=\"ds-person\"><div class=\"ds-person-ring\"></div><div class=\"ds-person-avatar\">K</div><div class=\"ds-person-text\"><span class=\"ds-person-first\">Nguyễn Thị Minh</span><span class=\"ds-person-last\">Khai</span><span class=\"ds-person-dates\">1952</span></div></div>",
+      "css": ".ds-person { position: relative; margin: 8px; width: 140px; height: 58px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: #fff; border: 2px solid #2b2b2b; border-radius: 11px 9px 12px 8px / 8px 12px 9px 11px; box-shadow: 2px 2px 0 rgba(43,43,43,.1); } .ds-person-ring { position: absolute; inset: -6px; border: 2.5px dashed #c9a227; border-radius: 15px; pointer-events: none; } .ds-person-avatar { flex: none; width: 30px; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1.5px solid #2b2b2b; border-radius: 7px; background: repeating-linear-gradient(45deg, #e9e9e4, #e9e9e4 4px, #f6f6f2 4px, #f6f6f2 8px); font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 13px; color: #6a6a63; } .ds-person-text { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.1; text-align: center; } .ds-person-first { font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 12px; color: #555049; white-space: nowrap; } .ds-person-last { font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 16px; color: #2b2b2b; } .ds-person-dates { font-family: var(--ft-mono, 'Spline Sans Mono', ui-monospace, monospace); font-size: 9px; color: #6a6a63; }"
+    },
+    {
+      "name": "Relative Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "The pills around a selected person, one on each side.",
+      "html": "<button class=\"ds-chip\">＋ parent</button>",
+      "css": ".ds-chip { cursor: pointer; background: #fff; color: #2b2b2b; border: 2px solid #2b2b2b; border-radius: 18px; padding: 4px 11px; font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 13px; white-space: nowrap; box-shadow: 2px 2px 0 rgba(43,43,43,.1); transition: translate .12s cubic-bezier(.22,1,.36,1), box-shadow .12s cubic-bezier(.22,1,.36,1), background-color .12s; } .ds-chip:hover { translate: -1px -1px; } .ds-chip:active { translate: 1px 1px; } .ds-chip:focus-visible { outline: 2.5px dashed #c9a227; outline-offset: 3px; }"
+    },
+    {
+      "name": "Person Entry",
+      "kind": "custom",
+      "refersTo": "person-entry",
+      "description": "A person's details as sentences changed where they stand: a blank to type in, the words that open a clause, a name that goes to that person, and a hint for what is not recorded.",
+      "html": "<div class=\"ds-entry\"><div class=\"ds-entry-name\">Nguyễn Thị Minh Khai</div><p>Born <input class=\"ds-entry-blank\" value=\"1952\" size=\"4\" aria-label=\"Date of birth\" />, died <input class=\"ds-entry-blank ds-entry-blank--empty\" placeholder=\"…\" size=\"2\" aria-label=\"Date of death\" /></p><p><span class=\"ds-entry-lead\" role=\"button\" tabindex=\"0\">Child of</span> <a class=\"ds-entry-person\" href=\"#\">Mai</a> and <a class=\"ds-entry-person\" href=\"#\">Hùng</a>.</p><p><span class=\"ds-entry-hint\" role=\"button\" tabindex=\"0\">add a partner</span> · <span class=\"ds-entry-hint\" role=\"button\" tabindex=\"0\">add a child</span></p></div>",
+      "css": ".ds-entry { max-width: 288px; text-align: left; font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 17px; line-height: 1.5; color: #6a6a63; } .ds-entry p { margin: 3px 0 0; } .ds-entry-name { font-size: 24px; font-weight: 700; line-height: 1.15; color: #2b2b2b; margin-bottom: 8px; } .ds-entry-blank { box-sizing: content-box; width: 4ch; border: 0; border-bottom: 1.5px solid #6a6a63; border-radius: 0; padding: 0 2px 1px 1px; background: transparent; font-family: var(--ft-mono, 'Spline Sans Mono', ui-monospace, monospace); font-size: 13px; line-height: 1.25; color: #2b2b2b; caret-color: #c9a227; outline: none; } .ds-entry-blank--empty { width: 2ch; border-bottom-style: dashed; } .ds-entry-blank::placeholder { color: #74746d; opacity: 1; } .ds-entry-blank:focus-visible { border-bottom-color: #c9a227; box-shadow: 0 1px 0 #c9a227; } .ds-entry-lead, .ds-entry-person, .ds-entry-hint { display: inline-block; cursor: pointer; line-height: 1.25; border-bottom: 1.5px solid #6a6a63; text-decoration: none; transition: color .12s cubic-bezier(.22,1,.36,1), border-color .12s cubic-bezier(.22,1,.36,1); } .ds-entry-person { color: #2b2b2b; border-bottom-style: dotted; } .ds-entry-hint { border-bottom-style: dashed; } .ds-entry-lead:hover, .ds-entry-hint:hover { color: #2b2b2b; border-bottom-color: #2b2b2b; } .ds-entry-person:hover { border-bottom-color: #c9a227; } .ds-entry-lead:focus-visible, .ds-entry-person:focus-visible, .ds-entry-hint:focus-visible { outline: 2.5px dashed #c9a227; outline-offset: 3px; }"
+    },
+    {
+      "name": "Hint Note",
+      "kind": "custom",
+      "refersTo": "hint-note",
+      "description": "The sticky note in the corner of the canvas, as the highlight control with one reading switched on.",
+      "html": "<div class=\"ds-hint\"><div class=\"ds-hint-title\">highlight around Mona</div><button class=\"ds-hint-option ds-hint-option--on\" aria-pressed=\"true\">Immediate family</button><button class=\"ds-hint-option\" aria-pressed=\"false\">Mom's side</button></div>",
+      "css": ".ds-hint { display: flex; flex-direction: column; gap: 5px; max-width: 190px; background: #fff7d6; border: 2px dashed #c9a227; border-radius: 10px; padding: 6px 10px; } .ds-hint-title { font-family: var(--ft-mono, 'Spline Sans Mono', ui-monospace, monospace); font-size: 10px; line-height: 1.4; letter-spacing: .04em; text-transform: uppercase; color: #6f6226; } .ds-hint-option { cursor: pointer; background: #fff; color: #2b2b2b; border: 2px solid #2b2b2b; border-radius: 9px 7px 10px 6px / 6px 10px 7px 9px; padding: 3px 9px; font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 14px; line-height: 1.1; transition: translate .12s cubic-bezier(.22,1,.36,1), box-shadow .12s cubic-bezier(.22,1,.36,1), background-color .12s; } .ds-hint-option:hover { translate: -1px -1px; } .ds-hint-option:active { translate: 1px 1px; } .ds-hint-option:focus-visible { outline: 2.5px dashed #c9a227; outline-offset: 3px; } .ds-hint-option--on { background: #f2c14e; border-color: #c9a227; }"
+    },
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "description": "The editor's bar: the leaf home, the tree, who is here, and Share.",
+      "html": "<div class=\"ds-bar\"><div class=\"ds-bar-tree\"><a class=\"ds-bar-leaf\" href=\"#\" aria-label=\"Back to your trees\"></a><span class=\"ds-bar-name\">Nguyen Family Tree</span></div><div class=\"ds-bar-side\"><span class=\"ds-bar-avatar\" style=\"background:#3f7a4f\">T</span><button class=\"ds-bar-share\">Share</button></div></div>",
+      "css": ".ds-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 18px; background: #f7f7f1; border-bottom: 2px solid #2b2b2b; } .ds-bar-tree, .ds-bar-side { display: flex; align-items: center; gap: 10px; min-width: 0; } .ds-bar-leaf { flex: none; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid #2b2b2b; border-radius: 50% 50% 50% 3px; transition: background-color .12s; } .ds-bar-leaf:hover { background: #f2c14e; } .ds-bar-leaf:focus-visible { outline: 2.5px dashed #c9a227; outline-offset: 3px; } .ds-bar-name { font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 19px; color: #2b2b2b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-bar-avatar { width: 27px; height: 27px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid #2b2b2b; border-radius: 50%; font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 12px; color: #f7f7f1; } .ds-bar-share { cursor: pointer; background: #f2c14e; color: #2b2b2b; border: 2px solid #2b2b2b; border-radius: 9px; padding: 7px 15px; font-family: var(--ft-script, 'Gaegu', 'Patrick Hand', cursive); font-size: 15px; transition: translate .12s cubic-bezier(.22,1,.36,1), box-shadow .12s cubic-bezier(.22,1,.36,1), background-color .12s; } .ds-bar-share:hover { translate: -1px -1px; box-shadow: 2px 2px 0 rgba(43,43,43,.14); } .ds-bar-share:active { translate: 1px 1px; } .ds-bar-share:focus-visible { outline: 2.5px dashed #c9a227; outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Family Notebook",
+    "overview": "This is a notebook that gets passed around a family and added to. Names are written in by hand. Dates, phone numbers and roles are typed. Every box is an inked outline on paper, and there is one highlighter in the pencil case, used for the thing you are meant to do next and the thing you are pointing at. Nothing else on the page is coloured unless it is about to remove something.\n\nThe mood is playful and careful at once. Playful shows in the hand: lowercase copy, corners that are never quite even, a pen line that wobbles. Careful shows in what the system refuses to be casual about: a control that deletes is red and says so, a field you may not change is visibly locked, and a person who fades out of view never looks like a person who was removed. The interface is quiet until needed. Boxes are plain and stay out of the way; only the main action and the current selection speak up.\n\nIt must never look like genealogy software (dense record forms, data tables, pedigree charts), like corporate SaaS (clean sans-serif, blue accents, soft grey cards under blurred shadows), or like a children's app (bright primaries, mascots, bubbly shapes). The hand-drawn quality is a working notebook, not a cartoon.",
+    "keyCharacteristics": [
+      "Ink outlines on off-white paper; almost no fills.",
+      "One accent, Highlighter Gold, reserved for the main action and the current selection.",
+      "Two faces with two jobs: handwriting for what people say, typewriter for what the system records.",
+      "Corners with four slightly different radii, so nothing looks machine-cut.",
+      "Hard, un-blurred offset shadows that mean one sheet is lying on another.",
+      "Dashed lines for anything provisional or pointed-at: a selection ring, a focus ring, a hint, a placeholder."
+    ],
+    "rules": [
+      {
+        "name": "The One Highlighter Rule",
+        "body": "Gold means exactly two things: \"this is the main thing to do here\" and \"this is the one that is on\". A screen has one gold action. If a second thing wants gold, one of them is not the main action.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Pen Rule",
+        "body": "Red appears only on something that removes data or reports a failure. A destructive control is outlined in red while it is merely available, and filled red only once there is something lined up to destroy.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tinted Small Print Rule",
+        "body": "Secondary text on a coloured ground is tinted from that ground (`gold-ink` on gold, `danger-ink` on the red wash). Paper grey on colour is never used.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Hands Rule",
+        "body": "If a person would say it or name it, it is handwritten: names, titles, buttons, remarks. If the system records or measures it, it is typed: dates, numbers, roles, labels, ids. A date in handwriting or a button in mono is a mistake.",
+        "section": "typography"
+      },
+      {
+        "name": "The Own Leading Rule",
+        "body": "The page hands down a line-height in pixels sized for 18px text. Any text under 13px sets its own unitless line-height (1.3–1.5), or a wrapped line opens to more than twice its type size.",
+        "section": "typography"
+      },
+      {
+        "name": "The Readable Grey Rule",
+        "body": "No text is lighter than `ink-soft`, and no placeholder lighter than `ink-faint`. Both clear 4.5:1 on the paper; anything paler does not.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper on Paper Rule",
+        "body": "A shadow states that one sheet lies on another. It is never blurred, never centred, never coloured for decoration, and never put on something that is drawn on the sheet it sits in.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Lift and Press Rule",
+        "body": "An inked control lifts one pixel up and left under the pointer and sinks one pixel down and right when pressed (`translate`, 0.12s, `cubic-bezier(0.22, 1, 0.36, 1)`). A control that cannot be pressed right now does not move. Hover effects apply only where the device can hover.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Unruled Corner Rule",
+        "body": "A main container never has four equal corners. If a new box needs a radius, give it four, a pixel or two apart.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Dashed Means Not Fixed Rule",
+        "body": "Solid ink is a fact or a control. Dashes are attention, a placeholder, or something that is no longer so. Do not use a dashed line as plain decoration.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Three Underlines Rule",
+        "body": "Inside a sentence, a solid rule under words means they can be changed, a dotted one under a name goes to that person, and a dashed one marks something nobody has recorded yet. All three are 1.5px in Ink Soft. A word that is only being said is never underlined.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do use Highlighter Gold for one main action per screen and for whatever is currently selected or switched on, and nowhere else.",
+      "Do write what a person says or names in Gaegu and what the system records in Spline Sans Mono.",
+      "Do outline every box in ink: 2px as standard, 2.5px for the card, main buttons, choices and the sidebar's edge.",
+      "Do give a main container four different corner radii, a pixel or two apart.",
+      "Do make shadows hard, offset down and to the right, and proportional to height: 2px on the canvas, 3px for raised controls, 5px for the card.",
+      "Do show keyboard focus as a 2.5px dashed Gold Deep outline, 3px out, and field focus as a Gold Deep frame.",
+      "Do keep small text at `ink-soft` or darker, and give any text under 13px its own unitless line-height.",
+      "Do tint small text from the ground it sits on when that ground is gold or red.",
+      "Do fade what is out of focus rather than hiding it, and keep it clickable.",
+      "Do make every control reachable by Tab and operable with Enter and Space.",
+      "Do change the editor's shape under 780px: details and search move into the bottom sheet.",
+      "Do write a person's details as sentences with blanks in them, and keep to the three underlines: solid to change, dotted to go to someone, dashed for what is not recorded."
+    ],
+    "donts": [
+      "Don't make it look like genealogy software: no dense record forms, data tables, or pedigree charts.",
+      "Don't make it look like corporate SaaS: no clean sans-serif interface type, no blue accents, no soft grey cards under blurred shadows.",
+      "Don't make it look childish or cartoonish: no bright primary colours, mascots, or bubbly shapes.",
+      "Don't blur a shadow, centre it, or colour it for decoration.",
+      "Don't put a shadow on something drawn on the sheet it sits in, or nest one card inside another.",
+      "Don't use red for anything that does not remove data or report a failure.",
+      "Don't fill a destructive button red before there is something lined up to destroy.",
+      "Don't introduce a second accent colour or a third typeface.",
+      "Don't set text in a grey lighter than `ink-soft`.",
+      "Don't use a dashed line as decoration; dashes mean provisional or pointed-at.",
+      "Don't make someone who is out of view look like someone who was deleted."
+    ]
+  }
+}
