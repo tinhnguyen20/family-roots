@@ -40,10 +40,7 @@ export function useYjsSync(
   const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([])
 
   useEffect(() => {
-    if (!treeId || !accessToken) {
-      setActiveUsers([])
-      return
-    }
+    if (!treeId || !accessToken) return
 
     const doc = new Y.Doc()
     const color = pickColor(doc.clientID)

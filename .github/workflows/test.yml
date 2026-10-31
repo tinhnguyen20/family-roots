@@ -1,0 +1,155 @@
+name: Test
+
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The version both Dockerfiles ship on.
+  NODE_VERSION: 22
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test:types
+      - run: npm test
+      - run: npm run build
+      # The last of the guards in the README's "Why this can't leak into production".
+      - name: Check test users are not in the production bundle
+        run: |
+          phones=$(node -p "require('./test-users.json').users.map((u) => u.phone.slice(1)).join('|')")
+          if grep -qE "$phones" dist/assets/*.js; then
+            echo "::error::A phone number from test-users.json is in the production bundle"
+            exit 1
+          fi
+
+  server:
+    name: Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=chromium --project=mobile
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  integration:
+    name: Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # These containers only live as long as the job, so nothing here can reach real
+    # data. Ports and credentials match docker-compose.yml, which is what lets the
+    # committed server/.env.example work as it stands.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: family_roots
+          POSTGRES_PASSWORD: family_roots
+          POSTGRES_DB: family_roots
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U family_roots"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npx playwright install --with-deps chromium
+      - run: cp server/.env.example server/.env
+      - run: npx prisma migrate deploy
+        working-directory: server
+      # Not for the trees. Playwright's workers sign in as the same dev users at once,
+      # and on an empty database they race to create them: the loser gets a 500.
+      # The CLI rather than `npm run seed`: the Prisma client was generated before
+      # .env existed, so only the CLI will load it.
+      - run: npx prisma db seed
+        working-directory: server
+      - name: Start the API
+        working-directory: server
+        run: |
+          nohup npx tsx src/index.ts > server.log 2>&1 &
+          curl --silent --show-error --fail --output /dev/null \
+            --retry 30 --retry-delay 1 --retry-connrefused \
+            http://localhost:4000/api/health
+      - run: npm run test:collab
+        working-directory: server
+      - run: npm run test:collab-cluster
+        working-directory: server
+      - run: npx playwright test --project=stack
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: integration-report
+          path: |
+            playwright-report/
+            server/server.log
+          retention-days: 7

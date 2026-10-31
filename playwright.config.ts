@@ -5,7 +5,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: 'html',
+  workers: process.env.CI ? 2 : undefined,
+  reporter: process.env.CI ? [['github'], ['line'], ['html', { open: 'never' }]] : 'html',
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'on-first-retry',
@@ -13,7 +14,15 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /mobile-.*\.spec\.ts/,
+      testIgnore: [/mobile-.*\.spec\.ts/, /canvas-sync\.spec\.ts/],
+      use: { ...devices['Desktop Chrome'] },
+    },
+    // The specs that need the real API on :4000 and a database behind it. Kept
+    // apart so `chromium` and `mobile` run with nothing but vite, and CI only
+    // brings up Postgres and Redis for this project.
+    {
+      name: 'stack',
+      testMatch: /canvas-sync\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     // Touch input is a different code path in d3-zoom than the mouse: the mobile

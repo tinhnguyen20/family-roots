@@ -16,6 +16,8 @@ So, for any spec that reaches the server:
 - Prefer API setup (`POST /api/auth/dev-login` for a token, then `POST /api/trees`) over
   clicking through the UI: it is faster, and it makes the tree you own explicit.
 - Clean up before the assertions, not after, so a failing run still tidies up.
+- Add the spec to the `stack` project in `playwright.config.ts`. CI runs `chromium` and `mobile`
+  with no API behind them, so a server-reaching spec left in those fails there.
 
 This is not hypothetical. A repro loop that opened the first dashboard tree and pressed delete
 on each run destroyed 21 people and 29 relationships in the user's `Nguyen Family Tree`, and
