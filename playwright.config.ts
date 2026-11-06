@@ -14,7 +14,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: [/mobile-.*\.spec\.ts/, /canvas-sync\.spec\.ts/],
+      testIgnore: [/mobile-.*\.spec\.ts/, /canvas-sync\.spec\.ts/, /tree-deleted-live\.spec\.ts/],
       use: { ...devices['Desktop Chrome'] },
     },
     // The specs that need the real API on :4000 and a database behind it. Kept
@@ -22,7 +22,7 @@ export default defineConfig({
     // brings up Postgres and Redis for this project.
     {
       name: 'stack',
-      testMatch: /canvas-sync\.spec\.ts/,
+      testMatch: /(canvas-sync|tree-deleted-live)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     // Touch input is a different code path in d3-zoom than the mouse: the mobile
