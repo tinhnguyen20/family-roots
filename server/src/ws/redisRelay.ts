@@ -28,10 +28,12 @@ const INSTANCE_ID = randomUUID()
 export type RelayMessage =
   | { type: 'event'; event: TreeEvent }
   | { type: 'awareness'; update: Uint8Array }
+  | { type: 'tree-deleted' }
 
 type WireMessage =
   | { type: 'event'; originId: string; event: TreeEvent }
   | { type: 'awareness'; originId: string; update: string }
+  | { type: 'tree-deleted'; originId: string }
 
 const channelOf = (treeId: string) => `yjs:tree:${treeId}`
 const treeIdOf = (channel: string) => (channel.startsWith('yjs:tree:') ? channel.slice('yjs:tree:'.length) : null)
@@ -67,7 +69,7 @@ sub.on('message', (channel: string, raw: string) => {
   // call that triggered the publish, so this arrival would double it.
   if (msg.originId === INSTANCE_ID) return
 
-  handler(msg.type === 'event' ? msg : { type: 'awareness', update: Buffer.from(msg.update, 'base64') })
+  handler(msg.type === 'awareness' ? { type: 'awareness', update: Buffer.from(msg.update, 'base64') } : msg)
 })
 
 /**
@@ -101,6 +103,15 @@ export function unsubscribeRoom(treeId: string): void {
  */
 export function publishEvent(treeId: string, event: TreeEvent): void {
   const msg: WireMessage = { type: 'event', originId: INSTANCE_ID, event }
+  pub.publish(channelOf(treeId), JSON.stringify(msg)).catch((err) => console.error('[redis:pub] publish failed:', err))
+}
+
+/**
+ * Unconditional for the same reason publishEvent is: the delete can land on an
+ * instance with no room for this tree, and its collaborators are on the others.
+ */
+export function publishTreeDeleted(treeId: string): void {
+  const msg: WireMessage = { type: 'tree-deleted', originId: INSTANCE_ID }
   pub.publish(channelOf(treeId), JSON.stringify(msg)).catch((err) => console.error('[redis:pub] publish failed:', err))
 }
 

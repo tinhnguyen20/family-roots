@@ -207,6 +207,35 @@ describe('room clients', () => {
     assert.equal(clients.size, 1)
   })
 
+  it('closes every socket at once, with the reason it was given', () => {
+    const { clients } = harness()
+    const a = createFakeSocket()
+    const b = createFakeSocket()
+    clients.admit(a)
+    clients.admit(b)
+
+    clients.closeAll(4003, 'Tree deleted')
+
+    assert.deepEqual(a.closes, [{ code: 4003, reason: 'Tree deleted' }])
+    assert.deepEqual(b.closes, [{ code: 4003, reason: 'Tree deleted' }])
+  })
+
+  it('has nobody left to talk to once closed and disposed', (t) => {
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
+    const { clients } = harness()
+    const a = createFakeSocket()
+    clients.admit(a)
+
+    clients.closeAll(4003, 'Tree deleted')
+    clients.dispose()
+    clients.broadcast(frame(1), null)
+    t.mock.timers.tick(300_000)
+
+    assert.deepEqual(a.sent, [])
+    assert.equal(a.pings, 0)
+    assert.deepEqual(clients.drop(a), [], 'the close handler finding nothing is the expected path')
+  })
+
   it('dispose stops the heartbeat', (t) => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
     const { clients } = harness()

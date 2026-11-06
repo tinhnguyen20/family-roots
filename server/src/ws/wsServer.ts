@@ -6,6 +6,7 @@ import { env } from '../env.js'
 import { verifyAccessToken } from '../lib/jwt.js'
 import { requireTreeRole } from '../lib/roles.js'
 import { HttpError } from '../middleware/errorHandler.js'
+import { CLOSE_TREE_UNAVAILABLE } from './roomClients.js'
 import { handleYjsConnection } from './yjsRooms.js'
 
 export function attachWsServer(httpServer: Server) {
@@ -81,7 +82,7 @@ export function attachWsServer(httpServer: Server) {
           // catch it. Node turns an unhandled rejection into a process exit, so
           // one failed join took down every other collaborator on the instance.
           if (err instanceof HttpError) {
-            ws.close(4003, 'Forbidden')
+            ws.close(CLOSE_TREE_UNAVAILABLE, 'Forbidden')
             return
           }
 

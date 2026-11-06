@@ -16,7 +16,7 @@ import {
   updateTreeSchema,
 } from '../lib/validation.js'
 import { emitTreeEvent } from '../services/emitTreeEvent.js'
-import { roomHasPerson } from '../ws/yjsRooms.js'
+import { closeDeletedTree, roomHasPerson } from '../ws/yjsRooms.js'
 import type { RelationEdge } from '../ws/types.js'
 
 export const treesRouter = Router()
@@ -105,6 +105,7 @@ treesRouter.patch('/:id', async (req, res) => {
 treesRouter.delete('/:id', async (req, res) => {
   await requireTreeRole(req.params.id, req.user!.sub, 'ADMIN')
   await prisma.familyTree.delete({ where: { id: req.params.id } })
+  closeDeletedTree(req.params.id)
   res.status(204).end()
 })
 

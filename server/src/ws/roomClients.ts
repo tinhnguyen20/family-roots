@@ -49,6 +49,8 @@ export interface RoomClients {
   broadcast(bytes: Uint8Array, from: unknown): void
   /** Record which awareness clientIDs a socket announced or withdrew. */
   attribute(from: unknown, added: number[], removed: number[]): void
+  /** Close every socket. For a room that is ending with people still in it. */
+  closeAll(code: number, reason: string): void
   /** Sockets currently admitted. */
   readonly size: number
   /** Stop the heartbeat. Called when the room is unloaded. */
@@ -63,6 +65,14 @@ const OPEN = 1
  * back and resyncs from the server's state vector.
  */
 const CLOSE_TOO_SLOW = 1013
+
+/**
+ * No such tree for this person, the one answer whether they were never in it or
+ * it has since been deleted. Private, unlike the code above, because this one is
+ * final: the client stops reconnecting when it hears it, and one that slept
+ * through the delete gets the same answer on its way back in.
+ */
+export const CLOSE_TREE_UNAVAILABLE = 4003
 
 interface Entry {
   socket: ClientSocket
@@ -176,6 +186,10 @@ export function createRoomClients(limits: RoomClientLimits): RoomClients {
       if (!entry) return
       for (const clientId of added) entry.awarenessIds.add(clientId)
       for (const clientId of removed) entry.awarenessIds.delete(clientId)
+    },
+
+    closeAll(code, reason) {
+      for (const entry of entries.values()) entry.socket.close(code, reason)
     },
 
     get size() {
