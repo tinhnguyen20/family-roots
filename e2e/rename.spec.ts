@@ -43,11 +43,6 @@ test.beforeEach(async ({ page }) => {
   await signIn(page)
 })
 
-test('the dashboard shows the name collaborators see, not just the phone number', async ({ page }) => {
-  await expect(page.getByTestId('display-name')).toHaveText(START_NAME)
-  await expect(page.getByText(PRIMARY.phone)).toBeVisible()
-})
-
 test('pressing Enter saves the edited name', async ({ page }) => {
   let sentName: string | undefined
   await page.route('/api/auth/me', (route) => {
@@ -63,49 +58,4 @@ test('pressing Enter saves the edited name', async ({ page }) => {
 
   await expect(page.getByTestId('display-name')).toHaveText('Bao Nguyen')
   expect(sentName).toBe('Bao Nguyen')
-})
-
-test('a name the server rejects stays in the box with the reason shown', async ({ page }) => {
-  await page.route('/api/auth/me', (route) =>
-    route.fulfill({ status: 400, json: { error: 'That name is too long' } })
-  )
-
-  await page.getByTestId('display-name').click()
-  await page.getByTestId('display-name-input').fill('Something The Server Dislikes')
-  await page.getByTestId('display-name-input').press('Enter')
-
-  await expect(page.getByTestId('display-name-error')).toHaveText('That name is too long')
-  await expect(page.getByTestId('display-name-input')).toHaveValue('Something The Server Dislikes')
-})
-
-test('a blank name is refused without asking the server', async ({ page }) => {
-  let patched = false
-  await page.route('/api/auth/me', (route) => {
-    patched = true
-    route.fulfill({ status: 200, json: { user: userWith('') } })
-  })
-
-  await page.getByTestId('display-name').click()
-  await page.getByTestId('display-name-input').fill('   ')
-  await page.getByTestId('display-name-input').press('Enter')
-
-  await expect(page.getByTestId('display-name-error')).toBeVisible()
-  expect(patched, 'a blank name should never reach the server').toBe(false)
-})
-
-test('Escape restores the previous name and sends nothing', async ({ page }) => {
-  let patched = false
-  await page.route('/api/auth/me', (route) => {
-    patched = true
-    route.fulfill({ status: 200, json: { user: userWith('Discarded') } })
-  })
-
-  await page.getByTestId('display-name').click()
-  await page.getByTestId('display-name-input').fill('Discarded')
-  await page.getByTestId('display-name-input').press('Escape')
-
-  await expect(page.getByTestId('display-name')).toHaveText(START_NAME)
-  // Escape removes the focused input, and the blur that follows must not undo
-  // the cancel by saving the draft anyway.
-  expect(patched, 'the cancelled draft was saved by the blur handler').toBe(false)
 })

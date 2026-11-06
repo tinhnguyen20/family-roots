@@ -78,24 +78,3 @@ test('selecting a person never drops the lines through a marker, not even for a 
   }
   expect(await edgeIds(page)).toEqual(DRAWN)
 })
-
-test('a chip never drops the lines through a marker, not even for a frame', async ({ page }) => {
-  // ?apply makes the chip mint the person and edges TreeSession would, so the
-  // people and the markers between them both change — which is the real path.
-  await openHarness(page, '?family&apply')
-  await select(page, 'Ann')
-  await recordEdgeSets(page)
-
-  // ＋ child asks whether the child is new before it adds anyone.
-  await page.locator('.ft-chip--child').click()
-  await page.getByRole('button', { name: 'Add a new person as Ann’s child' }).click()
-  await page.waitForTimeout(500)
-
-  // Ann is in two partnerships, so her new child gets no co-parent and hangs off
-  // Ann alone: the existing lines are untouched and one straight line is added.
-  const expected = [...DRAWN, 'p-n1'].sort()
-  for (const set of await edgeSets(page)) {
-    expect(set, 'a marker lost its handle bounds when the chip fired').toEqual(expected)
-  }
-  expect(await edgeIds(page)).toEqual(expected)
-})

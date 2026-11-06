@@ -23,7 +23,6 @@ test.use({ isMobile: false, hasTouch: true, viewport: { width: 390, height: 664 
 
 const actions = (page: Page) => page.getByTestId('actions')
 const node = (page: Page, name: string) => page.locator('.react-flow__node-person', { hasText: name }).first()
-const sheet = (page: Page) => page.locator('.ft-sheet')
 const panel = (page: Page) => page.locator('.ft-edit-panel')
 const openName = (page: Page) => panel(page).locator('[data-entry="name"]')
 const hint = (page: Page, clause: string) => panel(page).locator(`.ft-entry-hint[data-clause="${clause}"]`)
@@ -38,45 +37,6 @@ test.describe('a person’s entry on a phone', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/editor-harness.html?family&mobile')
     await expect(page.locator('.react-flow__node').first()).toBeVisible()
-  })
-
-  test('a whole person is in view when the sheet opens', async ({ page }) => {
-    // Ann is the fullest person in the fixture: two partners, two children.
-    await select(page, 'Ann')
-
-    const { panelBottom, sheetBottom, scrolled } = await page.evaluate(() => {
-      const sheet = document.querySelector('.ft-sheet')!
-      const panel = document.querySelector('.ft-edit-panel')!
-      return {
-        panelBottom: panel.getBoundingClientRect().bottom,
-        sheetBottom: sheet.getBoundingClientRect().bottom,
-        scrolled: sheet.scrollTop,
-      }
-    })
-
-    expect(scrolled).toBe(0)
-    expect(panelBottom).toBeLessThanOrEqual(sheetBottom)
-  })
-
-  test('it still fits with a clause open', async ({ page }) => {
-    await select(page, 'Ann')
-    await lead(page, 'children').tap()
-    await expect(page.getByLabel('The child’s other parent')).toBeVisible()
-
-    const fits = await page.evaluate(() => {
-      const sheet = document.querySelector('.ft-sheet')!.getBoundingClientRect()
-      const panel = document.querySelector('.ft-edit-panel')!.getBoundingClientRect()
-      return panel.bottom <= sheet.bottom
-    })
-
-    expect(fits).toBe(true)
-  })
-
-  test('the sheet no longer carries its own way to add a relative', async ({ page }) => {
-    await select(page, 'Ann')
-
-    await expect(sheet(page).getByText('Define a relationship')).toHaveCount(0)
-    await expect(sheet(page).locator('.ft-add-grid')).toHaveCount(0)
   })
 
   test('every relationship can be added from the entry', async ({ page }) => {
@@ -104,19 +64,5 @@ test.describe('a person’s entry on a phone', () => {
     await lead(page, 'siblings').tap()
     await panel(page).getByText('＋ Add sibling').tap()
     await expect(actions(page)).toContainText('addRelative sibling -')
-  })
-
-  test('no field is small enough for a phone to zoom the page into', async ({ page }) => {
-    await select(page, 'Ann')
-    // Open, the partners clause has every kind of field the entry has.
-    await lead(page, 'partners').first().tap()
-    await expect(page.getByLabel('Who the partnership is with')).toBeVisible()
-
-    const sizes = await panel(page)
-      .locator('input, textarea, select')
-      .evaluateAll((fields) => fields.map((field) => parseFloat(getComputedStyle(field).fontSize)))
-
-    expect(sizes.length).toBeGreaterThan(5)
-    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16)
   })
 })

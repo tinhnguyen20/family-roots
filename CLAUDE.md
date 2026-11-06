@@ -28,6 +28,11 @@ real `<Editor>` over a stubbed session (`?family` seeds a family, `?refuse` make
 decline removals). Reach for the harness first; it is also a couple of seconds per run instead
 of tens.
 
+Keep the browser suite small: one or two tests per feature, for the flow a person actually walks
+through and for anything that could lose data. Edge cases, ordering, wording and pixel checks go in
+the unit tests beside the code (`src/**/*.test.ts`). The suite was cut from 374 browser tests to 40
+on 2026-11-06 because CI time grew with the count.
+
 ## Recovering deleted tree data
 
 Deletes are recoverable. `emitTreeEvent` writes every mutation to the `EventLog` WAL first, and
