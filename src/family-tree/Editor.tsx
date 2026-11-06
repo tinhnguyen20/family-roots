@@ -1475,6 +1475,17 @@ export function Editor(ft: UseFamilyTree) {
         </div>
       )}
 
+      {/* Above the canvas, not over it: a deleted tree cannot be brought back, so
+          what is on the canvas may be the last copy of it anyone can read. */}
+      {state.treeGone && (
+        <div className="ft-gone-note" role="alert">
+          <span>This tree was deleted. Nothing more can be saved here.</span>
+          <span className="ft-gone-back" {...pressable(() => ft.go('dashboard'))}>
+            Back to your trees
+          </span>
+        </div>
+      )}
+
       <ReactFlowProvider>
         <FlowCanvas {...ft} />
       </ReactFlowProvider>

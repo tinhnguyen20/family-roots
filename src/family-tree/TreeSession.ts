@@ -82,6 +82,8 @@ export interface TreeSnapshot {
   status: TreeStatus
   error: string | null
   canUndo: boolean
+  /** The tree has been deleted. What is here can be read, and nothing can be written. */
+  gone: boolean
 }
 
 export interface TreeTransport {
@@ -160,6 +162,7 @@ const EMPTY_SNAPSHOT: TreeSnapshot = {
   status: 'idle',
   error: null,
   canUndo: false,
+  gone: false,
 }
 
 export class TreeSession {
@@ -194,6 +197,7 @@ export class TreeSession {
   private cached: TreeSnapshot | null = EMPTY_SNAPSHOT
   private graphCache: FamilyGraph | null = null
   private disposed = false
+  private gone = false
 
   constructor(transport: TreeTransport, options: TreeSessionOptions = {}) {
     this.transport = transport
@@ -283,6 +287,27 @@ export class TreeSession {
     this.listeners.clear()
   }
 
+  /**
+   * The tree has been deleted out from under this session.
+   *
+   * What is on screen stays, edits still in their debounce included: nothing can
+   * bring a deleted tree back, so this may be the last copy of it anyone can read.
+   * What stops is everything bound for the server. Those timers are cancelled
+   * here rather than left for dispose() to flush at a tree that would answer 404,
+   * and `allows` refuses every write from now on.
+   */
+  treeGone(): void {
+    if (this.disposed || this.gone) return
+    this.gone = true
+    if (this.renameTimer) clearTimeout(this.renameTimer)
+    this.renameTimer = null
+    this.renamePending = null
+    for (const { timer } of this.fieldTimers.values()) clearTimeout(timer)
+    this.fieldTimers.clear()
+    this.history = []
+    this.changed()
+  }
+
   // ── Graph queries ───────────────────────────────────────────────
 
   /**
@@ -313,8 +338,11 @@ export class TreeSession {
    * created is renamed while its first load is still in flight, and refusing
    * that would be guessing in the other direction. The server refuses what it
    * must, and the UI offers nothing until the role arrives.
+   *
+   * A tree that has gone allows nothing, whatever the role was.
    */
   private allows(command: TreeCommand): boolean {
+    if (this.gone) return false
     const role = this.remote.role
     return role === null || can(role, PERMISSION_FOR[command.kind])
   }
@@ -919,6 +947,7 @@ export class TreeSession {
       status: this.status,
       error: this.error,
       canUndo: this.history.length > 0,
+      gone: this.gone,
     }
   }
 

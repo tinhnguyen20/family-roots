@@ -8,6 +8,9 @@ import type { PersonNode, RelationEdge } from './types'
 
 const WS_BASE = import.meta.env.VITE_WS_BASE_URL ?? `${window.location.origin.replace(/^http/, 'ws')}/yjs`
 
+/** The server's "no such tree for you". See CLOSE_TREE_UNAVAILABLE on its side. */
+const CLOSE_TREE_UNAVAILABLE = 4003
+
 const COLORS = ['#e11d48', '#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777']
 function pickColor(n: number) { return COLORS[n % COLORS.length] }
 
@@ -16,6 +19,8 @@ export type { ActiveUser } from './activeUsers'
 export interface YjsSyncCallbacks {
   onPersonsChange: (persons: PersonNode[]) => void
   onEdgesChange: (edges: RelationEdge[]) => void
+  /** The tree no longer exists. Heard once per connection, and final. */
+  onTreeGone: () => void
 }
 
 export function useYjsSync(
@@ -84,9 +89,22 @@ export function useYjsSync(
       pushEdges()
     }
 
+    /**
+     * y-websocket reconnects on every close, whatever the code, so without this a
+     * deleted tree is retried for as long as the page stays open. The flag and not
+     * provider.disconnect(), which would re-enter the close this is being told
+     * about. The event is null when the provider closed the socket itself.
+     */
+    const onClose = (event: CloseEvent | null) => {
+      if (event?.code !== CLOSE_TREE_UNAVAILABLE) return
+      provider.shouldConnect = false
+      callbacksRef.current.onTreeGone()
+    }
+
     persons.observe(onPersonsChange)
     edges.observe(onEdgesChange)
     provider.on('sync', onSync)
+    provider.on('connection-close', onClose)
 
     const syncActiveUsers = () => {
       setActiveUsers(activeUsersFrom(provider.awareness.getStates() as Map<number, AwarenessState>))
@@ -99,6 +117,7 @@ export function useYjsSync(
       persons.unobserve(onPersonsChange)
       edges.unobserve(onEdgesChange)
       provider.off('sync', onSync)
+      provider.off('connection-close', onClose)
       provider.awareness.off('change', syncActiveUsers)
       provider.destroy()
       doc.destroy()

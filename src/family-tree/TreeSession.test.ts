@@ -1417,6 +1417,102 @@ test('a disposed session ignores late transport responses', async () => {
   assert.equal(session.snapshot().error, null)
 })
 
+// ── A tree that no longer exists ──────────────────────────────────
+
+test('once the tree has gone every write is refused before it reaches the transport', async () => {
+  const fake = fakeTransport({ nodes: [person('p1')] })
+  const session = await loadedSession(fake)
+  const before = fake.calls.length
+
+  session.treeGone()
+  await session.apply({ kind: 'addPerson', at: { x: 0, y: 0 } })
+  await session.apply({ kind: 'updatePerson', personId: 'p1', patch: { name: 'Alice M' } })
+  await session.apply({ kind: 'updatePersonField', personId: 'p1', patch: { name: 'Alice M' } })
+  await session.apply({ kind: 'removePerson', personId: 'p1' })
+  await session.apply({ kind: 'rename', name: 'Elsewhere' })
+  await fake.flush()
+
+  assert.equal(fake.calls.length, before)
+})
+
+test('what was on the canvas stays readable after the tree has gone', async () => {
+  const fake = fakeTransport({
+    name: 'The family',
+    nodes: [person('p1', { name: 'Ann' }), person('p2', { name: 'Bob' })],
+    edges: [union('u1', 'p1', 'p2')],
+  })
+  const session = await loadedSession(fake)
+
+  session.treeGone()
+
+  const snap = session.snapshot()
+  assert.equal(snap.gone, true)
+  assert.equal(snap.treeName, 'The family')
+  assert.deepEqual(snap.nodes.map((n) => n.name), ['Ann', 'Bob'])
+  assert.equal(snap.edges.length, 1)
+})
+
+test('undo has nothing left to do once the tree has gone', async () => {
+  const fake = fakeTransport({ nodes: [person('p1')] })
+  const session = await loadedSession(fake)
+  await session.apply({ kind: 'updatePerson', personId: 'p1', patch: { name: 'Alice M' } })
+  await fake.flush()
+  assert.equal(session.snapshot().canUndo, true)
+  const before = fake.calls.length
+
+  session.treeGone()
+  await session.undo()
+  await fake.flush()
+
+  assert.equal(session.snapshot().canUndo, false)
+  assert.equal(fake.calls.length, before)
+})
+
+test('an edit still in its debounce is not sent, and is not taken off the screen', async () => {
+  const fake = fakeTransport({ nodes: [person('p1', { name: 'Ann' })] })
+  const session = await loadedSession(fake)
+  const before = fake.calls.length
+
+  void session.apply({ kind: 'updatePersonField', personId: 'p1', patch: { name: 'Ann Marie' } })
+  void session.apply({ kind: 'rename', name: 'Renamed' })
+  session.treeGone()
+  await fake.flush()
+
+  // The screen may be the last copy of what they were typing, so it stays...
+  assert.equal(session.snapshot().nodes[0].name, 'Ann Marie')
+  assert.equal(session.snapshot().treeName, 'Renamed')
+
+  // ...and leaving must not flush it into a tree that answers 404.
+  session.dispose()
+  await fake.flush()
+  assert.equal(fake.calls.length, before)
+})
+
+test('a load that fails once the tree has gone leaves it gone', async () => {
+  const fake = fakeTransport({ nodes: [person('p1')] })
+  const session = await loadedSession(fake)
+
+  fake.pause()
+  fake.failNextCall()
+  const loading = session.load()
+  session.treeGone()
+  await fake.flush()
+  await loading
+
+  assert.equal(session.snapshot().gone, true)
+})
+
+test('hearing that the tree has gone twice changes nothing the second time', async () => {
+  const fake = fakeTransport({ nodes: [person('p1')] })
+  const session = await loadedSession(fake)
+  session.treeGone()
+  const snap = session.snapshot()
+
+  session.treeGone()
+
+  assert.equal(session.snapshot(), snap, 'the same reference, so nothing re-renders')
+})
+
 // ── The family this was built for ─────────────────────────────────
 
 /**

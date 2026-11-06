@@ -69,6 +69,8 @@ export interface TreeState {
   edges: RelationEdge[]
   loading: boolean
   error: string | null
+  /** The tree has been deleted while it was open here. */
+  treeGone: boolean
 }
 
 export const NODE_W = 140

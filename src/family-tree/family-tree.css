@@ -1489,6 +1489,31 @@ select.ft-input:disabled {
   max-width: 200px;
 }
 
+/* The tree on screen has been deleted. Reports a failure, so the Red Pen Rule
+   allows it; drawn on the sheet, so it takes no shadow. */
+.ft-gone-note {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  background: #fdf4f4;
+  border-bottom: 2px solid var(--ft-danger);
+  font-family: var(--ft-mono);
+  font-size: 13px;
+  line-height: 1.45;
+  color: #7a5454;
+}
+
+.ft-gone-back {
+  cursor: pointer;
+  white-space: nowrap;
+  color: #2b2b2b;
+  text-decoration: underline;
+}
+
 /* ── The top of the canvas ────────────────────────────────────── */
 
 /* The line the highlight toolbar stands on. On a wide screen the search box is
