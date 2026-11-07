@@ -142,11 +142,15 @@ jobs:
             http://localhost:4000/api/health
       - run: npm run test:collab
         working-directory: server
+        timeout-minutes: 3
       - run: npm run test:collab-cluster
         working-directory: server
+        timeout-minutes: 3
       - run: npm run test:tree-delete
         working-directory: server
+        timeout-minutes: 3
       - run: npx playwright test --project=stack
+        timeout-minutes: 6
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
