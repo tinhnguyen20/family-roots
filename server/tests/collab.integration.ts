@@ -7,6 +7,7 @@
  *   3. The reverse direction: User B mutation reaches User A
  *   4. EventLog WAL entries are created with PENDING status
  *   5. Background worker materializes events into the main Postgres tables
+ *   6. The tree's member list gives each caller their own phone and nobody else's
  *
  * Prerequisites:
  *   - Server running on localhost:4000  (cd server && npm run dev)
@@ -185,6 +186,19 @@ async function run() {
     const { status: joinStatus, body: joined } = await apiCall(`/trees/join/${inv.token}`, tokenB, 'POST')
     if (joinStatus === 200 && joined.role) ok(`Bob joined as ${joined.role}`)
     else fail(`Bob join failed  status=${joinStatus}`)
+
+    // 3b ── Each of them reads their own phone in the member list and nobody else's
+    console.log('\n[3b] Member list shows each caller only their own phone…')
+    for (const [self, other, token] of [[alice, bob, tokenA], [bob, alice, tokenB]] as const) {
+      const { body: seen } = await apiCall(`/trees/${treeId}`, token)
+      const members: { userId: string; phone?: string }[] = seen.members ?? []
+      const own = members.find((m) => m.userId === self.id)
+      const theirs = members.find((m) => m.userId === other.id)
+      if (own?.phone === self.phone) ok(`${self.name} sees their own phone`)
+      else fail(`${self.name} does not see their own phone  row=${JSON.stringify(own)}`)
+      if (theirs && !('phone' in theirs)) ok(`${self.name} gets no phone for ${other.name}`)
+      else fail(`${self.name} gets a phone for ${other.name}, or no row at all  row=${JSON.stringify(theirs)}`)
+    }
 
     // 4 ── Both connect to the Yjs WebSocket room
     console.log('\n[4] Both users connect to the Yjs WebSocket room…')
