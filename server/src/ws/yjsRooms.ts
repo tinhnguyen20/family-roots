@@ -4,12 +4,14 @@ import * as awarenessProtocol from 'y-protocols/awareness'
 import * as encoding from 'lib0/encoding'
 import * as decoding from 'lib0/decoding'
 import type { WebSocket } from 'ws'
+import { Prisma } from '@prisma/client'
 import { prisma } from '../prisma.js'
 import { env } from '../env.js'
+import { HttpError } from '../middleware/errorHandler.js'
 import { applyToDoc, edgeFromDb, type TreeEvent } from '../services/treeEvent.js'
-import { publishAwareness, publishEvent, subscribeRoom, unsubscribeRoom } from './redisRelay.js'
+import { publishAwareness, publishEvent, publishTreeDeleted, subscribeRoom, unsubscribeRoom } from './redisRelay.js'
 import { createRoomRegistry } from './roomRegistry.js'
-import { createRoomClients, type RoomClients } from './roomClients.js'
+import { CLOSE_TREE_UNAVAILABLE, createRoomClients, type RoomClients } from './roomClients.js'
 import type { PersonNode, RelationEdge } from './types.js'
 
 const MESSAGE_SYNC = 0
@@ -45,7 +47,16 @@ function saveDoc(treeId: string, room: Room) {
       update: { state },
       create: { treeId, state },
     })
-    .catch((err) => console.error('[yjs] save error:', err))
+    .catch((err) => {
+      // The tree is the only thing a YjsDoc points at, so this is the tree being
+      // gone: a save in flight as the delete committed, or a room on an instance
+      // the relay never reached. Either way the room has found out for itself.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') {
+        registry.discard(treeId)
+        return
+      }
+      console.error('[yjs] save error:', err)
+    })
 }
 
 function scheduleDocSave(treeId: string, room: Room) {
@@ -125,33 +136,39 @@ async function loadRoom(treeId: string): Promise<Room> {
     where: { id: treeId },
     include: { persons: true, edges: true },
   })
-  if (tree) {
-    // Postgres fills the gaps the blob has, and only the gaps.
-    //
-    // A mutation made while nobody was connected never reached a doc —
-    // applyTreeEvent has no room to write to — so it lives in Postgres alone,
-    // and a room hydrated from the blob would come up without it. Connected
-    // clients take this doc as the whole truth, so a gap here is not a stale
-    // read for them: it is a person or a relationship deleted off their canvas.
-    //
-    // Only what the doc has never heard of is filled in. What the doc does hold
-    // is newer by construction — it is written before Postgres, not after — so
-    // an id the doc knows is left exactly as the doc has it, and a row the doc
-    // deleted stays deleted (the materializer clears it within a poll, long
-    // before an idle room is dropped and reloaded).
-    doc.transact(() => {
-      const persons = doc.getMap<PersonNode>('persons')
-      for (const p of tree.persons) {
-        if (persons.has(p.id)) continue
-        persons.set(p.id, { id: p.id, name: p.name, nicknames: p.nicknames, birth: p.birth, death: p.death, notes: p.notes, photoUrl: p.photoUrl, sex: p.sex, x: p.x, y: p.y })
-      }
-      const edges = doc.getMap<RelationEdge>('edges')
-      for (const e of tree.edges) {
-        if (edges.has(e.id)) continue
-        edges.set(e.id, edgeFromDb(e))
-      }
-    })
+  // The membership check in front of this can pass and the tree still be gone by
+  // now. Refused here rather than hydrated: a room with no tree behind it would
+  // hand its clients an empty canvas and fail every save it tried.
+  if (!tree) {
+    doc.destroy()
+    throw new HttpError(404, 'Tree not found')
   }
+
+  // Postgres fills the gaps the blob has, and only the gaps.
+  //
+  // A mutation made while nobody was connected never reached a doc —
+  // applyTreeEvent has no room to write to — so it lives in Postgres alone,
+  // and a room hydrated from the blob would come up without it. Connected
+  // clients take this doc as the whole truth, so a gap here is not a stale
+  // read for them: it is a person or a relationship deleted off their canvas.
+  //
+  // Only what the doc has never heard of is filled in. What the doc does hold
+  // is newer by construction — it is written before Postgres, not after — so
+  // an id the doc knows is left exactly as the doc has it, and a row the doc
+  // deleted stays deleted (the materializer clears it within a poll, long
+  // before an idle room is dropped and reloaded).
+  doc.transact(() => {
+    const persons = doc.getMap<PersonNode>('persons')
+    for (const p of tree.persons) {
+      if (persons.has(p.id)) continue
+      persons.set(p.id, { id: p.id, name: p.name, nicknames: p.nicknames, birth: p.birth, death: p.death, notes: p.notes, photoUrl: p.photoUrl, sex: p.sex, x: p.x, y: p.y })
+    }
+    const edges = doc.getMap<RelationEdge>('edges')
+    for (const e of tree.edges) {
+      if (edges.has(e.id)) continue
+      edges.set(e.id, edgeFromDb(e))
+    }
+  })
 
   // Single broadcast handler for the room — registered once, fires for every doc update.
   // origin is the WebSocket that triggered the update (or undefined for REST-initiated updates).
@@ -198,13 +215,36 @@ async function loadRoom(treeId: string): Promise<Room> {
   // run exactly once per tree.
   await subscribeRoom(treeId, (msg) => {
     if (msg.type === 'event') applyToDoc(room.doc, msg.event)
-    else awarenessProtocol.applyAwarenessUpdate(room.awareness, msg.update, 'redis')
+    else if (msg.type === 'awareness') awarenessProtocol.applyAwarenessUpdate(room.awareness, msg.update, 'redis')
+    else registry.discard(treeId)
   })
+
+  // Asked again now that the subscription is live, which is what closes the gap:
+  // a delete committed before this line is caught here, and one committed after
+  // it publishes to a channel this room is already on. The registry cannot do it
+  // for us, because this room is not in it yet for a discard to find.
+  if ((await prisma.familyTree.count({ where: { id: treeId } })) === 0) {
+    unsubscribeRoom(treeId)
+    doc.destroy()
+    throw new HttpError(404, 'Tree not found')
+  }
 
   // One line per hydration, which is how you tell a herd of joiners converged on
   // a single load rather than each paying for their own.
   console.log(`[yjs] room loaded treeId=${treeId} persons=${doc.getMap<PersonNode>('persons').size}`)
   return room
+}
+
+/** Whichever way a room ends, nothing of it may keep running afterwards. */
+function stopRoom(treeId: string, room: Room) {
+  if (room.saveTimer) clearTimeout(room.saveTimer)
+  room.saveTimer = null
+  if (room.awarenessTimer) clearTimeout(room.awarenessTimer)
+  room.awarenessTimer = null
+  // Stops the heartbeat. A room dropped without this leaves an interval pinging
+  // sockets nobody is listening to, for the life of the process.
+  room.clients.dispose()
+  unsubscribeRoom(treeId)
 }
 
 /**
@@ -214,20 +254,29 @@ async function loadRoom(treeId: string): Promise<Room> {
  * so the channel this releases is not some newer room's.
  */
 function unloadRoom(treeId: string, room: Room) {
-  if (room.saveTimer) clearTimeout(room.saveTimer)
-  room.saveTimer = null
-  if (room.awarenessTimer) clearTimeout(room.awarenessTimer)
-  room.awarenessTimer = null
   saveDoc(treeId, room)
-  // Stops the heartbeat. A room dropped without this leaves an interval pinging
-  // sockets nobody is listening to, for the life of the process.
-  room.clients.dispose()
-  unsubscribeRoom(treeId)
+  stopRoom(treeId, room)
+}
+
+/**
+ * The tree is gone, so there is nothing to save this into and nobody should stay.
+ * The save is what is missing here, not forgotten: unloading a room whose tree has
+ * been deleted is an upsert with no row left for it to point at.
+ */
+function discardRoom(treeId: string, room: Room) {
+  room.clients.closeAll(CLOSE_TREE_UNAVAILABLE, 'Tree deleted')
+  // A close is a handshake, so a frame already on the wire still arrives after
+  // this. Destroying the doc takes every observer with it, the awareness's too,
+  // which leaves that frame nothing to broadcast to and no save to arm. Before
+  // stopRoom, because the awareness announces its own end and arms the flush.
+  room.doc.destroy()
+  stopRoom(treeId, room)
 }
 
 const registry = createRoomRegistry<Room>({
   load: loadRoom,
   unload: unloadRoom,
+  discard: discardRoom,
   evictAfterMs: env.roomIdleEvictMs,
   maxResident: env.roomMaxResident,
 })
@@ -309,6 +358,13 @@ export function applyTreeEvent(treeId: string, event: TreeEvent) {
   // already durable in the WAL for whenever the room is next loaded.
   const room = registry.peek(treeId)
   if (room) applyToDoc(room.doc, event)
+}
+
+// Called once the delete has committed, not before: a delete that fails must not
+// have thrown everybody out of a tree that still exists.
+export function closeDeletedTree(treeId: string) {
+  publishTreeDeleted(treeId)
+  registry.discard(treeId)
 }
 
 // Whether a person is visible in the live doc. A person created moments ago is

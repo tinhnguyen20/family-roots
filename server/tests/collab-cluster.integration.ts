@@ -76,21 +76,27 @@ interface InstanceB {
 }
 
 async function spawnInstanceB(): Promise<InstanceB> {
-  const child = spawn('npx', ['tsx', 'src/index.ts'], {
+  // node rather than npx, so killing the child kills the server and not a wrapper.
+  const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
     cwd: SERVER_DIR,
     env: { ...process.env, PORT: String(PORT_B) },
     stdio: 'pipe',
   })
-  let stderr = ''
+  let output = ''
   let stopping = false
-  child.stderr.on('data', (d) => { stderr += d.toString() })
+  child.stdout.on('data', (d) => { output += d.toString() })
+  child.stderr.on('data', (d) => { output += d.toString() })
   child.on('exit', (code, signal) => {
-    if (!stopping && code !== null && code !== 0) console.error(`      instance B exited early: code=${code} signal=${signal}\n${stderr}`)
+    if (!stopping && code !== null && code !== 0) console.error(`      instance B exited early: code=${code} signal=${signal}\n${output}`)
   })
 
+  const instance = { child, stop: () => { stopping = true; child.kill() } }
   const healthy = await waitForHealth(PORT_B, 15000)
-  if (!healthy) throw new Error(`instance B never became healthy on :${PORT_B}\n${stderr}`)
-  return { child, stop: () => { stopping = true; child.kill() } }
+  if (!healthy) {
+    instance.stop()
+    throw new Error(`instance B never became healthy on :${PORT_B}\n${output}`)
+  }
+  return instance
 }
 
 // ── Test utilities (same shapes as collab.integration.ts) ─────────
@@ -249,11 +255,13 @@ async function run() {
     wsA.close()
     wsB.close()
   } finally {
-    await cleanup(treeId)
+    // Instance B goes first: if the cleanup throws, it must not be left running on :4001.
     if (instanceB) {
       instanceB.stop()
       await new Promise((r) => setTimeout(r, 300))
     }
+    await cleanup(treeId)
+    await prisma.$disconnect()
   }
 
   console.log(bold('\n────────────────────────────────────────'))

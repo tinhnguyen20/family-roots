@@ -52,6 +52,13 @@ const MOBILE = new URLSearchParams(window.location.search).has('mobile')
 const ROLE: Role = new URLSearchParams(window.location.search).has('viewer') ? 'viewer' : 'editor'
 
 /**
+ * `?gone` is the editor once its tree has been deleted: the canvas stays and only
+ * reading is left, which is the same answer useFamilyTree's `can` gives. Leaving
+ * is recorded as an action, because that is the one thing still there to do.
+ */
+const GONE = new URLSearchParams(window.location.search).has('gone')
+
+/**
  * `?apply` makes the ＋ chips actually mint a person and their edges, the way
  * TreeSession.runAddRelative does, instead of only recording the action.
  *
@@ -506,13 +513,14 @@ function Harness() {
     edges,
     loading: false,
     error: null,
+    treeGone: GONE,
   }
 
   const noop = () => {}
   const ft = {
     state,
     graph,
-    can: (permission: Permission) => roleCan(ROLE, permission),
+    can: (permission: Permission) => (!GONE || permission === 'viewTree') && roleCan(ROLE, permission),
     isMobile: MOBILE,
     activeUsers: [],
     linkCopied: false,
@@ -521,7 +529,7 @@ function Harness() {
     moveNode,
     selectNode: selectNode,
     setHighlight,
-    go: noop,
+    go: GONE ? (route: string) => note(`go ${route}`) : noop,
     reset: noop,
     undo: noop,
     addPerson: noop,

@@ -12,6 +12,7 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "test:collab": "tsx tests/collab.integration.ts",
     "test:collab-cluster": "tsx tests/collab-cluster.integration.ts",
+    "test:tree-delete": "tsx tests/tree-delete.integration.ts",
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {

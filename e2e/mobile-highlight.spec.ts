@@ -35,21 +35,6 @@ function viewportTranslate(page: Page) {
   })
 }
 
-/** A one-finger drag, sent as real touch events. */
-async function touchDrag(page: Page, from: { x: number; y: number }, dx: number, dy: number) {
-  const cdp = await page.context().newCDPSession(page)
-  const send = (type: string, points: { x: number; y: number }[]) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
-
-  await send('touchStart', [from])
-  const STEPS = 8
-  for (let i = 1; i <= STEPS; i++) {
-    await send('touchMove', [{ x: from.x + (dx * i) / STEPS, y: from.y + (dy * i) / STEPS }])
-  }
-  await send('touchEnd', [])
-  await cdp.detach()
-}
-
 /** Taps a person, which on a phone also raises the sheet on them. */
 async function select(page: Page, name: string) {
   await node(page, name).tap()
@@ -80,54 +65,5 @@ test.describe('the highlight toolbar under a finger', () => {
     // long enough for a pan or a re-centre to have landed, had the tap started one
     await page.waitForTimeout(400)
     expect(await viewportTranslate(page)).toEqual(before)
-  })
-
-  test('with the sheet put away, a tap still only changes the reading', async ({ page }) => {
-    await select(page, 'Kim')
-    await sheetHandle(page).tap()
-    await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'false')
-    // the canvas grew, and re-centred on Kim as it did
-    await page.waitForTimeout(400)
-    const before = await viewportTranslate(page)
-
-    await option(page, 'immediate').tap()
-
-    await expect(option(page, 'immediate')).toHaveAttribute('aria-pressed', 'true')
-    expect(await dimmedNames(page)).toEqual(['Alice', 'Cleo', 'Maya', 'Miguel', 'Paul', 'Pia', 'Uwe'])
-    await expect(ring(page, 'Kim')).toBeVisible()
-    await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'false')
-    await page.waitForTimeout(400)
-    expect(await viewportTranslate(page)).toEqual(before)
-  })
-
-  test('a finger that lands on the toolbar and slides does not drag the canvas', async ({ page }) => {
-    await select(page, 'Kim')
-    const before = await viewportTranslate(page)
-    const box = (await option(page, 'immediate').boundingBox())!
-
-    // Off the option and down across the paper, the way a pan would go.
-    await touchDrag(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, -60, 90)
-
-    await page.waitForTimeout(400)
-    expect(await viewportTranslate(page)).toEqual(before)
-    // A slide is not a press either, and it lets go of nobody.
-    await expect(option(page, 'immediate')).toHaveAttribute('aria-pressed', 'false')
-    expect(await dimmedNames(page)).toEqual([])
-    await expect(ring(page, 'Kim')).toBeVisible()
-  })
-
-  test('each option takes a press 44px tall, though the row is drawn shorter', async ({ page }) => {
-    await select(page, 'Kim')
-    const box = (await option(page, 'immediate').boundingBox())!
-    expect(box.height).toBeLessThan(44)
-    // How far past the drawn option a 44px band reaches, less a pixel to stay inside it.
-    const reach = (44 - box.height) / 2 - 1
-    const x = box.x + box.width / 2
-
-    await page.touchscreen.tap(x, box.y - reach)
-    await expect(option(page, 'immediate')).toHaveAttribute('aria-pressed', 'true')
-
-    await page.touchscreen.tap(x, box.y + box.height + reach)
-    await expect(option(page, 'immediate')).toHaveAttribute('aria-pressed', 'false')
   })
 })

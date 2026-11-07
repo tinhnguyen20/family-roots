@@ -15,6 +15,7 @@ function harness(opts: { evictAfterMs?: number; maxResident?: number; resolveMan
   let serial = 0
   const loads: string[] = []
   const unloads: Array<{ treeId: string; room: FakeRoom }> = []
+  const discards: Array<{ treeId: string; room: FakeRoom }> = []
   const gates: Array<() => void> = []
 
   const registry = createRoomRegistry<FakeRoom>({
@@ -30,11 +31,12 @@ function harness(opts: { evictAfterMs?: number; maxResident?: number; resolveMan
       return room
     },
     unload: (treeId, room) => unloads.push({ treeId, room }),
+    discard: (treeId, room) => discards.push({ treeId, room }),
     evictAfterMs: opts.evictAfterMs ?? 3000,
     maxResident: opts.maxResident ?? 200,
   })
 
-  return { registry, loads, unloads, openGates: () => gates.splice(0).forEach((open) => open()) }
+  return { registry, loads, unloads, discards, openGates: () => gates.splice(0).forEach((open) => open()) }
 }
 
 describe('room registry', () => {
@@ -122,6 +124,7 @@ describe('room registry', () => {
         return { treeId, serial: attempts }
       },
       unload: () => {},
+      discard: () => {},
       evictAfterMs: 3000,
       maxResident: 200,
     })
@@ -143,6 +146,7 @@ describe('room registry', () => {
         throw new Error('postgres is down')
       },
       unload: () => {},
+      discard: () => {},
       evictAfterMs: 3000,
       maxResident: 200,
     })
@@ -227,5 +231,68 @@ describe('room registry', () => {
     await registry.acquire('t1')
     await registry.acquire('t2')
     assert.deepEqual(registry.stats(), { resident: 2, held: 3 })
+  })
+})
+
+describe('discarding a room', () => {
+  it('drops a room its holders are still in, without unloading it', async () => {
+    const { registry, unloads, discards } = harness()
+    const room = await registry.acquire('t1')
+    await registry.acquire('t1')
+
+    registry.discard('t1')
+
+    assert.deepEqual(discards, [{ treeId: 't1', room }])
+    assert.deepEqual(unloads, [], 'unloading saves, and there is no tree left to save into')
+    assert.equal(registry.peek('t1'), undefined)
+    assert.deepEqual(registry.stats(), { resident: 0, held: 0 })
+  })
+
+  it('cancels the eviction an idle room was waiting on', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { registry, unloads, discards } = harness({ evictAfterMs: 3000 })
+    await registry.acquire('t1')
+    registry.release('t1')
+
+    registry.discard('t1')
+    t.mock.timers.tick(10_000)
+
+    assert.equal(discards.length, 1)
+    assert.deepEqual(unloads, [], 'the timer armed before the discard never fired')
+  })
+
+  it('ignores the releases still to come from the sockets it dropped', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { registry, unloads, discards } = harness({ evictAfterMs: 3000 })
+    await registry.acquire('t1')
+    await registry.acquire('t1')
+
+    registry.discard('t1')
+    registry.release('t1')
+    registry.release('t1')
+    t.mock.timers.tick(10_000)
+
+    assert.equal(discards.length, 1)
+    assert.deepEqual(unloads, [])
+    assert.deepEqual(registry.stats(), { resident: 0, held: 0 })
+  })
+
+  it('does nothing for a tree with no room here', () => {
+    const { registry, discards } = harness()
+
+    registry.discard('never-loaded')
+
+    assert.deepEqual(discards, [])
+  })
+
+  it('sends the next caller through load, which is what can refuse them', async () => {
+    const { registry, loads } = harness()
+    const first = await registry.acquire('t1')
+
+    registry.discard('t1')
+    const second = await registry.acquire('t1')
+
+    assert.deepEqual(loads, ['t1', 't1'])
+    assert.notEqual(second, first)
   })
 })

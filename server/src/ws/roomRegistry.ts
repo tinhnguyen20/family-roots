@@ -30,6 +30,14 @@ export interface RoomRegistry<R> {
    * eviction after the idle window — not immediately, so a reconnect keeps it.
    */
   release(treeId: string): void
+  /**
+   * The tree this room stood for is gone, so the room goes now: holders or not,
+   * and through `discard` rather than `unload`, because unloading persists and
+   * there is nothing left to persist into. A release from a socket that was in
+   * it finds nothing, and the next acquire goes back through `load`, which is
+   * what gets to refuse it.
+   */
+  discard(treeId: string): void
   /** Never loads. For callers that only care about an already-resident room. */
   peek(treeId: string): R | undefined
   /** Resident rooms and total holds, for reporting capacity. */
@@ -39,6 +47,8 @@ export interface RoomRegistry<R> {
 export interface RoomRegistryOptions<R> {
   load: (treeId: string) => Promise<R>
   unload: (treeId: string, room: R) => void
+  /** Ends a room whose tree no longer exists. Must not persist anything. */
+  discard: (treeId: string, room: R) => void
   /** How long a room with no holders stays resident, in case of a reconnect. */
   evictAfterMs: number
   /** Soft ceiling on resident rooms. Held rooms are never evicted to meet it. */
@@ -54,7 +64,7 @@ interface Entry<R> {
 }
 
 export function createRoomRegistry<R>(opts: RoomRegistryOptions<R>): RoomRegistry<R> {
-  const { load, unload, evictAfterMs, maxResident } = opts
+  const { load, unload, discard, evictAfterMs, maxResident } = opts
 
   const rooms = new Map<string, Entry<R>>()
   const loading = new Map<string, Promise<R>>()
@@ -147,6 +157,13 @@ export function createRoomRegistry<R>(opts: RoomRegistryOptions<R>): RoomRegistr
   return {
     acquire,
     release,
+    discard: (treeId) => {
+      const entry = rooms.get(treeId)
+      if (!entry) return
+      cancelEviction(entry)
+      rooms.delete(treeId)
+      discard(treeId, entry.room)
+    },
     peek: (treeId) => rooms.get(treeId)?.room,
     stats: () => {
       let held = 0

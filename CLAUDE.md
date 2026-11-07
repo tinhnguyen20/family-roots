@@ -16,6 +16,8 @@ So, for any spec that reaches the server:
 - Prefer API setup (`POST /api/auth/dev-login` for a token, then `POST /api/trees`) over
   clicking through the UI: it is faster, and it makes the tree you own explicit.
 - Clean up before the assertions, not after, so a failing run still tidies up.
+- Add the spec to the `stack` project in `playwright.config.ts`. CI runs `chromium` and `mobile`
+  with no API behind them, so a server-reaching spec left in those fails there.
 
 This is not hypothetical. A repro loop that opened the first dashboard tree and pressed delete
 on each run destroyed 21 people and 29 relationships in the user's `Nguyen Family Tree`, and
@@ -25,6 +27,11 @@ Most UI behaviour does not need the server at all: `e2e/fixtures/editorHarness.t
 real `<Editor>` over a stubbed session (`?family` seeds a family, `?refuse` makes the app
 decline removals). Reach for the harness first; it is also a couple of seconds per run instead
 of tens.
+
+Keep the browser suite small: one or two tests per feature, for the flow a person actually walks
+through and for anything that could lose data. Edge cases, ordering, wording and pixel checks go in
+the unit tests beside the code (`src/**/*.test.ts`). The suite was cut from 374 browser tests to 40
+on 2026-11-06 because CI time grew with the count.
 
 ## Recovering deleted tree data
 

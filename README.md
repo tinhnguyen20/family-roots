@@ -116,13 +116,31 @@ Run one spec with `npx playwright test e2e/delete.spec.ts`. Playwright starts
 Almost none. Most specs mount the real editor over a stubbed session through
 `e2e/fixtures/editorHarness.tsx` (`editor-harness.html`), and `auth`,
 `dashboard-delete` and `rename` mock every API call. Only
-`e2e/canvas-sync.spec.ts` hits the real API on :4000.
+`e2e/canvas-sync.spec.ts` hits the real API on :4000. It lives in Playwright's
+`stack` project, so `npx playwright test --project=chromium --project=mobile`
+runs everything that needs nothing but vite, and `--project=stack` runs the rest.
 
 **The local database may hold real family trees.** Any spec that reaches the
 server must create its own tree (`POST /api/auth/dev-login`, then
 `POST /api/trees`), delete only what it created, and never open an existing
 tree from the dashboard. `canvas-sync.spec.ts` is the model to copy. Prefer the
 harness whenever the behaviour doesn't need the server. See `CLAUDE.md`.
+
+### On GitHub
+
+[`.github/workflows/test.yml`](.github/workflows/test.yml) runs on every push to
+any branch, except pushes that only change Markdown or `docs/`. Each job reports
+on its own:
+
+| Job | Runs |
+| --- | --- |
+| Frontend | lint, type check, unit tests, build, and the test-user leak check below |
+| Server | unit tests, build |
+| Playwright | the `chromium` and `mobile` projects |
+| Integration | both collab suites and the `stack` project, against Postgres and Redis containers that only exist for that job |
+
+Playwright's HTML report is attached to the run as an artifact for 7 days, along
+with the server log from the Integration job.
 
 ### Trying real-time collaboration by hand
 

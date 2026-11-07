@@ -19,11 +19,4 @@ test.describe('sharing a tree on a phone', () => {
 
     await expect(page.getByText('Share', { exact: true })).toBeVisible()
   })
-
-  test('a viewer, who cannot invite, sees no Share control', async ({ page }) => {
-    await page.goto('/editor-harness.html?family&mobile&viewer')
-    await expect(page.locator('.react-flow__node').first()).toBeVisible()
-
-    await expect(page.getByText('Share', { exact: true })).toHaveCount(0)
-  })
 })

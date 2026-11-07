@@ -100,6 +100,7 @@ export function useFamilyTree() {
   const activeUsers = useYjsSync(inEditor ? ui.treeId : null, yjsToken, user, {
     onPersonsChange: useCallback((nodes) => session.reconcile({ nodes }), [session]),
     onEdgesChange: useCallback((edges) => session.reconcile({ edges }), [session]),
+    onTreeGone: useCallback(() => session.treeGone(), [session]),
   })
 
   useEffect(() => {
@@ -117,6 +118,7 @@ export function useFamilyTree() {
       edges: snap.edges,
       loading: snap.status === 'loading',
       error: snap.error,
+      treeGone: snap.gone,
     }),
     [ui, snap],
   )
@@ -124,11 +126,15 @@ export function useFamilyTree() {
   /**
    * What this person may do to this tree — the one question the UI asks before
    * offering any control. Unknown reads as no: while the tree is loading nothing
-   * is offered, rather than being offered and taken away a moment later.
+   * is offered, rather than being offered and taken away a moment later. Once the
+   * tree has gone, reading what is on screen is all that is left to anyone.
    */
   const can = useCallback(
-    (permission: Permission) => snap.role !== null && roleCan(snap.role, permission),
-    [snap.role],
+    (permission: Permission) => {
+      if (snap.gone && permission !== 'viewTree') return false
+      return snap.role !== null && roleCan(snap.role, permission)
+    },
+    [snap.role, snap.gone],
   )
 
   // ── Selection & chrome ──────────────────────────────────────────
@@ -145,9 +151,15 @@ export function useFamilyTree() {
     [],
   )
 
-  const go = useCallback((route: Route) => {
-    setUi((s) => ({ ...s, ...CLOSED, ...UNLIT, route, selectedId: null, sheetOpen: false }))
-  }, [])
+  const go = useCallback(
+    (route: Route) => {
+      // Nothing to come back to. startCreate reuses treeId, so a deleted one left
+      // here would have the next "new tree" invite people into the old one.
+      const left = session.snapshot().gone ? { treeId: '' } : {}
+      setUi((s) => ({ ...s, ...CLOSED, ...UNLIT, ...left, route, selectedId: null, sheetOpen: false }))
+    },
+    [session],
+  )
 
   const reset = useCallback(() => {
     setInviteToken(null)
