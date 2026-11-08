@@ -16,5 +16,8 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+    // Hostnames only, no scheme. Leading dot matches any subdomain, so new
+    // quick-tunnel names (`cloudflared tunnel --url`) work without editing this.
+    allowedHosts: ['.trycloudflare.com'],
   },
 })
