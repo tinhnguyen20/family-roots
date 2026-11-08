@@ -5,8 +5,8 @@ import { test, expect, type Page } from '@playwright/test'
  *
  * On a phone the toolbar stands on the canvas, over the one surface a finger
  * pans, pinches and selects on. So what is checked here is that a touch on it
- * is a press of an option and nothing besides: the tree does not move, the
- * person stays selected, and the sheet stays as it was.
+ * is a press of an option and nothing besides: the tree does not move, and the
+ * person stays selected.
  *
  * What a reading lights up, and where the toolbar stands, are highlight.spec.ts.
  * This project lays the harness out 980px wide and scales it down, so nothing
@@ -17,7 +17,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 const node = (page: Page, name: string) => page.locator('.react-flow__node-person', { hasText: name }).first()
 const ring = (page: Page, name: string) => node(page, name).locator('.ft-node-selected-ring')
-const sheetHandle = (page: Page) => page.locator('.ft-sheet .ft-sheet-handle')
+const entry = (page: Page) => page.locator('.ft-sheet .ft-edit-panel')
 const toolbar = (page: Page, name: string) => page.getByRole('group', { name: `Highlight around ${name}` })
 const option = (page: Page, id: string) => page.locator(`[data-highlight="${id}"]`)
 
@@ -39,7 +39,7 @@ function viewportTranslate(page: Page) {
 async function select(page: Page, name: string) {
   await node(page, name).tap()
   await expect(ring(page, name)).toBeVisible()
-  await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'true')
+  await expect(entry(page)).toBeVisible()
   await expect(toolbar(page, name)).toBeVisible()
   // the sheet-opening re-centre settles before the spec measures anything
   await page.waitForTimeout(400)
@@ -61,7 +61,6 @@ test.describe('the highlight toolbar under a finger', () => {
     await expect(option(page, 'side:mona')).toHaveAttribute('aria-pressed', 'true')
     expect(await dimmedNames(page)).toEqual(['Paul', 'Pia'])
     await expect(ring(page, 'Kim')).toBeVisible()
-    await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'true')
     // long enough for a pan or a re-centre to have landed, had the tap started one
     await page.waitForTimeout(400)
     expect(await viewportTranslate(page)).toEqual(before)

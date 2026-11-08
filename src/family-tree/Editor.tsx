@@ -724,8 +724,8 @@ function FlowCanvas(ft: UseFamilyTree) {
    * the note, the Left and Right keys.
    *
    * It lets go of whoever is selected first, and their reading with them, so
-   * the entry on screen is never about someone who has just left the view. The
-   * phone's sheet is left as it was, open or put away.
+   * the entry on screen is never about someone who has just left the view. On a
+   * phone that takes the sheet back down to the search box.
    */
   const focusOn = (family: Family, where: string) => {
     if (selectedId) ft.selectNode(null)
@@ -983,9 +983,10 @@ function FlowCanvas(ft: UseFamilyTree) {
   }, [isMobile, selectedId, centerOnPerson])
 
   // Frame the family again when the visible canvas changes size: the sheet
-  // rising or being put away, the sidebar opening, the window resizing. Both
-  // shells, and it stops the moment the user takes the canvas somewhere else
-  // (see leaveFraming), for the reason given above — the canvas is theirs to move.
+  // rising round an entry or falling back to the box, the sidebar opening, the
+  // window resizing. Both shells, and it stops the moment the user takes the
+  // canvas somewhere else (see leaveFraming), for the reason given above — the
+  // canvas is theirs to move.
   //
   // On a phone with someone selected, the observer above governs: the canvas
   // follows the person, and the family is not framed over them.
@@ -1046,8 +1047,7 @@ function FlowCanvas(ft: UseFamilyTree) {
 
   /**
    * The sheet's two halves of "who is in this tree": the box you name somebody
-   * in, and the list that answers. Built once and placed twice — the menu leads
-   * with them, and a selected person can still reach them from the footer.
+   * in, and the list that answers.
    *
    * It carries the same ref the canvas's box does. Only one of the two shells is
    * ever mounted, and "existing" has to be able to put the keyboard in whichever
@@ -1073,18 +1073,10 @@ function FlowCanvas(ft: UseFamilyTree) {
     />
   )
 
-  const openMember = (personId: string) => {
-    pickPerson(personId)
-    // The list has served its purpose; a query closes itself, but a list
-    // opened by hand has to be closed by hand. Not while a relative is being
-    // picked: the list was put up by the picking, and goes when it does.
-    if (!isPicking && state.membersOpen) ft.toggleMembers()
-  }
-
-  // Open while a query is being typed, whether or not the full list was asked
-  // for: a search with its answers hidden is a search that did nothing. And
-  // open while a relative is being picked, when it is the list of who can be.
-  const sheetMemberList = (searching || state.membersOpen || isPicking) && (
+  // Up while a query is being typed — a search with its answers hidden is a
+  // search that did nothing — and while a relative is being picked, when it is
+  // the list of who can be.
+  const sheetMemberList = (searching || isPicking) && (
     <div className="ft-member-list">
       {sheetMembers.map((m) => (
         <div
@@ -1095,11 +1087,11 @@ function FlowCanvas(ft: UseFamilyTree) {
           // handed to another one during render.
           role="button"
           tabIndex={0}
-          onClick={() => openMember(m.id)}
+          onClick={() => pickPerson(m.id)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
-              openMember(m.id)
+              pickPerson(m.id)
             }
           }}
         >
@@ -1207,8 +1199,11 @@ function FlowCanvas(ft: UseFamilyTree) {
         proOptions={{ hideAttribution: true }}
         defaultEdgeOptions={{ style: { stroke: '#2b2b2b', strokeWidth: 2 } }}
       >
+        {/* + and − are a wide screen's. On a phone two fingers zoom, and the
+            room the buttons took is the canvas's. */}
         <Controls
           position="bottom-right"
+          showZoom={!isMobile}
           showInteractive={canEditPeople}
           onZoomIn={movedByUser}
           onZoomOut={movedByUser}
@@ -1338,51 +1333,19 @@ function FlowCanvas(ft: UseFamilyTree) {
 
       {isMobile && (
         <div className="ft-sheet" onPointerDown={stop}>
-          <div
-            className="ft-sheet-handle"
-            aria-label={state.sheetOpen ? 'Close the menu' : 'Open the menu'}
-            aria-expanded={state.sheetOpen}
-            {...pressable(ft.toggleSheet)}
-          />
-
-          {/* {!state.sheetOpen && (
-            <div className="ft-sheet-actions">
-              {canEditPeople && (
-                <div className="ft-sheet-add" onClick={handleAddPerson}>
-                  ＋ Add member
-                </div>
-              )}
-              <div className="ft-sheet-menu" onClick={ft.openSheetMenu}>
-                Menu ▴
-              </div>
-            </div>
-          )} */}
-          {/* A relative is being picked: the sheet is the question, the box to
-              answer it in, and the people who could be the answer — whether it
-              was open on the person or put away when "existing" was tapped. */}
-          {isPicking && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {pickingNote('sheet')}
-              {sheetSearch}
-              {sheetMemberList}
-            </div>
-          )}
-
-          {!isPicking && !state.sheetOpen && (<div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {sheetSearch}
-                  {sheetMemberList}
-                  {/* {canEditPeople && (
-                    <div className="ft-sheet-btn ft-sheet-btn--accent" onClick={handleAddPerson}>
-                      ＋ Add member
-                    </div>
-                  )} */}
-              
-    
-                </div>)}
-
-          {!isPicking && state.sheetOpen && (
-            <div>
-              {sel ? (
+          {/* The box leads the sheet whatever else is in it, and stays put while
+              the rest scrolls. The sheet cannot be put away, so nothing ever
+              stands between a thumb and a name. While a relative is being
+              picked, the question stands above the box that answers it. */}
+          <div className="ft-sheet-head">
+            {pickingNote('sheet')}
+            {sheetSearch}
+          </div>
+          {/* Under the box, its answers while it has a question — a name typed,
+              or a relative to pick — and otherwise whoever is open. */}
+          <div className="ft-sheet-body">
+            {sheetMemberList ||
+              (sel && (
                 <EditPanel
                   sel={sel}
                   readOnly={!canEditPeople}
@@ -1394,41 +1357,8 @@ function FlowCanvas(ft: UseFamilyTree) {
                   onRemove={() => ft.removeNode(sel.id)}
                   onClose={() => ft.selectNode(null)}
                 />
-              ) : (
-                // With nobody selected the sheet is the way into the tree, and
-                // the way in is a name. Search leads, its answers come next, and
-                // the things you can do to the tree sit under both.
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {sheetSearch}
-                  {sheetMemberList}
-                  {canEditPeople && (
-                    <div className="ft-sheet-btn ft-sheet-btn--accent" {...pressable(handleAddPerson)}>
-                      ＋ Add member
-                    </div>
-                  )}
-                  <div className="ft-sheet-btn" {...pressable(ft.toggleMembers)}>
-                    {state.membersOpen ? '⊟ Hide members' : '⊟ All members'}
-                  </div>
-                </div>
-              )}
-
-              {sel && (
-                <>
-                  <div className="ft-sheet-footer">
-                    <div className="ft-sheet-footer-btn" {...pressable(ft.toggleMembers)}>
-                      ⊟ Members
-                    </div>
-                  </div>
-
-                  {/* Someone is open, so their details lead and search is where
-                      the footer says it is. In the menu above it needs no asking
-                      for. */}
-                  {state.membersOpen && sheetSearch}
-                  {state.membersOpen && sheetMemberList}
-                </>
-              )}
-            </div>
-          )}
+              ))}
+          </div>
         </div>
       )}
     </div>

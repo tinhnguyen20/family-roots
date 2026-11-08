@@ -61,8 +61,6 @@ export interface TreeState {
   inviteRole: Role
   selectedId: string | null
   viewport?: Viewport
-  sheetOpen: boolean
-  membersOpen: boolean
   /** Which relatives of the selected person are lit; null dims nobody. */
   highlight: HighlightChoice | null
   nodes: PersonNode[]

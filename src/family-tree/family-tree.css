@@ -94,7 +94,6 @@
 .ft-share-pill,
 .ft-share-copy,
 .ft-sheet-btn,
-.ft-sheet-footer-btn,
 .ft-kin-btn,
 .ft-highlight-option,
 .ft-sidebar-toggle,
@@ -132,7 +131,6 @@
 .ft-share-pill:active,
 .ft-share-copy:active,
 .ft-sheet-btn:active,
-.ft-sheet-footer-btn:active,
 .ft-kin-btn:active,
 .ft-highlight-option--active:active,
 .ft-sidebar-toggle:active,
@@ -1382,8 +1380,8 @@ select.ft-input:disabled {
 }
 
 /* A finger. The bar is drawn no taller than it was, and each arrow and the
-   position still take a press 44px tall and, for the arrows, as wide: the grab
-   handle's trick, where the part a thumb can hit is bigger than the part drawn. */
+   position still take a press 44px tall and, for the arrows, as wide: the part
+   a thumb can hit is bigger than the part drawn. */
 @media (pointer: coarse) {
   .ft-family-arrow {
     min-width: 44px;
@@ -1431,9 +1429,9 @@ select.ft-input:disabled {
     inset: -9px 0;
   }
 
-  /* Up more than down. The sheet's handle is directly beneath the position,
-     and a touch within a few pixels of it is given to the handle whatever is
-     drawn over the gap, so the room for a 44px press is found above. */
+  /* Up more than down. The canvas ends 6px beneath the bar, where the sheet
+     begins, and a press area cannot reach past it, so the room for a 44px
+     press is found above. */
   .ft-dock--phone .ft-command-item.ft-family-position::after {
     inset: -14px 0 -6px;
   }
@@ -1687,8 +1685,8 @@ select.ft-input:disabled {
 }
 
 /* A finger. The row is drawn no taller than it has to be, and each option
-   still takes a press 44px tall: the grab handle's trick, where the part a
-   thumb can hit is bigger than the part that is drawn. */
+   still takes a press 44px tall: the part a thumb can hit is bigger than the
+   part that is drawn. */
 @media (pointer: coarse) {
   .ft-highlight-option {
     padding: 5px 10px;
@@ -2135,6 +2133,9 @@ select.ft-input:disabled {
   color: var(--ft-danger);
 }
 
+/* No overflow of its own: what scrolls is .ft-sheet-body, under the search
+   box, and the box stays where it is. There is no handle: the sheet is never
+   put away, so the room a handle took is the canvas's. */
 .ft-sheet {
   flex: none;
   display: flex;
@@ -2145,55 +2146,24 @@ select.ft-input:disabled {
   background: #fdfdfb;
   border-radius: 20px 20px 0 0;
   box-shadow: 0 -4px 0 rgba(43, 43, 43, 0.06);
-  padding: 10px 16px max(18px, env(safe-area-inset-bottom));
+  padding-top: 12px;
+}
+
+/* The search box, with the question above it while a relative is being picked.
+   Outside the scroller, so it is never scrolled away. */
+.ft-sheet-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 16px;
+}
+
+.ft-sheet-body {
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-.ft-sheet-handle {
-  position: relative;
-  flex: none;
-  cursor: pointer;
-  width: 44px;
-  height: 5px;
-  border-radius: 5px;
-  background: #b8b6ad;
-  margin: 2px auto 12px;
-}
-
-/* The bar is 5px tall; this is the part a thumb can actually hit. */
-.ft-sheet-handle::after {
-  content: '';
-  position: absolute;
-  inset: -12px -24px;
-}
-
-.ft-sheet-actions {
-  display: flex;
-  gap: 9px;
-}
-
-.ft-sheet-add {
-  cursor: pointer;
-  flex: 1;
-  border: 2.5px solid #2b2b2b;
-  border-radius: 11px;
-  background: #f2c14e;
-  padding: 12px;
-  text-align: center;
-  font-family: var(--ft-script);
-  font-size: 16px;
-  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.12);
-}
-
-.ft-sheet-menu {
-  cursor: pointer;
-  border: 2.5px solid #2b2b2b;
-  border-radius: 11px;
-  background: #fff;
-  padding: 12px 16px;
-  font-family: var(--ft-script);
-  font-size: 16px;
+  padding: 0 16px max(18px, env(safe-area-inset-bottom));
 }
 
 .ft-sel-card {
@@ -2238,29 +2208,6 @@ select.ft-input:disabled {
   .ft-kin-btn:hover {
     box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.1);
   }
-}
-
-.ft-sheet-btn--accent {
-  background: #f2c14e;
-}
-
-.ft-sheet-footer {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.ft-sheet-footer-btn {
-  cursor: pointer;
-  flex: 1;
-  border: 2px dashed #b4b4ac;
-  border-radius: 10px;
-  background: #fff;
-  padding: 10px;
-  text-align: center;
-  font-family: var(--ft-script);
-  font-size: 14px;
-  color: #6a6a63;
 }
 
 /* The sheet's answer list. Taller than it was: it used to be a list you went

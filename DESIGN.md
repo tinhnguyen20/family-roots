@@ -200,7 +200,7 @@ Graphite ink and warm off-white paper, with one highlighter and one red pen.
 - **Field** (`field`): anything you can type in or press that is not the main action: inputs, person boxes, plain buttons, list rows.
 - **Field Locked** (`field-locked`): a field that can be read but not changed, and the hover wash on quiet controls.
 - **Rule** (`rule`): the canvas dots, dashed dividers, the command-bar divider.
-- **Rule Strong** (`rule-strong`): the border of a locked field, the sheet's grab handle, scrollbar thumbs.
+- **Rule Strong** (`rule-strong`): the border of a locked field, scrollbar thumbs.
 
 ### Named Rules
 **The One Highlighter Rule.** Gold means exactly two things: "this is the main thing to do here" and "this is the one that is on". A screen has one gold action. If a second thing wants gold, one of them is not the main action.
@@ -240,7 +240,7 @@ There are two layouts.
 
 **The editor** fills the window. A top bar carries the leaf (the way back to the list), the tree's name, who else is here, and Share. Below it the canvas is a dotted sheet on a 20px grid. Things float over the canvas in fixed corners so they never fight: search top-left (260px), the hint or highlight note top-right (200px at most), the command bar bottom-centre with the parents note standing on it, zoom controls bottom-right. A details sidebar sits on the left: 320px open, 28px collapsed. It holds the open person's entry. Person boxes are a fixed 140 × 58px.
 
-**Below 780px** the editor changes shape rather than shrinking. The sidebar becomes a sheet rising from the bottom (at most 70% of the viewport height) and search moves into that sheet. The command bar stays on the canvas, at its bottom centre, slimmer than on a wide screen and holding the family arrows alone: ＋ Add member is in the sheet. The bar and the parents note keep clear of the zoom controls and of the canvas's 16px gutters. Heights use `dvh` so the sheet is not cut off by a phone's URL bar.
+**Below 780px** the editor changes shape rather than shrinking. The sidebar becomes a sheet rising from the bottom (at most 70% of the viewport height), and search moves into it as the sheet's first line, pinned there whatever else the sheet holds: its answers come in beneath it, and with nobody open and nothing typed the sheet is the box and nothing more. The sheet has no handle and is never put away; ✕ on an entry takes it back down to the box. The command bar stays on the canvas, at its bottom centre, slimmer than on a wide screen and holding the family arrows alone. The zoom controls lose + and −, since two fingers zoom, and keep Fit and the rest. The bar and the parents note keep clear of them and of the canvas's 16px gutters. Heights use `dvh` so the sheet is not cut off by a phone's URL bar.
 
 Spacing has no formal scale. The steps that recur are 6px (inside a control), 10px (between rows in a list), 14px (between fields in a form, between a button and the link beside it), 20px (between sections of a card) and 28px (a card's own padding). Forms are left-aligned with each label directly over the start of its field.
 
@@ -286,7 +286,7 @@ Components are quiet until needed: white or paper-coloured boxes with an ink out
 ### Buttons
 - **Shape:** uneven inked corners (`wobble-button`), 2.5px ink outline, a raised shadow.
 - **Primary:** Highlighter Gold fill, ink handwriting at 20px, 14px padding, full width in a card. One per screen.
-- **Plain:** white fill, 2px ink outline, 15px handwriting, plain 10px radius. Used for every secondary action in the editor (All members).
+- **Plain:** white fill, 2px ink outline, 15px handwriting, plain 10px radius. Used for every secondary action in the editor.
 - **Danger:** outlined in Red Pen with red handwriting while it is only the way into deleting; filled Red Pen with paper-coloured text once a target is chosen. "Remove person" at the foot of a person's entry is a plain button with red text, as wide as its words.
 - **Locked:** 45% opacity, no shadow, no movement, default cursor. It stays legible so it reads as the next step and not as something broken.
 - **Hover / Focus:** lifts one pixel and its shadow grows a pixel; pressed, it sinks and the shadow shrinks to 1px. Keyboard focus is a 2.5px dashed gold outline, 3px out.
@@ -359,7 +359,7 @@ A small sheet of paper standing directly on the command bar while a family is fr
 - **Not the hint note:** no Gold Wash and no dashes. Those say something and do nothing; the names in this note are pressed.
 
 ### Icons
-Icons are Unicode glyphs set in the text itself: ＋ ⌫ ✕ ‹ › ⌕ ⊟ ↪ ▾. ‹ and › are the sidebar's toggle and the family arrows. There is no icon library and no drawn icon set.
+Icons are Unicode glyphs set in the text itself: ＋ ⌫ ✕ ‹ › ⌕ ↪ ▾. ‹ and › are the sidebar's toggle and the family arrows. There is no icon library and no drawn icon set.
 
 ## Do's and Don'ts
 

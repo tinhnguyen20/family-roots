@@ -381,12 +381,6 @@ function Harness() {
   // on drop rather than on every drag frame
   const [commits, setCommits] = useState<string[]>([])
 
-  // The mobile shell's bottom sheet is real state here, not a constant: opening
-  // it shrinks the canvas, and what the canvas does when it is resized mid-gesture
-  // is the whole of what the touch specs are checking.
-  const [sheetOpen, setSheetOpen] = useState(false)
-  const [membersOpen, setMembersOpen] = useState(false)
-
   // Every viewport the canvas publishes, so a spec can see a pan land — and see
   // anything that pulls the viewport back afterwards.
   const [viewports, setViewports] = useState<string[]>([])
@@ -410,12 +404,13 @@ function Harness() {
   // to whoever is selected, so moving the selection drops it.
   const [highlight, setHighlight] = useState<HighlightChoice | null>(null)
 
-  // Mirrors useFamilyTree: selecting someone on a phone opens the sheet on them.
+  // Mirrors useFamilyTree. On a phone, selecting someone also grows the sheet
+  // round their entry, which shrinks the canvas — and what the canvas does when
+  // it is resized mid-gesture is the whole of what the touch specs are checking.
   const selectNode = useCallback((id: string | null) => {
     selectedRef.current = id
     setSelectedId(id)
     setHighlight(null)
-    if (id && MOBILE) setSheetOpen(true)
   }, [])
 
   const addRelative = useCallback(
@@ -506,8 +501,6 @@ function Harness() {
     role: ROLE,
     inviteRole: 'editor',
     viewport: { x: 0, y: 0, zoom: 1 },
-    sheetOpen,
-    membersOpen,
     highlight,
     nodes,
     edges,
@@ -550,9 +543,6 @@ function Harness() {
     copyLink: noop,
     cycleRole: noop,
     setTreeName: noop,
-    toggleSheet: () => setSheetOpen((o) => !o),
-    openSheetMenu: () => setSheetOpen(true),
-    toggleMembers: () => setMembersOpen((o) => !o),
     startCreate: async () => {},
     openTree: noop,
     joinAndOpen: noop,

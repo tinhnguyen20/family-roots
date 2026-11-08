@@ -23,8 +23,6 @@ interface UiState {
   inviteRole: Role
   selectedId: string | null
   viewport?: Viewport
-  sheetOpen: boolean
-  membersOpen: boolean
   /**
    * Which of the selected person's relatives the canvas is lighting up.
    *
@@ -41,19 +39,13 @@ function initialUi(): UiState {
     treeId: '',
     inviteRole: 'editor',
     selectedId: null,
-    sheetOpen: false,
-    membersOpen: false,
     highlight: null,
   }
 }
 
-const CLOSED = { membersOpen: false } as const
-
 /**
  * A highlight belongs to the person it was chosen for, so moving the selection
- * drops it. Deliberately not part of CLOSED: opening the members list or the
- * mobile sheet leaves the selection alone, and should leave the reading over the
- * canvas alone with it.
+ * drops it.
  */
 const UNLIT = { highlight: null } as const
 
@@ -156,9 +148,9 @@ export function useFamilyTree() {
 
   const selectNode = useCallback(
     (id: string | null) => {
-      setUi((s) => ({ ...s, ...CLOSED, ...UNLIT, selectedId: id, sheetOpen: id && isMobile ? true : s.sheetOpen }))
+      setUi((s) => ({ ...s, ...UNLIT, selectedId: id }))
     },
-    [isMobile],
+    [],
   )
 
   const setHighlight = useCallback(
@@ -172,7 +164,7 @@ export function useFamilyTree() {
       // here would have the next "new tree" invite people into the old one.
       const left = session.snapshot().gone ? { treeId: '' } : {}
       setJoinError(null)
-      setUi((s) => ({ ...s, ...CLOSED, ...UNLIT, ...left, route, selectedId: null, sheetOpen: false }))
+      setUi((s) => ({ ...s, ...UNLIT, ...left, route, selectedId: null }))
     },
     [session],
   )
@@ -185,24 +177,15 @@ export function useFamilyTree() {
   }, [])
 
   const setViewport = useCallback((viewport: Viewport) => setUi((s) => ({ ...s, viewport })), [])
-  const toggleSheet = useCallback(
-    () => setUi((s) => ({ ...s, ...CLOSED, sheetOpen: !s.sheetOpen })),
-    [],
-  )
-  const openSheetMenu = useCallback(
-    () => setUi((s) => ({ ...s, ...CLOSED, sheetOpen: true, selectedId: null })),
-    [],
-  )
-  const toggleMembers = useCallback(() => setUi((s) => ({ ...s, membersOpen: !s.membersOpen })), [])
 
   // ── Commands: every one of these is session.apply ───────────────
 
   const focusNew = useCallback(
     (id: string | null) => {
       if (!id) return
-      setUi((s) => ({ ...s, ...CLOSED, ...UNLIT, selectedId: id, sheetOpen: isMobile ? true : s.sheetOpen }))
+      setUi((s) => ({ ...s, ...UNLIT, selectedId: id }))
     },
-    [isMobile],
+    [],
   )
 
   const addPerson = useCallback(
@@ -237,7 +220,7 @@ export function useFamilyTree() {
   const removeNode = useCallback(
     (personId: string) => {
       setUi((s) =>
-        s.selectedId === personId ? { ...s, selectedId: null, sheetOpen: false } : s,
+        s.selectedId === personId ? { ...s, selectedId: null } : s,
       )
       return session.apply({ kind: 'removePerson', personId })
     },
@@ -352,7 +335,7 @@ export function useFamilyTree() {
 
   const openTree = useCallback((treeId: string) => {
     setJoinError(null)
-    setUi((s) => ({ ...s, ...CLOSED, treeId, route: 'editor', selectedId: null, sheetOpen: false }))
+    setUi((s) => ({ ...s, treeId, route: 'editor', selectedId: null }))
   }, [])
 
   const joinAndOpen = useCallback(async (token: string) => {
@@ -366,17 +349,15 @@ export function useFamilyTree() {
           ? 'That invite link has expired or been used up. Ask whoever sent it for a new one.'
           : 'Could not join that tree. Try the link again.',
       )
-      setUi((s) => ({ ...s, ...CLOSED, route: 'dashboard', selectedId: null, sheetOpen: false }))
+      setUi((s) => ({ ...s, route: 'dashboard', selectedId: null }))
       return
     }
     setJoinError(null)
     setUi((s) => ({
       ...s,
-      ...CLOSED,
       treeId: tree.id,
       route: 'editor',
       selectedId: null,
-      sheetOpen: false,
     }))
   }, [])
 
@@ -451,9 +432,6 @@ export function useFamilyTree() {
     joinError,
     leaveTree,
     setTreeName,
-    toggleSheet,
-    openSheetMenu,
-    toggleMembers,
     startCreate,
     openTree,
     joinAndOpen,
