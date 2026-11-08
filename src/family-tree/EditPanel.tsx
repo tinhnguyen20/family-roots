@@ -1,9 +1,19 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { ClauseDone, ClauseLead, RemoveMark, type ClauseId, type ClauseState } from './Clause'
 import { DescendantsEditor, type DescendantsEditorProps } from './DescendantsEditor'
-import { Blank } from './InlineField'
+import { Blank, PickBlank } from './InlineField'
 import { ParentsEditor, type ParentsEditorProps } from './ParentsEditor'
 import { PartnerEditor, type PartnerEditorProps } from './PartnerEditor'
+import {
+  MONTH_NAMES,
+  dateInWords,
+  daysInMonth,
+  editDate,
+  localDay,
+  readDate,
+  type DateChange,
+  type DateParts,
+} from './personDates'
 import { separatorAfter } from './personEntry'
 import { pressable } from './pressable'
 import { SEXES, SEX_LIST, sexOf } from './sex'
@@ -170,15 +180,24 @@ function Nicknames({
   )
 }
 
+type Which = 'birth' | 'death'
+type Part = DateChange['field']
+
+const OF: Record<Which, string> = { birth: 'of birth', death: 'of death' }
+
+const MONTH_OPTIONS = MONTH_NAMES.map((name, i) => ({ value: String(i + 1), label: name }))
+
+const NOTHING: DateParts = { year: null, month: null, day: null }
+
+/** A picked value back as a part: the empty choice is the part cleared. */
+const partOf = (value: string) => (value === '' ? null : Number(value))
+
 /**
- * When they lived. Each date is a blank in the sentence, and the word in front
- * of it is part of what a finger can land on.
+ * When they lived: "Born March 14, 1952, died June 3, 2011."
  *
- * Dates are passed through as the family wrote them — "circa 1952" is a date a
- * family keeps on purpose — so these are plain text and nothing here parses one.
- *
- * A reader is told only what is recorded: no "died" for someone with no date of
- * death, and no line at all for someone with neither.
+ * A reader is told only what is recorded, in words: no "died" for someone with
+ * no date of death, and no line at all for someone with neither. A date written
+ * before dates had fields is said as it was written.
  */
 function LifeLine({
   sel,
@@ -189,54 +208,219 @@ function LifeLine({
   readOnly: boolean
   onChange: (patch: PersonPatch) => void
 }) {
-  if (readOnly) {
-    if (!sel.birth && !sel.death) return null
+  if (!readOnly) return <LifeFields sel={sel} onChange={onChange} />
+
+  const born = dateInWords(sel.birth)
+  const died = dateInWords(sel.death)
+  if (!born && !died) return null
+  return (
+    <div className="ft-entry-line">
+      {born && (
+        <>
+          Born <span className="ft-blank-text ft-blank--mono">{born}</span>
+        </>
+      )}
+      {died && (
+        <>
+          {born ? ', died ' : 'Died '}
+          <span className="ft-blank-text ft-blank--mono">{died}</span>
+        </>
+      )}
+      .
+    </div>
+  )
+}
+
+/** What the line under the dates says, and which blank it is about. */
+interface Said {
+  which: Which
+  part: Part
+  words: string
+  /** A refusal marks its blank invalid. A note that the day was cleared does not. */
+  refused: boolean
+}
+
+/**
+ * The dates as an editor sees them: "Born [month] [day], [year], died [month]
+ * [day], [year]", each date three blanks standing in the sentence.
+ *
+ * The month and the day are picked from lists, so a month can never be taken
+ * for a day, and the day list offers only the days its month has. The year is
+ * typed, since nobody wants to scroll through a thousand of them. Each choice is
+ * saved as it is made, like every other blank in the entry. Whether it may be,
+ * and what it leaves behind, is personDates' to answer (`editDate`). This lays
+ * the blanks out and says what it answered on the line under them, which is
+ * announced politely.
+ *
+ * Nothing here writes a date except in answer to a choice somebody made, and
+ * then only when the choice changes what is stored. Opening a person writes
+ * nothing, and neither does a choice that leaves a date as it was: clearing a
+ * field that was already empty would otherwise erase a date written before the
+ * fields existed. Such a date's fields stand empty, with its text beside them,
+ * and the text goes only when something is entered over it.
+ *
+ * The date of death is optional and looks it: three empty blanks with the same
+ * hints as the date of birth, and nothing made of them.
+ *
+ * Keyed by the person where it is used, so what was said about one person's
+ * dates, and a year half-typed into them, are not carried onto the next.
+ */
+function LifeFields({ sel, onChange }: { sel: PersonNode; onChange: (patch: PersonPatch) => void }) {
+  const [said, setSaid] = useState<Said | null>(null)
+  const ids = useId()
+
+  const choose = (which: Which, change: DateChange) => {
+    // Today is read when the choice is made: the entry may have stood open
+    // since yesterday.
+    const outcome = editDate(sel, which, change, localDay(new Date()))
+    if (outcome.kind === 'refused') {
+      setSaid({ which, part: change.field, words: outcome.words, refused: true })
+      return
+    }
+    setSaid(outcome.note === null ? null : { which, part: 'day', words: outcome.note, refused: false })
+    if (outcome.stored === sel[which]) return
+    onChange(which === 'birth' ? { birth: outcome.stored } : { death: outcome.stored })
+  }
+
+  // A year stands refused only while its draft does: typed over, or put back
+  // on leaving, there is nothing refused any more.
+  const forgetYear = (which: Which) =>
+    setSaid((s) => (s?.refused && s.which === which && s.part === 'year' ? null : s))
+
+  const refused = (which: Which, part: Part) => said?.refused === true && said.which === which && said.part === part
+
+  const date = (which: Which) => {
+    const read = readDate(sel[which])
+    const { year, month, day } = read.kind === 'parts' ? read.parts : NOTHING
+    const legacyId = read.kind === 'legacy' ? `${ids}-${which}-legacy` : undefined
+    const days =
+      month === null
+        ? []
+        : Array.from({ length: daysInMonth(month, year) }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))
     return (
-      <div className="ft-entry-line">
-        {sel.birth && (
-          <>
-            Born <span className="ft-blank-text ft-blank--mono">{sel.birth}</span>
-          </>
+      <>
+        <span className="ft-entry-date">
+          {which === 'birth' ? 'Born ' : 'died '}
+          <PickBlank
+            value={month === null ? '' : String(month)}
+            options={MONTH_OPTIONS}
+            placeholder="month"
+            label={`Month ${OF[which]}`}
+            entry={`${which}-month`}
+            invalid={refused(which, 'month')}
+            describedBy={legacyId}
+            onPick={(value) => choose(which, { field: 'month', value: partOf(value) })}
+          />{' '}
+          <PickBlank
+            value={day === null ? '' : String(day)}
+            options={days}
+            placeholder="day"
+            label={`Day ${OF[which]}`}
+            entry={`${which}-day`}
+            disabled={month === null}
+            invalid={refused(which, 'day')}
+            describedBy={legacyId}
+            onPick={(value) => choose(which, { field: 'day', value: partOf(value) })}
+          />
+          ,{' '}
+          <YearBlank
+            year={year}
+            label={`Year ${OF[which]}`}
+            entry={`${which}-year`}
+            invalid={refused(which, 'year')}
+            describedBy={legacyId}
+            onYear={(value) => choose(which, { field: 'year', value })}
+            onDraft={() => forgetYear(which)}
+          />
+        </span>
+        {read.kind === 'legacy' && (
+          <span className="ft-entry-legacy" id={legacyId}>
+            {' '}
+            (written <span className="ft-blank-text ft-blank--mono">{read.text}</span> before dates had fields)
+          </span>
         )}
-        {sel.death && (
-          <>
-            {sel.birth ? ', died ' : 'Died '}
-            <span className="ft-blank-text ft-blank--mono">{sel.death}</span>
-          </>
-        )}
-        .
-      </div>
+      </>
     )
   }
 
   return (
     <div className="ft-entry-line">
-      <label className="ft-entry-field">
-        Born{' '}
-        <Blank
-          face="mono"
-          value={sel.birth}
-          placeholder="when?"
-          label="Date of birth"
-          entry="birth"
-          onChange={(birth) => onChange({ birth })}
-        />
-      </label>
-      {/* Most people in a tree are alive, so this blank mostly stands empty:
-          a dashed rule and an ellipsis, a space left for a date rather than a
-          statement about them. */}
-      <label className="ft-entry-field">
-        , died{' '}
-        <Blank
-          face="mono"
-          value={sel.death}
-          placeholder="…"
-          label="Date of death"
-          entry="death"
-          onChange={(death) => onChange({ death })}
-        />
-      </label>
+      {/* The comma between them is outside either date, so the line can
+          break after it and nowhere inside a date. */}
+      {date('birth')}, {date('death')}
+      <div className={`ft-entry-said${said?.refused ? ' ft-entry-said--refused' : ''}`} role="status">
+        {said?.words}
+      </div>
     </div>
+  )
+}
+
+/**
+ * A year, typed: digits only, four at most, and the number pad on a phone.
+ *
+ * It keeps its own draft, the way the nickname blank does, because a year is
+ * not one until it is whole: "19" half-typed is not a year anybody was born in.
+ * The draft is handed on once it is four digits, or empty, which clears the
+ * year. Leaving the blank with anything else in it, half-typed or refused, puts
+ * the saved year back, so the entry never shows a year that is not recorded.
+ */
+function YearBlank({
+  year,
+  label,
+  entry,
+  invalid,
+  describedBy,
+  onYear,
+  onDraft,
+}: {
+  year: number | null
+  label: string
+  entry: string
+  invalid: boolean
+  describedBy: string | undefined
+  /** A whole four-digit year, or null for an emptied blank. */
+  onYear: (year: number | null) => void
+  /** The draft has become something that is not a year yet, or was put back. */
+  onDraft: () => void
+}) {
+  const saved = year === null ? '' : String(year)
+  const [draft, setDraft] = useState(saved)
+
+  // A year saved, from here or by somebody else, is what the blank shows from
+  // then on. Answered at render, the way the panel answers a new person.
+  const [showing, setShowing] = useState(saved)
+  if (showing !== saved) {
+    setShowing(saved)
+    setDraft(saved)
+  }
+
+  const type = (typed: string) => {
+    const next = typed.replace(/\D/g, '').slice(0, 4)
+    setDraft(next)
+    if (next === '' || next.length === 4) onYear(next === '' ? null : Number(next))
+    else onDraft()
+  }
+
+  const leave = () => {
+    if (draft === saved) return
+    setDraft(saved)
+    onDraft()
+  }
+
+  return (
+    <Blank
+      face="mono"
+      value={draft}
+      placeholder="year"
+      label={label}
+      entry={entry}
+      inputMode="numeric"
+      maxLength={4}
+      invalid={invalid}
+      describedBy={describedBy}
+      onChange={type}
+      onBlur={leave}
+    />
   )
 }
 
@@ -404,7 +588,7 @@ export function EditPanel({
       </div>
 
       <div className="ft-entry-body">
-        <LifeLine sel={sel} readOnly={readOnly} onChange={onChange} />
+        <LifeLine key={`dates-${sel.id}`} sel={sel} readOnly={readOnly} onChange={onChange} />
 
         {/* Keyed on the person: a half-chosen relative must not carry what was
             picked for the last person onto this one. */}
