@@ -34,6 +34,8 @@ import type { RelationEdge } from '../ws/types.js'
 export const treesRouter = Router()
 treesRouter.use(requireAuth)
 
+const ROLE_RANK = { VIEWER: 0, COMMENTER: 1, EDITOR: 2, ADMIN: 3 } as const
+
 function serializeTree(tree: Awaited<ReturnType<typeof loadFullTree>>, viewerId: string) {
   return {
     id: tree.id,
@@ -50,7 +52,7 @@ function serializeTree(tree: Awaited<ReturnType<typeof loadFullTree>>, viewerId:
       since: e.since,
       until: e.until,
     })),
-    members: membersAsSeenBy(tree.members, viewerId, tree.ownerId),
+    members: membersAsSeenBy(tree.members, viewerId),
   }
 }
 

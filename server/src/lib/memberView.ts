@@ -1,5 +1,4 @@
 import type { TreeRole } from '@prisma/client'
-import { effectiveRole } from './memberPolicy.js'
 
 interface MemberRow {
   userId: string
@@ -15,16 +14,13 @@ interface MemberRow {
  * caller gets their own back and nobody else's. ADMINs are no exception: an
  * ADMIN invite link forwards as easily as any other.
  *
- * Roles read as the API states them: OWNER for the tree's owner, whose row
- * still says ADMIN.
- *
  * Pure, and imports no prisma client, so the test suite needs no database.
  */
-export function membersAsSeenBy(members: MemberRow[], viewerId: string, ownerId: string) {
+export function membersAsSeenBy(members: MemberRow[], viewerId: string) {
   return members.map((m) => ({
     userId: m.userId,
     name: m.user.name,
-    role: effectiveRole(m.role, m.userId === ownerId),
+    role: m.role,
     // Spread rather than `phone: own ? … : undefined`, so another member's row
     // carries no phone key at all, not even an empty one.
     ...(m.userId === viewerId ? { phone: m.user.phone } : {}),
