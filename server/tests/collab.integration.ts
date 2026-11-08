@@ -7,6 +7,7 @@
  *   3. The reverse direction: User B mutation reaches User A
  *   4. EventLog WAL entries are created with PENDING status
  *   5. Background worker materializes events into the main Postgres tables
+ *   6. The tree's member list gives each caller their own phone and nobody else's
  *
  * Prerequisites:
  *   - Server running on localhost:4000  (cd server && npm run dev)
@@ -20,6 +21,7 @@ import 'dotenv/config'
 import WebSocket from 'ws'
 import { prisma } from '../src/prisma.js'
 import { signAccessToken, generateRefreshToken } from '../src/lib/jwt.js'
+import { wsUrl } from './support/wsTicket.js'
 
 const API = 'http://localhost:4000/api'
 
@@ -62,9 +64,13 @@ async function getOrCreateUser(phone: string, name: string) {
   return { user, token }
 }
 
-function connectWS(token: string, treeId: string, label: string): Promise<{ ws: WebSocket; msgs: Buffer[] }> {
+async function connectWS(token: string, treeId: string, label: string): Promise<{ ws: WebSocket; msgs: Buffer[] }> {
+  return openWS(await wsUrl(4000, token, treeId), label)
+}
+
+function openWS(url: string, label: string): Promise<{ ws: WebSocket; msgs: Buffer[] }> {
   return new Promise((resolve) => {
-    const ws = new WebSocket(`ws://localhost:4000/yjs/${treeId}?token=${token}`)
+    const ws = new WebSocket(url)
     const msgs: Buffer[] = []
     ws.on('open', () => console.log(`      ✓ ${label} WS open`))
     ws.on('message', (d: Buffer) => msgs.push(d))
@@ -186,6 +192,19 @@ async function run() {
     if (joinStatus === 200 && joined.role) ok(`Bob joined as ${joined.role}`)
     else fail(`Bob join failed  status=${joinStatus}`)
 
+    // 3b ── Each of them reads their own phone in the member list and nobody else's
+    console.log('\n[3b] Member list shows each caller only their own phone…')
+    for (const [self, other, token] of [[alice, bob, tokenA], [bob, alice, tokenB]] as const) {
+      const { body: seen } = await apiCall(`/trees/${treeId}`, token)
+      const members: { userId: string; phone?: string }[] = seen.members ?? []
+      const own = members.find((m) => m.userId === self.id)
+      const theirs = members.find((m) => m.userId === other.id)
+      if (own?.phone === self.phone) ok(`${self.name} sees their own phone`)
+      else fail(`${self.name} does not see their own phone  row=${JSON.stringify(own)}`)
+      if (theirs && !('phone' in theirs)) ok(`${self.name} gets no phone for ${other.name}`)
+      else fail(`${self.name} gets a phone for ${other.name}, or no row at all  row=${JSON.stringify(theirs)}`)
+    }
+
     // 4 ── Both connect to the Yjs WebSocket room
     console.log('\n[4] Both users connect to the Yjs WebSocket room…')
     const { ws: wsA, msgs: msgsA } = await connectWS(tokenA, treeId, 'Alice')
@@ -252,12 +271,18 @@ async function run() {
     else warn(`${pending} event(s) still PENDING — run again in 1s`)
 
     // 9 ── Unauthorized WS connection is rejected
-    console.log('\n[9] Probing: WS with invalid token is rejected…')
-    probe('connect with garbage token → expect close/error')
-    const { ws: wsEvil } = await connectWS('not-a-valid-jwt', treeId, 'Attacker')
-    if (wsEvil.readyState !== WebSocket.OPEN) ok(`Invalid token rejected  state=${wsEvil.readyState}`)
-    else fail(`Invalid token was accepted!`)
+    console.log('\n[9] Probing: WS without a valid ticket is rejected…')
+    probe('connect with a made-up ticket → expect close/error')
+    const { ws: wsEvil } = await openWS(`ws://localhost:4000/yjs/${treeId}?ticket=not-a-ticket`, 'Attacker')
+    if (wsEvil.readyState !== WebSocket.OPEN) ok(`Made-up ticket rejected  state=${wsEvil.readyState}`)
+    else fail(`Made-up ticket was accepted!`)
     wsEvil.close()
+
+    probe('connect with a valid access token in the url → expect close/error')
+    const { ws: wsToken } = await openWS(`ws://localhost:4000/yjs/${treeId}?token=${tokenA}`, 'Token-in-url')
+    if (wsToken.readyState !== WebSocket.OPEN) ok(`Access token in the url rejected  state=${wsToken.readyState}`)
+    else fail(`An access token in the url still opens the socket`)
+    wsToken.close()
 
     // 10 ── Awareness: client publishes user state and the other client receives it
     console.log('\n[10] Awareness: Alice publishes her presence state…')

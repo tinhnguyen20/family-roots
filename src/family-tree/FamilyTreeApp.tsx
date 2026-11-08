@@ -73,11 +73,18 @@ export function FamilyTreeApp() {
     <div ref={rootRef} className="ft-root">
       {state.route === 'landing' && <Landing onCreate={() => goLogin('create')} onLogin={() => goLogin('dashboard')} />}
       {state.route === 'login' && <Login onBack={() => ft.go('landing')} onLoggedIn={handleLoggedIn} />}
-      {state.route === 'dashboard' && <Dashboard onCreate={() => void ft.startCreate()} onOpenTree={ft.openTree} />}
+      {state.route === 'dashboard' && (
+        <Dashboard onCreate={() => void ft.startCreate()} onOpenTree={ft.openTree} notice={ft.joinError} />
+      )}
       {state.route === 'create' && (
         <CreateTree
+          treeId={state.treeId}
+          myRole={state.role}
+          myUserId={auth.user?.id ?? null}
+          sharedLinkId={ft.sharedLinkId}
           treeName={state.treeName}
           inviteRole={state.inviteRole}
+          inviteRoles={ft.inviteRoles}
           shareLink={ft.treeLink}
           linkCopied={ft.linkCopied}
           onBack={() => ft.go('dashboard')}
@@ -85,6 +92,7 @@ export function FamilyTreeApp() {
           onCycleRole={ft.cycleRole}
           onCopyLink={ft.copyLink}
           onOpenEditor={() => ft.go('editor')}
+          onLeave={ft.leaveTree}
         />
       )}
       {state.route === 'editor' && <Editor {...ft} />}

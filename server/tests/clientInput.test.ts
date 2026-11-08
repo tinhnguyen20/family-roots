@@ -147,9 +147,13 @@ describe('readClientMessage', () => {
 })
 
 describe('parseUpgradeTarget', () => {
-  it('reads the tree and the token', () => {
-    assert.deepEqual(parseUpgradeTarget('/yjs/tree1?token=abc'), { treeId: 'tree1', token: 'abc' })
-    assert.deepEqual(parseUpgradeTarget('/yjs/tree1'), { treeId: 'tree1', token: '' })
+  it('reads the tree and the ticket', () => {
+    assert.deepEqual(parseUpgradeTarget('/yjs/tree1?ticket=abc'), { treeId: 'tree1', ticket: 'abc' })
+    assert.deepEqual(parseUpgradeTarget('/yjs/tree1'), { treeId: 'tree1', ticket: '' })
+  })
+
+  it('does not read an access token: the token no longer travels in the url', () => {
+    assert.deepEqual(parseUpgradeTarget('/yjs/tree1?token=eyJhbGciOi'), { treeId: 'tree1', ticket: '' })
   })
 
   it('refuses anything that is not a room', () => {

@@ -25,10 +25,10 @@ const FAKE_TOKEN =
 interface FakeTree {
   id: string
   name: string
-  role: 'ADMIN' | 'EDITOR' | 'VIEWER'
+  role: 'OWNER' | 'ADMIN' | 'EDITOR' | 'VIEWER'
 }
 
-const OWNED: FakeTree = { id: 't-owned', name: 'Hoang Family Tree', role: 'ADMIN' }
+const OWNED: FakeTree = { id: 't-owned', name: 'Hoang Family Tree', role: 'OWNER' }
 const SHARED: FakeTree = { id: 't-shared', name: 'Tran Family Tree', role: 'EDITOR' }
 
 /** Every DELETE the page got as far as sending, newest last. */

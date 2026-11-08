@@ -1,9 +1,10 @@
 import { WebSocketServer } from 'ws'
 import type { Server } from 'node:http'
 import type { IncomingMessage } from 'node:http'
+import type { Duplex } from 'node:stream'
 import { env } from '../env.js'
-import { verifyAccessToken } from '../lib/jwt.js'
 import { requireTreeRole } from '../lib/roles.js'
+import { redeemWsTicket } from '../lib/wsTickets.js'
 import { HttpError } from '../middleware/errorHandler.js'
 import { parseUpgradeTarget } from './clientInput.js'
 import { CLOSE_TREE_UNAVAILABLE } from './roomClients.js'
@@ -22,18 +23,41 @@ export function attachWsServer(httpServer: Server) {
       return
     }
 
-    const { treeId, token } = target
+    const { treeId, ticket } = target
 
-    let userId: string
-    try {
-      const payload = verifyAccessToken(token)
-      userId = payload.sub
-    } catch {
-      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n')
+    // The peer can hang up while the ticket is checked, and a socket error with
+    // no listener is thrown. ws attaches its own once the upgrade starts.
+    const ignoreError = () => {}
+    socket.on('error', ignoreError)
+
+    const refuse = (status: string) => {
+      if (!socket.destroyed) socket.write(`HTTP/1.1 ${status}\r\n\r\n`)
       socket.destroy()
-      return
     }
 
+    redeemWsTicket(ticket, treeId).then(
+      (session) => {
+        if (!session) {
+          refuse('401 Unauthorized')
+          return
+        }
+        socket.off('error', ignoreError)
+        upgrade(req, socket, head, treeId, session)
+      },
+      (err) => {
+        console.error(`[ws] ticket check failed for tree ${treeId}:`, err)
+        refuse('503 Service Unavailable')
+      },
+    )
+  })
+
+  function upgrade(
+    req: IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+    treeId: string,
+    { userId, sessionExpiresAt }: { userId: string; sessionExpiresAt: Date },
+  ) {
     wss.handleUpgrade(req, socket, head, (ws) => {
       // The client sends its sync step 1 the instant the socket opens, and what
       // follows here is two database round-trips. Without a listener attached
@@ -59,11 +83,13 @@ export function attachWsServer(httpServer: Server) {
 
       void (async () => {
         try {
+          // Again, though the ticket was minted for a member seconds ago: they
+          // may have been removed since.
           await requireTreeRole(treeId, userId, 'VIEWER')
 
           if (closedDuringSetup) return
 
-          await handleYjsConnection(ws, treeId)
+          await handleYjsConnection(ws, treeId, { userId, sessionExpiresAt })
           ws.off('close', noteClose)
 
           // Hand the setup's mail to the handler that has now been registered,
@@ -90,7 +116,7 @@ export function attachWsServer(httpServer: Server) {
         }
       })()
     })
-  })
+  }
 
   console.log('[ws] WebSocket server attached at /yjs/<treeId>')
 }

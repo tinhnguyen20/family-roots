@@ -20,9 +20,11 @@ import {
 interface DashboardProps {
   onCreate: () => void
   onOpenTree: (treeId: string) => void
+  /** Something to tell the person on arrival: an invite link that did not work. */
+  notice?: string | null
 }
 
-export function Dashboard({ onCreate, onOpenTree }: DashboardProps) {
+export function Dashboard({ onCreate, onOpenTree, notice = null }: DashboardProps) {
   const auth = useAuth()
   const [trees, setTrees] = useState<TreeSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -113,7 +115,7 @@ export function Dashboard({ onCreate, onOpenTree }: DashboardProps) {
   const settled = flow.stage === 'confirming' || flow.stage === 'deleting'
   const ready = armed !== null && confirms(flow, armed.name)
 
-  /** The server refuses anything under ADMIN, so the picker refuses it first. */
+  /** The server refuses anyone but the tree's owner, so the picker refuses them first. */
   const deletable = (t: TreeSummary) => can(t.role, 'deleteTree')
   const anyDeletable = trees?.some(deletable) ?? false
 
@@ -154,7 +156,7 @@ export function Dashboard({ onCreate, onOpenTree }: DashboardProps) {
     } catch (err) {
       setDeleteError(
         err instanceof ApiError && err.status === 403
-          ? 'Only an admin of that tree can delete it'
+          ? "Only that tree's owner can delete it"
           : 'Could not delete that tree',
       )
       // Reported against the *current* stage rather than the one captured when
@@ -237,6 +239,12 @@ export function Dashboard({ onCreate, onOpenTree }: DashboardProps) {
           <p className="ft-sub">{auth.user?.phone}</p>
         </div>
 
+        {notice && (
+          <p className="ft-error" role="alert" data-testid="dashboard-notice" style={{ marginBottom: 20 }}>
+            {notice}
+          </p>
+        )}
+
         {error && (
           <p className="ft-error" role="alert" style={{ marginBottom: 20 }}>
             {error}
@@ -287,7 +295,7 @@ export function Dashboard({ onCreate, onOpenTree }: DashboardProps) {
                 >
                   <div className="ft-tree-row-name">{t.name}</div>
                   <div className="ft-tree-row-role">
-                    {picking && !deletable(t) ? `${labelOf(t.role)} · only an admin can delete this` : labelOf(t.role)}
+                    {picking && !deletable(t) ? `${labelOf(t.role)} · only its owner can delete this` : labelOf(t.role)}
                   </div>
                 </div>
               )

@@ -33,7 +33,7 @@ interface EdgeDTO {
 
 interface TreeMemberDTO {
   userId: string
-  phone: string
+  phone?: string
   name: string | null
   role: WireRole
 }
@@ -160,16 +160,73 @@ export function deleteEdge(treeId: string, edgeId: string): Promise<void> {
   return apiFetch(`/trees/${treeId}/edges/${edgeId}`, { method: 'DELETE' })
 }
 
-export async function createInvite(
-  treeId: string,
-  role: Role,
-  expiresInDays?: number,
-): Promise<{ token: string; role: Role }> {
-  const invite = await apiFetch<{ token: string; role: WireRole }>(`/trees/${treeId}/invites`, {
+export interface CreatedInvite {
+  id: string
+  token: string
+  role: Role
+}
+
+/** Expiry and the join limit are the server's defaults: a week and ten joins. */
+export async function createInvite(treeId: string, role: Role): Promise<CreatedInvite> {
+  const invite = await apiFetch<{ id: string; token: string; role: WireRole }>(`/trees/${treeId}/invites`, {
     method: 'POST',
-    body: JSON.stringify({ role: wireOf(role), expiresInDays }),
+    body: JSON.stringify({ role: wireOf(role) }),
   })
-  return { token: invite.token, role: roleFromWire(invite.role) }
+  return { id: invite.id, token: invite.token, role: roleFromWire(invite.role) }
+}
+
+/** A live link, as listed. Never its token: that is only shown to whoever made it. */
+export interface InviteSummary {
+  id: string
+  role: Role
+  expiresAt: string
+  maxUses: number
+  useCount: number
+  createdBy: { userId: string; name: string | null } | null
+}
+
+export async function listInvites(treeId: string): Promise<InviteSummary[]> {
+  const { invites } = await apiFetch<{ invites: (Omit<InviteSummary, 'role'> & { role: WireRole })[] }>(
+    `/trees/${treeId}/invites`,
+  )
+  return invites.map((i) => ({ ...i, role: roleFromWire(i.role) }))
+}
+
+export function revokeInvite(treeId: string, inviteId: string): Promise<void> {
+  return apiFetch(`/trees/${treeId}/invites/${inviteId}`, { method: 'DELETE' })
+}
+
+/** Someone with access to the tree, as an admin sees them. */
+export interface MemberSummary {
+  userId: string
+  name: string | null
+  phoneLast4: string
+  role: Role
+}
+
+export async function listMembers(treeId: string): Promise<MemberSummary[]> {
+  const { members } = await apiFetch<{ members: (Omit<MemberSummary, 'role'> & { role: WireRole })[] }>(
+    `/trees/${treeId}/members`,
+  )
+  return members.map((m) => ({ ...m, role: roleFromWire(m.role) }))
+}
+
+export function updateMemberRole(treeId: string, userId: string, role: Role): Promise<void> {
+  return apiFetch(`/trees/${treeId}/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ role: wireOf(role) }) })
+}
+
+/** Takes someone's access away. Passing your own id is leaving the tree. */
+export function removeMember(treeId: string, userId: string): Promise<void> {
+  return apiFetch(`/trees/${treeId}/members/${userId}`, { method: 'DELETE' })
+}
+
+/**
+ * A one-time pass for opening this tree's socket. Asked for right before each
+ * connect, so the access token stays in a header and out of the socket's URL.
+ */
+export async function createWsTicket(treeId: string): Promise<string> {
+  const { ticket } = await apiFetch<{ ticket: string }>(`/trees/${treeId}/ws-ticket`, { method: 'POST' })
+  return ticket
 }
 
 export async function joinTree(token: string): Promise<TreeSummary> {

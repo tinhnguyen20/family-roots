@@ -1,9 +1,18 @@
+import { AccessPanel } from './AccessPanel'
 import { labelOf, type Role } from './permissions'
 
 interface CreateTreeProps {
+  treeId: string
+  /** The role this person holds in the tree, or null until it has loaded. */
+  myRole: Role | null
+  myUserId: string | null
+  /** Which link the box below is showing, for the panel to point out. */
+  sharedLinkId: string | null
   treeName: string
   /** The role the invite link grants, not the role the person holds. */
   inviteRole: Role
+  /** What tapping the role steps through: what this person may hand out. */
+  inviteRoles: Role[]
   shareLink: string
   linkCopied: boolean
   onBack: () => void
@@ -11,11 +20,17 @@ interface CreateTreeProps {
   onCycleRole: () => void
   onCopyLink: () => void
   onOpenEditor: () => void
+  onLeave: () => Promise<void>
 }
 
 export function CreateTree({
+  treeId,
+  myRole,
+  myUserId,
+  sharedLinkId,
   treeName,
   inviteRole,
+  inviteRoles,
   shareLink,
   linkCopied,
   onBack,
@@ -23,6 +38,7 @@ export function CreateTree({
   onCycleRole,
   onCopyLink,
   onOpenEditor,
+  onLeave,
 }: CreateTreeProps) {
   return (
     <div className="ft-screen">
@@ -46,7 +62,7 @@ export function CreateTree({
         <div className="ft-share-box">
           <div style={{ fontFamily: 'var(--ft-script)', fontSize: 18, color: '#2b2b2b', marginBottom: 4 }}>Invite by link</div>
           <div style={{ fontFamily: 'var(--ft-mono)', fontSize: 10, color: 'var(--ft-ink-soft)', marginBottom: 11 }}>
-            anyone with the link joins with this role
+            anyone with the link joins with this role, for a week or ten joins
           </div>
           <div className="ft-share-row">
             <div className="ft-share-link">{shareLink}</div>
@@ -63,9 +79,13 @@ export function CreateTree({
             </div>
           )}
           <div style={{ marginTop: 9, fontFamily: 'var(--ft-mono)', fontSize: 10, color: 'var(--ft-ink-soft)' }}>
-            tap the role to cycle: view · comment · edit · admin
+            tap the role to cycle: {inviteRoles.map((r) => labelOf(r).toLowerCase()).join(' · ')}
           </div>
         </div>
+
+        {treeId && (
+          <AccessPanel treeId={treeId} myRole={myRole} myUserId={myUserId} sharedLinkId={sharedLinkId} onLeave={onLeave} />
+        )}
 
         <div className="ft-button" style={{ marginTop: 22 }} onClick={onOpenEditor}>
           Open the editor →
