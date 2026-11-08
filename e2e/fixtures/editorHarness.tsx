@@ -284,6 +284,69 @@ const CLAN_EDGES: RelationEdge[] = [
   { id: 'p-rita-quinn', from: 'quinn', to: 'rita', kind: 'parent' },
 ]
 
+/**
+ * `?calendar` seeds every kind of date the Calendar view and a person's entry
+ * have something different to say about. Nobody is related to anybody: what is
+ * under test is the dates, and a family would only add rows the specs have to
+ * step round.
+ *
+ * **The dates are written against a today of 2026-11-07 (a Saturday), local
+ * time.** A spec using this seed must fix the clock to that day before the page
+ * loads (`page.clock.setFixedTime(new Date('2026-11-07T12:00:00'))`), or "today",
+ * "tomorrow" and every age move with the real date. The year ahead from there
+ * runs to 2027-11-06, and holds a February with no 29th.
+ *
+ * Living, each with a birthday:
+ *   Hana   1952-11-07  today, turns 74
+ *   Theo   1985-11-08  tomorrow, turns 41
+ *   Lucy   2001-11-20  later this month, turns 25
+ *   Omar   1960-12-03  next month, turns 66
+ *   Ines   1978-01-15  January 2027, turns 49
+ *   Pip    1996-02-29  a leap day: listed on February 28, 2027, turns 31
+ *   Rosa   --07-04     a birthday with no year, so no age
+ *
+ * Living, with no birthday recorded:
+ *   Sam    1990        a year of birth alone
+ *   Vy     3:4:1980    a legacy birth, written before dates had fields
+ *   Ezra   (nothing)   nothing recorded at all
+ *
+ * Not living, so only under Everyone:
+ *   Bao    1940-03-12, died 2011-11-23  a birthday ("born 1940") and an
+ *          anniversary this November ("died 2011 · 15 years")
+ *   Duc    1915, died 1998              a year of death alone: no anniversary,
+ *          and no birthday either, so he joins the people with none
+ *   Kim    1931-09-10, died --05-20     a day and month of death with no year:
+ *          a birthday, and no anniversary
+ *   Agnes  1880-06-15                   no death recorded, but born too long
+ *          ago to be living (147 at her birthday in June 2027): "born 1880"
+ *
+ * So Living lists seven birthdays and three people with none; Everyone adds
+ * three birthdays and one anniversary, and a fourth person with none.
+ */
+const CALENDAR = new URLSearchParams(window.location.search).has('calendar')
+
+const CALENDAR_DATES: Array<[id: string, name: string, birth: string, death: string]> = [
+  ['hana', 'Hana', '1952-11-07', ''],
+  ['theo', 'Theo', '1985-11-08', ''],
+  ['lucy', 'Lucy', '2001-11-20', ''],
+  ['omar', 'Omar', '1960-12-03', ''],
+  ['ines', 'Ines', '1978-01-15', ''],
+  ['pip', 'Pip', '1996-02-29', ''],
+  ['rosa', 'Rosa', '--07-04', ''],
+  ['sam', 'Sam', '1990', ''],
+  ['vy', 'Vy', '3:4:1980', ''],
+  ['ezra', 'Ezra', '', ''],
+  ['bao', 'Bao', '1940-03-12', '2011-11-23'],
+  ['duc', 'Duc', '1915', '1998'],
+  ['kim', 'Kim', '1931-09-10', '--05-20'],
+  ['agnes', 'Agnes', '1880-06-15', ''],
+]
+
+// Four to a row, clear of each other and of the sidebar when it opens.
+const CALENDAR_PEOPLE: PersonNode[] = CALENDAR_DATES.map(([id, name, birth, death], i) =>
+  dated(id, name, 40 + (i % 4) * 180, 40 + Math.floor(i / 4) * 130, birth, death),
+)
+
 const ADA = person('p1', 'Ada', 120, 120)
 
 const FAMILY_PEOPLE: PersonNode[] = [
@@ -313,6 +376,7 @@ const SEEDS: Array<{ on: boolean; people: PersonNode[]; edges: RelationEdge[] }>
   { on: SIDES, people: SIDES_PEOPLE, edges: SIDES_EDGES },
   { on: CROWD, people: CROWD_PEOPLE, edges: CROWD_EDGES },
   { on: CLAN, people: CLAN_PEOPLE, edges: CLAN_EDGES },
+  { on: CALENDAR, people: CALENDAR_PEOPLE, edges: [] },
   { on: FAMILY, people: FAMILY_PEOPLE, edges: FAMILY_EDGES },
 ]
 
@@ -495,6 +559,7 @@ function Harness() {
   // would make everything derived from it — the junctions between parents included —
   // look new on every keystroke.
   const graph = useMemo(() => new FamilyGraph(nodes, edges), [nodes, edges])
+  const selected = nodes.find((n) => n.id === selectedId) ?? null
 
   const state: TreeState = {
     route: 'editor',
@@ -586,6 +651,15 @@ function Harness() {
         style={{ ...READOUT, bottom: 20 }}
       >
         {commits.length ? commits.join(' | ') : 'none'}
+      </div>
+      {/* What the selected person has stored as their dates, exactly: the entry
+          shows them in words and fields, and a spec checking what a choice
+          saved needs the string itself. */}
+      <div
+        data-testid="dates"
+        style={{ ...READOUT, bottom: 80 }}
+      >
+        {selected ? JSON.stringify({ birth: selected.birth, death: selected.death }) : 'none'}
       </div>
     </>
   )
