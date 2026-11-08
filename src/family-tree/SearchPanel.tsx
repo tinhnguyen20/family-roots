@@ -63,8 +63,8 @@ export interface SearchPanelProps {
   onDismiss?: () => void
   /**
    * Where it is standing. On the canvas it is a note over the paper with its own
-   * list of answers; in the mobile sheet it is a field above the members list,
-   * which is the list of answers, so it brings none of its own.
+   * list of answers; in the mobile sheet it is a field above the sheet's own
+   * list of answers, so it brings none of its own.
    */
   placement?: 'canvas' | 'sheet'
 }
@@ -86,7 +86,7 @@ export function SearchPanel({
   onDismiss,
   placement = 'canvas',
 }: SearchPanelProps) {
-  // The sheet's answers are the members list below; on the canvas there is
+  // The sheet's answers are the rows drawn below it; on the canvas there is
   // nowhere else for them to go. Nothing opens over an empty box with nothing
   // to offer — a blank panel on first focus is noise.
   const open = placement === 'canvas' && focused && (query.trim() !== '' || rows.length > 0)
