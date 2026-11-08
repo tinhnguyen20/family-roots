@@ -102,7 +102,7 @@ async function spawnInstanceB(): Promise<InstanceB> {
 // ── Test utilities (same shapes as collab.integration.ts) ─────────
 async function getOrCreateUser(phone: string, name: string) {
   const user = await prisma.user.upsert({ where: { phone }, update: {}, create: { phone, name } })
-  const token = signAccessToken({ sub: user.id, phone: user.phone })
+  const token = signAccessToken({ sub: user.id })
   const refresh = generateRefreshToken()
   await prisma.refreshToken.create({
     data: { userId: user.id, tokenHash: refresh.hash, expiresAt: refresh.expiresAt },

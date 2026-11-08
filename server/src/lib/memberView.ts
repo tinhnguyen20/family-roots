@@ -3,7 +3,8 @@ import type { TreeRole } from '@prisma/client'
 interface MemberRow {
   userId: string
   role: TreeRole
-  user: { name: string | null; phone: string }
+  /** phone is null for an account that signs in only by email. */
+  user: { name: string | null; phone: string | null }
 }
 
 /**

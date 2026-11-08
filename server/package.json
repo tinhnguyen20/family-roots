@@ -14,6 +14,7 @@
     "test:collab-cluster": "tsx tests/collab-cluster.integration.ts",
     "test:tree-delete": "tsx tests/tree-delete.integration.ts",
     "test:access": "tsx tests/access.integration.ts",
+    "test:auth": "tsx tests/auth.integration.ts",
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {

@@ -351,7 +351,8 @@ async function findMember(treeId: string, userId: string) {
 }
 
 // For the people-with-access panel, which only admins see. Four digits of the
-// phone are enough to tell two relatives with one name apart.
+// phone are enough to tell two relatives with one name apart. An account with
+// no phone gets null, and not its email in its place: members never see that.
 treesRouter.get('/:id/members', async (req, res) => {
   await requireTreeRole(req.params.id, req.user!.sub, 'ADMIN')
   const tree = await prisma.familyTree.findUniqueOrThrow({
@@ -365,7 +366,7 @@ treesRouter.get('/:id/members', async (req, res) => {
     members: tree.members.map((m) => ({
       userId: m.userId,
       name: m.user.name,
-      phoneLast4: m.user.phone.slice(-4),
+      phoneLast4: m.user.phone?.slice(-4) ?? null,
       role: effectiveRole(m.role, m.userId === tree.ownerId),
       joinedAt: m.joinedAt,
     })),

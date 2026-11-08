@@ -236,7 +236,7 @@ export function Dashboard({ onCreate, onOpenTree, notice = null }: DashboardProp
             </p>
           )}
 
-          <p className="ft-sub">{auth.user?.phone}</p>
+          {auth.user?.phone && <p className="ft-sub">{auth.user.phone}</p>}
         </div>
 
         {notice && (
