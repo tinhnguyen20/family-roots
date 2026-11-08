@@ -2,9 +2,12 @@ import jwt from 'jsonwebtoken'
 import { randomBytes, createHash } from 'node:crypto'
 import { env } from '../env.js'
 
+/**
+ * The account id and nothing else. Tokens issued before the phone claim was
+ * dropped still verify, and nothing reads that claim, so they simply run out.
+ */
 export interface AccessTokenPayload {
   sub: string
-  phone: string
 }
 
 export function signAccessToken(payload: AccessTokenPayload): string {

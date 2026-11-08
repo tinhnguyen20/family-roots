@@ -69,7 +69,7 @@ test.describe('login', () => {
           status: 200,
           json: {
             accessToken: FAKE_TOKEN,
-            user: { id: `user-${testUser.key}`, phone: testUser.phone, name: testUser.name },
+            user: { id: `user-${testUser.key}`, phone: testUser.phone, name: testUser.name, email: null, emailConfirmed: false, confirmBy: null },
           },
         })
       })

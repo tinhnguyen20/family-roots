@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { AuthUser } from './api'
 import { setAuthChangeListener, refreshSession } from './api'
 import {
@@ -26,6 +26,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setAuthChangeListener(null)
   }, [])
 
+  const adopt = useCallback((u: AuthUser) => {
+    setUser(u)
+    setStatus('authenticated')
+  }, [])
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -33,10 +38,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       requestOtp,
       confirmOtp: async (phone, code) => {
         const u = await confirmOtp(phone, code)
-        setUser(u)
-        setStatus('authenticated')
+        adopt(u)
         return u
       },
+      adopt,
+      // refreshSession reports what it finds through the listener above, so the
+      // user (or its absence) lands in state on its own.
+      refreshUser: refreshSession,
       // setUser is private to this provider, so a rename has to land here to be
       // seen by anything reading auth.user — including the awareness publisher.
       updateDisplayName: async (name) => {
@@ -52,13 +60,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       devLogin: import.meta.env.DEV
         ? async (key: string) => {
             const u = await devLoginRequest(key)
-            setUser(u)
-            setStatus('authenticated')
+            adopt(u)
             return u
           }
         : undefined,
     }),
-    [status, user],
+    [status, user, adopt],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

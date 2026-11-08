@@ -10,6 +10,7 @@ import { attachWsServer } from './ws/wsServer.js'
 import { startWalDrain } from './workers/walDrain.js'
 import { prismaWalStore } from './workers/prismaWalStore.js'
 import { createRedisDrainLease } from './workers/redisDrainLease.js'
+import { logMethodsOff } from './lib/methodsOff.js'
 
 const app = express()
 
@@ -38,4 +39,8 @@ startWalDrain({
 
 server.listen(env.port, () => {
   console.log(`family-roots server listening on :${env.port}`)
+})
+
+logMethodsOff(env.authMethods).catch((err) => {
+  console.warn('[auth] could not count the accounts a method that is off locks out:', err)
 })

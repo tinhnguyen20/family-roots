@@ -56,7 +56,7 @@ async function signInWith(
       status: 200,
       json: {
         accessToken: FAKE_TOKEN,
-        user: { id: 'user-1', phone: PRIMARY.phone, name: PRIMARY.name },
+        user: { id: 'user-1', phone: PRIMARY.phone, name: PRIMARY.name, email: null, emailConfirmed: false, confirmBy: null },
       },
     }),
   )

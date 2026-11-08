@@ -6,6 +6,17 @@ export interface AuthContextValue {
   user: AuthUser | null
   requestOtp: (phone: string) => Promise<void>
   confirmOtp: (phone: string, code: string) => Promise<AuthUser>
+  /**
+   * The one way into "signed in", with the user a session route answered
+   * (authApi's startSession hands it back). Every method ends here.
+   */
+  adopt: (user: AuthUser) => void
+  /**
+   * Reloads the signed-in account from the server, e.g. after its email was
+   * confirmed on this or another device. Resolves with null, and signs out,
+   * when there is no session to reload.
+   */
+  refreshUser: () => Promise<AuthUser | null>
   logout: () => Promise<void>
   /** Renames the signed-in account. Resolves with the stored (trimmed) name. */
   updateDisplayName: (name: string) => Promise<AuthUser>
