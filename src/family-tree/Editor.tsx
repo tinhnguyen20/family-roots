@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { applyNodeChanges, ControlButton, Controls, Panel, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type NodeChange } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import { LeaveTreeButton } from './AccessPanel'
 import { EditPanel } from './EditPanel'
 import { partnerIn, type FamilyGraph } from './familyGraph'
 import type { ChildRow, CoParentOption, DescendantsEditorProps } from './DescendantsEditor'
@@ -1438,10 +1439,12 @@ export function Editor(ft: UseFamilyTree) {
     </div>
   )
 
-  const share = ft.can('invite') && (
+  const share = ft.can('invite') ? (
     <div className="ft-share-btn" {...pressable(() => void ft.startCreate())}>
       Share
     </div>
+  ) : (
+    ft.can('leaveTree') && <LeaveTreeButton onLeave={ft.leaveTree} />
   )
 
   return (
@@ -1479,7 +1482,11 @@ export function Editor(ft: UseFamilyTree) {
           what is on the canvas may be the last copy of it anyone can read. */}
       {state.treeGone && (
         <div className="ft-gone-note" role="alert">
-          <span>This tree was deleted. Nothing more can be saved here.</span>
+          <span>
+            {state.treeGone === 'removed'
+              ? 'You no longer have access to this tree. Nothing more can be saved here.'
+              : 'This tree was deleted. Nothing more can be saved here.'}
+          </span>
           <span className="ft-gone-back" {...pressable(() => ft.go('dashboard'))}>
             Back to your trees
           </span>

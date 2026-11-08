@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { Route, TreeState, Viewport } from './types'
 import { FamilyGraph } from './familyGraph'
 import type { HighlightChoice } from './highlight'
-import { createInvite, createTree, joinTree } from './treeApi'
+import { createInvite, createTree, joinTree, removeMember, revokeInvite } from './treeApi'
 import { TreeSession, type PersonPatch, type Position, type RelativeKind } from './TreeSession'
-import { ROLE_LIST, can as roleCan, type Permission, type Role } from './permissions'
+import { DEFAULT_ROLE, can as roleCan, grantableBy, type Permission, type Role } from './permissions'
 import type { UnionKind } from './relations'
 import { httpTreeTransport } from './treeTransport'
 import { useYjsSync } from './useYjsSync'
-import { getAccessToken } from '../auth/api'
+import { ApiError } from '../auth/api'
 import { useAuth } from '../auth/useAuth'
 
 /**
@@ -57,11 +57,26 @@ const CLOSED = { membersOpen: false } as const
  */
 const UNLIT = { highlight: null } as const
 
+/** The link on the share screen, and which tree it lets people into. */
+interface SharedLink {
+  id: string
+  token: string
+  role: Role
+  treeId: string
+  /** Copied out with the button, so it may be in someone's messages by now. */
+  copied: boolean
+}
+
 export function useFamilyTree() {
   const { user, status } = useAuth()
   const [ui, setUi] = useState<UiState>(initialUi)
   const [linkCopied, setLinkCopied] = useState(false)
-  const [inviteToken, setInviteToken] = useState<string | null>(null)
+  const [link, setLink] = useState<SharedLink | null>(null)
+  // The same link, for callbacks that must see the latest one without being
+  // rebuilt for it: the role picker revokes whatever it is replacing.
+  const linkRef = useRef<SharedLink | null>(null)
+  /** Why the last ?join= link did not get this person in, for the dashboard to say. */
+  const [joinError, setJoinError] = useState<string | null>(null)
   const [vw, setVw] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200)
 
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -92,15 +107,15 @@ export function useFamilyTree() {
     void session.load()
   }, [session, ui.treeId, ui.route])
 
-  // The WS connection authenticates with the access token, which exists once
-  // the session is authenticated — read it on the render that makes it true.
+  // The live connection asks for a ticket before each connect, which takes a
+  // signed-in session; the access token itself never goes near the socket.
   const inEditor = ui.route === 'editor' && Boolean(ui.treeId)
-  const yjsToken = inEditor && status === 'authenticated' ? getAccessToken() : null
 
-  const activeUsers = useYjsSync(inEditor ? ui.treeId : null, yjsToken, user, {
+  const activeUsers = useYjsSync(inEditor ? ui.treeId : null, status === 'authenticated', user, {
     onPersonsChange: useCallback((nodes) => session.reconcile({ nodes }), [session]),
     onEdgesChange: useCallback((edges) => session.reconcile({ edges }), [session]),
-    onTreeGone: useCallback(() => session.treeGone(), [session]),
+    onTreeGone: useCallback(() => session.treeGone('deleted'), [session]),
+    onAccessRevoked: useCallback(() => session.treeGone('removed'), [session]),
   })
 
   useEffect(() => {
@@ -118,7 +133,7 @@ export function useFamilyTree() {
       edges: snap.edges,
       loading: snap.status === 'loading',
       error: snap.error,
-      treeGone: snap.gone,
+      treeGone: snap.goneReason,
     }),
     [ui, snap],
   )
@@ -156,13 +171,16 @@ export function useFamilyTree() {
       // Nothing to come back to. startCreate reuses treeId, so a deleted one left
       // here would have the next "new tree" invite people into the old one.
       const left = session.snapshot().gone ? { treeId: '' } : {}
+      setJoinError(null)
       setUi((s) => ({ ...s, ...CLOSED, ...UNLIT, ...left, route, selectedId: null, sheetOpen: false }))
     },
     [session],
   )
 
   const reset = useCallback(() => {
-    setInviteToken(null)
+    linkRef.current = null
+    setLink(null)
+    setJoinError(null)
     setUi(initialUi())
   }, [])
 
@@ -306,9 +324,18 @@ export function useFamilyTree() {
 
   // ── Tree lifecycle & sharing ────────────────────────────────────
 
+  /**
+   * Mints the link the share screen shows. A link nobody copied has not been
+   * sent anywhere, so the one it replaces is revoked rather than left working
+   * for a week: stepping through the roles leaves one live link, not four.
+   */
   const ensureInvite = useCallback(async (treeId: string, role: Role) => {
-    const invite = await createInvite(treeId, role)
-    setInviteToken(invite.token)
+    const made = await createInvite(treeId, role)
+    const previous = linkRef.current
+    const next: SharedLink = { ...made, treeId, copied: false }
+    linkRef.current = next
+    setLink(next)
+    if (previous && !previous.copied) void revokeInvite(previous.treeId, previous.id).catch(() => {})
   }, [])
 
   const startCreate = useCallback(async () => {
@@ -317,17 +344,32 @@ export function useFamilyTree() {
       const created = await createTree('New family tree')
       setUi((s) => ({ ...s, treeId: created.id }))
       await ensureInvite(created.id, ui.inviteRole)
-    } else if (!inviteToken) {
+    } else if (linkRef.current?.treeId !== ui.treeId) {
+      // A link held for some other tree would invite people into that one.
       await ensureInvite(ui.treeId, ui.inviteRole)
     }
-  }, [ui.treeId, ui.inviteRole, inviteToken, ensureInvite])
+  }, [ui.treeId, ui.inviteRole, ensureInvite])
 
   const openTree = useCallback((treeId: string) => {
+    setJoinError(null)
     setUi((s) => ({ ...s, ...CLOSED, treeId, route: 'editor', selectedId: null, sheetOpen: false }))
   }, [])
 
   const joinAndOpen = useCallback(async (token: string) => {
-    const tree = await joinTree(token)
+    let tree
+    try {
+      tree = await joinTree(token)
+    } catch (err) {
+      // Links expire, run out and get revoked now, so this is ordinary.
+      setJoinError(
+        err instanceof ApiError && err.status === 404
+          ? 'That invite link has expired or been used up. Ask whoever sent it for a new one.'
+          : 'Could not join that tree. Try the link again.',
+      )
+      setUi((s) => ({ ...s, ...CLOSED, route: 'dashboard', selectedId: null, sheetOpen: false }))
+      return
+    }
+    setJoinError(null)
     setUi((s) => ({
       ...s,
       ...CLOSED,
@@ -338,7 +380,7 @@ export function useFamilyTree() {
     }))
   }, [])
 
-  const treeLink = inviteToken ? `${window.location.origin}/?join=${inviteToken}` : ''
+  const treeLink = link && link.treeId === ui.treeId ? `${window.location.origin}/?join=${link.token}` : ''
 
   const copyLink = useCallback(() => {
     try {
@@ -346,17 +388,32 @@ export function useFamilyTree() {
     } catch {
       // clipboard may be unavailable
     }
+    if (linkRef.current) linkRef.current.copied = true
     setLinkCopied(true)
     setTimeout(() => setLinkCopied(false), 1500)
   }, [treeLink])
 
+  /** The roles this person may put on a link: up to their own, never owner. */
+  const inviteRoles = useMemo(() => grantableBy(snap.role ?? DEFAULT_ROLE), [snap.role])
+
   const cycleRole = useCallback(() => {
-    setUi((s) => {
-      const next = ROLE_LIST[(ROLE_LIST.indexOf(s.inviteRole) + 1) % ROLE_LIST.length]
-      if (s.treeId) void ensureInvite(s.treeId, next)
-      return { ...s, inviteRole: next }
+    const next = inviteRoles[(inviteRoles.indexOf(ui.inviteRole) + 1) % inviteRoles.length]
+    setUi((s) => ({ ...s, inviteRole: next }))
+    if (!ui.treeId) return
+    ensureInvite(ui.treeId, next).catch(() => {
+      // The pill goes back to what the link on screen actually grants.
+      setUi((s) => ({ ...s, inviteRole: linkRef.current?.role ?? s.inviteRole }))
     })
-  }, [ensureInvite])
+  }, [inviteRoles, ui.inviteRole, ui.treeId, ensureInvite])
+
+  /** Takes this person out of the tree. Afterwards it is gone for them, like a deleted one. */
+  const myId = user?.id
+  const leaveTree = useCallback(async () => {
+    if (!myId || !ui.treeId) return
+    await removeMember(ui.treeId, myId)
+    session.treeGone('removed')
+    go('dashboard')
+  }, [myId, ui.treeId, session, go])
 
   return {
     state,
@@ -389,6 +446,10 @@ export function useFamilyTree() {
     setViewport,
     copyLink,
     cycleRole,
+    inviteRoles,
+    sharedLinkId: link?.treeId === ui.treeId ? link.id : null,
+    joinError,
+    leaveTree,
     setTreeName,
     toggleSheet,
     openSheetMenu,

@@ -16,7 +16,7 @@
  *   3. A frame already on the wire as the socket closes writes nothing
  *   4. Neither instance logs a failed save, through debounce and eviction
  *   5. A connect that loses the race with the delete is refused, not left in a room
- *   6. A reconnect afterwards is refused
+ *   6. A reconnect afterwards is refused: there is no ticket to be had for the tree
  *   7. A REST write afterwards is refused
  *   8. A room that never heard about the delete ends itself at its next save,
  *      which is what is left when the relay is down or the publish was missed
@@ -41,6 +41,7 @@ import * as syncProtocol from 'y-protocols/sync'
 import * as encoding from 'lib0/encoding'
 import { prisma } from '../src/prisma.js'
 import { signAccessToken } from '../src/lib/jwt.js'
+import { wsUrl } from './support/wsTicket.js'
 
 // Clear of the 4001 collab-cluster uses: a server left behind there would answer
 // the health check here, and this script would read an empty log and call it clean.
@@ -144,7 +145,8 @@ async function apiCall(base: string, path: string, token: string, method = 'GET'
   catch { return { status: res.status, body: text } }
 }
 
-interface CloseInfo { code: number; reason: string }
+/** `opened` is false for an upgrade the server refused before there was a socket. */
+interface CloseInfo { code: number; reason: string; opened: boolean }
 
 interface Client {
   ws: WebSocket
@@ -153,13 +155,19 @@ interface Client {
   closed: Promise<CloseInfo>
 }
 
-function connect(port: number, token: string, treeId: string): Client {
-  const ws = new WebSocket(`ws://localhost:${port}/yjs/${treeId}?token=${token}`)
+async function connect(port: number, token: string, treeId: string): Promise<Client> {
+  return open(await wsUrl(port, token, treeId))
+}
+
+function open(url: string): Client {
+  const ws = new WebSocket(url)
+  let opened = false
+  ws.on('open', () => { opened = true })
   const admitted = new Promise<void>((resolve) => ws.once('message', () => resolve()))
   const closed = new Promise<CloseInfo>((resolve) => {
-    ws.on('close', (code, reason) => resolve({ code, reason: reason.toString() }))
+    ws.on('close', (code, reason) => resolve({ code, reason: reason.toString(), opened }))
   })
-  ws.on('error', (e) => console.error(`      WS error on :${port}:`, e.message))
+  ws.on('error', (e) => console.error(`      WS error on ${new URL(url).host}:`, e.message))
   return { ws, admitted, closed }
 }
 
@@ -216,8 +224,8 @@ async function run() {
     const { body: inv } = await apiCall(API_A, `/trees/${tree.id}/invites`, tokenA, 'POST', { role: 'EDITOR' })
     await apiCall(API_B, `/trees/join/${inv.token}`, tokenB, 'POST')
 
-    const alice = connect(PORT_A, tokenA, tree.id)
-    const bob = connect(PORT_B, tokenB, tree.id)
+    const alice = await connect(PORT_A, tokenA, tree.id)
+    const bob = await connect(PORT_B, tokenB, tree.id)
     await Promise.all([alice.admitted, bob.admitted])
     ok('Alice is in the room on A, Bob in the room on B')
 
@@ -261,20 +269,23 @@ async function run() {
     for (let round = 0; round < RACE_ROUNDS; round++) {
       const { body: racing } = await apiCall(API_A, '/trees', tokenA, 'POST', { name: 'ZZ tree-delete race' })
       treeIds.push(racing.id)
-      const racer = connect(PORT_A, tokenA, racing.id)
+      // The ticket first, so it is the socket that races the delete. It loses
+      // either way: let in and then closed with 4003, or refused at the upgrade
+      // because the delete took its ticket with the tree.
+      const racer = open(await wsUrl(PORT_A, tokenA, racing.id))
       await apiCall(API_A, `/trees/${racing.id}`, tokenA, 'DELETE')
       const close = await closedWithin(racer, CLOSE_WAIT_MS)
       if (close === null) survivors++
-      else if (close.code !== CLOSE_TREE_UNAVAILABLE) wrongCode++
+      else if (close.code !== CLOSE_TREE_UNAVAILABLE && close.opened) wrongCode++
       racer.ws.terminate()
     }
     if (survivors === 0 && wrongCode === 0) ok(`all ${RACE_ROUNDS} racing sockets refused`)
     else fail(`${survivors} of ${RACE_ROUNDS} racing sockets left open, ${wrongCode} closed with the wrong code`)
 
     console.log('\n[8] The tree stays shut afterwards…')
-    const late = connect(PORT_B, tokenB, tree.id)
-    checkClosed('a reconnect', await closedWithin(late, CLOSE_WAIT_MS))
-    late.ws.terminate()
+    const { status: ticket } = await apiCall(API_B, `/trees/${tree.id}/ws-ticket`, tokenB, 'POST')
+    if (ticket === 404) ok('a reconnect gets no ticket: 404')
+    else fail(`a ticket for the deleted tree returned ${ticket}`)
 
     const { status: write } = await apiCall(API_B, `/trees/${tree.id}/persons`, tokenB, 'POST', { name: 'Dan', x: 0, y: 0 })
     if (write === 404) ok('a REST write is refused with 404')
@@ -283,7 +294,7 @@ async function run() {
     console.log('\n[9] A room that missed the delete finds out at its next save…')
     const { body: missed } = await apiCall(API_A, '/trees', tokenA, 'POST', { name: 'ZZ tree-delete missed' })
     treeIds.push(missed.id)
-    const unaware = connect(PORT_A, tokenA, missed.id)
+    const unaware = await connect(PORT_A, tokenA, missed.id)
     await unaware.admitted
     const savesBefore = failedSaves(a)
     await apiCall(API_A, `/trees/${missed.id}/persons`, tokenA, 'POST', { name: 'Erin', x: 0, y: 0 })

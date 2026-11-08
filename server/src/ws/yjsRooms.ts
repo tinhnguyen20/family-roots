@@ -8,9 +8,22 @@ import { prisma } from '../prisma.js'
 import { env } from '../env.js'
 import { HttpError } from '../middleware/errorHandler.js'
 import { applyToDoc, edgeFromDb, type TreeEvent } from '../services/treeEvent.js'
-import { publishAwareness, publishEvent, publishTreeDeleted, subscribeRoom, unsubscribeRoom } from './redisRelay.js'
+import {
+  publishAwareness,
+  publishEvent,
+  publishMemberRemoved,
+  publishTreeDeleted,
+  subscribeRoom,
+  unsubscribeRoom,
+} from './redisRelay.js'
 import { createRoomRegistry } from './roomRegistry.js'
-import { CLOSE_TREE_UNAVAILABLE, createRoomClients, type RoomClients } from './roomClients.js'
+import {
+  CLOSE_ACCESS_REVOKED,
+  CLOSE_TREE_UNAVAILABLE,
+  createRoomClients,
+  type ClientIdentity,
+  type RoomClients,
+} from './roomClients.js'
 import { MESSAGE_AWARENESS, MESSAGE_SYNC, readClientMessage } from './clientInput.js'
 import type { PersonNode, RelationEdge } from './types.js'
 
@@ -211,10 +224,14 @@ async function loadRoom(treeId: string): Promise<Room> {
   // Awaited: a room handed out before its subscription lands misses whatever was
   // published in between, and nothing replays it. The registry is what makes this
   // run exactly once per tree.
+  //
+  // Every branch names its type. A catch-all here once meant "deleted", and any
+  // message added later would have ended the room.
   await subscribeRoom(treeId, (msg) => {
     if (msg.type === 'event') applyToDoc(room.doc, msg.event)
     else if (msg.type === 'awareness') awarenessProtocol.applyAwarenessUpdate(room.awareness, msg.update, 'redis')
-    else registry.discard(treeId)
+    else if (msg.type === 'tree-deleted') registry.discard(treeId)
+    else if (msg.type === 'member-removed') room.clients.closeUser(msg.userId, CLOSE_ACCESS_REVOKED, 'Removed from tree')
   })
 
   // Asked again now that the subscription is live, which is what closes the gap:
@@ -279,7 +296,7 @@ const registry = createRoomRegistry<Room>({
   maxResident: env.roomMaxResident,
 })
 
-export async function handleYjsConnection(ws: WebSocket, treeId: string) {
+export async function handleYjsConnection(ws: WebSocket, treeId: string, identity: ClientIdentity) {
   const room = await registry.acquire(treeId)
 
   // The socket can die during the load — it is two database round trips on a
@@ -291,7 +308,7 @@ export async function handleYjsConnection(ws: WebSocket, treeId: string) {
     return
   }
 
-  room.clients.admit(ws)
+  room.clients.admit(ws, identity)
 
   // Sync step 1: send server state vector so client can request missing updates
   const syncStep1 = encoding.createEncoder()
@@ -358,6 +375,14 @@ export function applyTreeEvent(treeId: string, event: TreeEvent) {
 export function closeDeletedTree(treeId: string) {
   publishTreeDeleted(treeId)
   registry.discard(treeId)
+}
+
+// Called once the removal has committed. Their sockets may be on any instance, so
+// publish as well as closing the ones here. One that misses both still closes when
+// its session expires, and the ticket it would need to come back is refused.
+export function closeMemberSockets(treeId: string, userId: string) {
+  publishMemberRemoved(treeId, userId)
+  registry.peek(treeId)?.clients.closeUser(userId, CLOSE_ACCESS_REVOKED, 'Removed from tree')
 }
 
 // Whether a person is visible in the live doc. A person created moments ago is

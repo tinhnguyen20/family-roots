@@ -11,8 +11,11 @@ export function signAccessToken(payload: AccessTokenPayload): string {
   return jwt.sign(payload, env.jwtAccessSecret, { expiresIn: env.accessTokenTtlSeconds })
 }
 
-export function verifyAccessToken(token: string): AccessTokenPayload {
-  return jwt.verify(token, env.jwtAccessSecret) as AccessTokenPayload
+/** A verified token: the payload, plus the expiry jsonwebtoken stamped on it when it was signed. */
+export type VerifiedAccessToken = AccessTokenPayload & { exp: number }
+
+export function verifyAccessToken(token: string): VerifiedAccessToken {
+  return jwt.verify(token, env.jwtAccessSecret) as VerifiedAccessToken
 }
 
 export function generateRefreshToken(): { raw: string; hash: string; expiresAt: Date } {
@@ -23,5 +26,10 @@ export function generateRefreshToken(): { raw: string; hash: string; expiresAt: 
 }
 
 export function hashRefreshToken(raw: string): string {
+  return hashToken(raw)
+}
+
+/** For any random bearer secret the server keeps only to compare against. */
+export function hashToken(raw: string): string {
   return createHash('sha256').update(raw).digest('hex')
 }

@@ -30,6 +30,7 @@ import path from 'node:path'
 import WebSocket from 'ws'
 import { prisma } from '../src/prisma.js'
 import { signAccessToken, generateRefreshToken } from '../src/lib/jwt.js'
+import { wsUrl } from './support/wsTicket.js'
 
 const PORT_A = 4000
 const PORT_B = 4001
@@ -109,9 +110,10 @@ async function getOrCreateUser(phone: string, name: string) {
   return { user, token }
 }
 
-function connectWS(port: number, token: string, treeId: string, label: string): Promise<{ ws: WebSocket; msgs: Buffer[] }> {
+async function connectWS(port: number, token: string, treeId: string, label: string): Promise<{ ws: WebSocket; msgs: Buffer[] }> {
+  const url = await wsUrl(port, token, treeId)
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://localhost:${port}/yjs/${treeId}?token=${token}`)
+    const ws = new WebSocket(url)
     const msgs: Buffer[] = []
     ws.on('open', () => console.log(`      ✓ ${label} WS open (:${port})`))
     ws.on('message', (d: Buffer) => msgs.push(d))

@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRoomClients, type RoomClients } from '../src/ws/roomClients.js'
+import {
+  CLOSE_ACCESS_REVOKED,
+  CLOSE_SESSION_EXPIRED,
+  createRoomClients,
+  type RoomClients,
+} from '../src/ws/roomClients.js'
 import { createFakeSocket, CLOSED, type FakeSocket } from './fakes/fakeSocket.js'
 
 const LIMITS = {
@@ -11,6 +16,9 @@ const LIMITS = {
 }
 
 const frame = (n: number) => new Uint8Array([n])
+
+/** Signed in for the next hour, which no test here outlasts unless it means to. */
+const member = (userId = 'u1') => ({ userId, sessionExpiresAt: new Date(Date.now() + 3_600_000) })
 
 function harness(over: Partial<typeof LIMITS> = {}): { clients: RoomClients; sockets: FakeSocket[] } {
   const clients = createRoomClients({ ...LIMITS, ...over })
@@ -23,7 +31,7 @@ describe('room clients', () => {
     const a = createFakeSocket()
     const b = createFakeSocket()
     const c = createFakeSocket()
-    for (const s of [a, b, c]) clients.admit(s)
+    for (const s of [a, b, c]) clients.admit(s, member())
 
     clients.broadcast(frame(7), a)
 
@@ -36,8 +44,8 @@ describe('room clients', () => {
     const { clients } = harness()
     const a = createFakeSocket()
     const b = createFakeSocket()
-    clients.admit(a)
-    clients.admit(b)
+    clients.admit(a, member())
+    clients.admit(b, member())
 
     clients.broadcast(frame(1), null)
 
@@ -48,7 +56,7 @@ describe('room clients', () => {
   it('never sends to a socket that is no longer open', () => {
     const { clients } = harness()
     const gone = createFakeSocket()
-    clients.admit(gone)
+    clients.admit(gone, member())
     gone.setReadyState(CLOSED)
 
     clients.broadcast(frame(1), null)
@@ -60,7 +68,7 @@ describe('room clients', () => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
     const { clients } = harness()
     const slow = createFakeSocket()
-    clients.admit(slow)
+    clients.admit(slow, member())
 
     slow.setBuffered(5000)
     clients.broadcast(frame(1), null)
@@ -75,7 +83,7 @@ describe('room clients', () => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
     const { clients } = harness()
     const stuck = createFakeSocket()
-    clients.admit(stuck)
+    clients.admit(stuck, member())
 
     stuck.setBuffered(5000)
     clients.broadcast(frame(1), null)
@@ -90,7 +98,7 @@ describe('room clients', () => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
     const { clients } = harness()
     const recovering = createFakeSocket()
-    clients.admit(recovering)
+    clients.admit(recovering, member())
 
     recovering.setBuffered(5000)
     clients.broadcast(frame(1), null)
@@ -110,8 +118,8 @@ describe('room clients', () => {
     const { clients } = harness()
     const stuck = createFakeSocket()
     const healthy = createFakeSocket()
-    clients.admit(stuck)
-    clients.admit(healthy)
+    clients.admit(stuck, member())
+    clients.admit(healthy, member())
 
     stuck.setBuffered(5000)
     clients.broadcast(frame(1), null)
@@ -126,7 +134,7 @@ describe('room clients', () => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
     const { clients } = harness()
     const quiet = createFakeSocket()
-    clients.admit(quiet)
+    clients.admit(quiet, member())
 
     t.mock.timers.tick(30_000)
     assert.equal(quiet.pings, 1)
@@ -144,7 +152,7 @@ describe('room clients', () => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
     const { clients } = harness()
     const live = createFakeSocket()
-    clients.admit(live)
+    clients.admit(live, member())
 
     for (let i = 0; i < 10; i++) {
       t.mock.timers.tick(30_000)
@@ -159,8 +167,8 @@ describe('room clients', () => {
     const { clients } = harness()
     const a = createFakeSocket()
     const b = createFakeSocket()
-    clients.admit(a)
-    clients.admit(b)
+    clients.admit(a, member())
+    clients.admit(b, member())
 
     clients.attribute(a, [11, 12], [])
     clients.attribute(b, [21], [])
@@ -174,7 +182,7 @@ describe('room clients', () => {
   it('ignores attribution from an origin that is not a socket', () => {
     const { clients } = harness()
     const a = createFakeSocket()
-    clients.admit(a)
+    clients.admit(a, member())
 
     clients.attribute('redis', [99], [])
     clients.attribute(null, [98], [])
@@ -185,7 +193,7 @@ describe('room clients', () => {
   it('stops talking to a dropped socket', () => {
     const { clients } = harness()
     const a = createFakeSocket()
-    clients.admit(a)
+    clients.admit(a, member())
     clients.drop(a)
 
     clients.broadcast(frame(1), null)
@@ -198,8 +206,8 @@ describe('room clients', () => {
   it('admitting twice does not double-serve', () => {
     const { clients } = harness()
     const a = createFakeSocket()
-    clients.admit(a)
-    clients.admit(a)
+    clients.admit(a, member())
+    clients.admit(a, member())
 
     clients.broadcast(frame(1), null)
 
@@ -211,8 +219,8 @@ describe('room clients', () => {
     const { clients } = harness()
     const a = createFakeSocket()
     const b = createFakeSocket()
-    clients.admit(a)
-    clients.admit(b)
+    clients.admit(a, member())
+    clients.admit(b, member())
 
     clients.closeAll(4003, 'Tree deleted')
 
@@ -224,7 +232,7 @@ describe('room clients', () => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
     const { clients } = harness()
     const a = createFakeSocket()
-    clients.admit(a)
+    clients.admit(a, member())
 
     clients.closeAll(4003, 'Tree deleted')
     clients.dispose()
@@ -240,7 +248,7 @@ describe('room clients', () => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
     const { clients } = harness()
     const a = createFakeSocket()
-    clients.admit(a)
+    clients.admit(a, member())
 
     clients.dispose()
     t.mock.timers.tick(300_000)
@@ -261,7 +269,7 @@ describe('room clients heartbeat lifetime', () => {
     t.mock.timers.tick(300_000)
 
     const late = createFakeSocket()
-    clients.admit(late)
+    clients.admit(late, member())
     t.mock.timers.tick(30_000)
 
     assert.equal(late.pings, 1, 'the first tick came after the first socket')
@@ -271,7 +279,7 @@ describe('room clients heartbeat lifetime', () => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
     const clients = createRoomClients(LIMITS)
     const first = createFakeSocket()
-    clients.admit(first)
+    clients.admit(first, member())
     t.mock.timers.tick(30_000)
     assert.equal(first.pings, 1)
 
@@ -280,8 +288,72 @@ describe('room clients heartbeat lifetime', () => {
     assert.equal(first.pings, 1, 'a dropped socket is never pinged again')
 
     const second = createFakeSocket()
-    clients.admit(second)
+    clients.admit(second, member())
     t.mock.timers.tick(30_000)
     assert.equal(second.pings, 1, 'the heartbeat came back with the next socket')
+  })
+
+  it('closes the sockets of one person and leaves everyone else alone', () => {
+    const { clients } = harness()
+    const phone = createFakeSocket()
+    const laptop = createFakeSocket()
+    const cousin = createFakeSocket()
+    clients.admit(phone, member('removed'))
+    clients.admit(laptop, member('removed'))
+    clients.admit(cousin, member('stays'))
+
+    clients.closeUser('removed', CLOSE_ACCESS_REVOKED, 'Removed from tree')
+
+    assert.deepEqual(phone.closes, [{ code: CLOSE_ACCESS_REVOKED, reason: 'Removed from tree' }])
+    assert.deepEqual(laptop.closes, [{ code: CLOSE_ACCESS_REVOKED, reason: 'Removed from tree' }])
+    assert.deepEqual(cousin.closes, [])
+  })
+
+  it('closes a socket when the session that opened it expires', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] })
+    const clients = createRoomClients(LIMITS)
+    const socket = createFakeSocket()
+    clients.admit(socket, { userId: 'u1', sessionExpiresAt: new Date(Date.now() + 60_000) })
+
+    t.mock.timers.tick(59_999)
+    assert.deepEqual(socket.closes, [])
+    t.mock.timers.tick(1)
+    assert.deepEqual(socket.closes, [{ code: CLOSE_SESSION_EXPIRED, reason: 'Session expired' }])
+  })
+
+  it('closes at once a socket whose session expired before it was admitted', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+    const clients = createRoomClients(LIMITS)
+    const socket = createFakeSocket()
+    clients.admit(socket, { userId: 'u1', sessionExpiresAt: new Date(Date.now() - 1000) })
+
+    t.mock.timers.tick(0)
+    assert.deepEqual(socket.closes, [{ code: CLOSE_SESSION_EXPIRED, reason: 'Session expired' }])
+  })
+
+  it('never fires the expiry of a socket already dropped, or of a room disposed', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] })
+    const clients = createRoomClients(LIMITS)
+    const dropped = createFakeSocket()
+    const disposed = createFakeSocket()
+    clients.admit(dropped, member())
+    clients.admit(disposed, member())
+
+    clients.drop(dropped)
+    clients.dispose()
+    t.mock.timers.tick(3_600_000)
+
+    assert.deepEqual(dropped.closes, [])
+    assert.deepEqual(disposed.closes, [])
+  })
+
+  it('does not mistake a session past the timer limit for one already over', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+    const clients = createRoomClients(LIMITS)
+    const socket = createFakeSocket()
+    clients.admit(socket, { userId: 'u1', sessionExpiresAt: new Date(Date.now() + 40 * 86_400_000) })
+
+    t.mock.timers.tick(1000)
+    assert.deepEqual(socket.closes, [])
   })
 })

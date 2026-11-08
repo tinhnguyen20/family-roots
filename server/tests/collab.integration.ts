@@ -21,6 +21,7 @@ import 'dotenv/config'
 import WebSocket from 'ws'
 import { prisma } from '../src/prisma.js'
 import { signAccessToken, generateRefreshToken } from '../src/lib/jwt.js'
+import { wsUrl } from './support/wsTicket.js'
 
 const API = 'http://localhost:4000/api'
 
@@ -63,9 +64,13 @@ async function getOrCreateUser(phone: string, name: string) {
   return { user, token }
 }
 
-function connectWS(token: string, treeId: string, label: string): Promise<{ ws: WebSocket; msgs: Buffer[] }> {
+async function connectWS(token: string, treeId: string, label: string): Promise<{ ws: WebSocket; msgs: Buffer[] }> {
+  return openWS(await wsUrl(4000, token, treeId), label)
+}
+
+function openWS(url: string, label: string): Promise<{ ws: WebSocket; msgs: Buffer[] }> {
   return new Promise((resolve) => {
-    const ws = new WebSocket(`ws://localhost:4000/yjs/${treeId}?token=${token}`)
+    const ws = new WebSocket(url)
     const msgs: Buffer[] = []
     ws.on('open', () => console.log(`      ✓ ${label} WS open`))
     ws.on('message', (d: Buffer) => msgs.push(d))
@@ -266,12 +271,18 @@ async function run() {
     else warn(`${pending} event(s) still PENDING — run again in 1s`)
 
     // 9 ── Unauthorized WS connection is rejected
-    console.log('\n[9] Probing: WS with invalid token is rejected…')
-    probe('connect with garbage token → expect close/error')
-    const { ws: wsEvil } = await connectWS('not-a-valid-jwt', treeId, 'Attacker')
-    if (wsEvil.readyState !== WebSocket.OPEN) ok(`Invalid token rejected  state=${wsEvil.readyState}`)
-    else fail(`Invalid token was accepted!`)
+    console.log('\n[9] Probing: WS without a valid ticket is rejected…')
+    probe('connect with a made-up ticket → expect close/error')
+    const { ws: wsEvil } = await openWS(`ws://localhost:4000/yjs/${treeId}?ticket=not-a-ticket`, 'Attacker')
+    if (wsEvil.readyState !== WebSocket.OPEN) ok(`Made-up ticket rejected  state=${wsEvil.readyState}`)
+    else fail(`Made-up ticket was accepted!`)
     wsEvil.close()
+
+    probe('connect with a valid access token in the url → expect close/error')
+    const { ws: wsToken } = await openWS(`ws://localhost:4000/yjs/${treeId}?token=${tokenA}`, 'Token-in-url')
+    if (wsToken.readyState !== WebSocket.OPEN) ok(`Access token in the url rejected  state=${wsToken.readyState}`)
+    else fail(`An access token in the url still opens the socket`)
+    wsToken.close()
 
     // 10 ── Awareness: client publishes user state and the other client receives it
     console.log('\n[10] Awareness: Alice publishes her presence state…')

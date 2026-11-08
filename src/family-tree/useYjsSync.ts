@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
+import { ApiError } from '../auth/api'
 import { activeUsersFrom, awarenessUserFrom, type ActiveUser, type AwarenessState } from './activeUsers'
 import { normalizePerson, type RawPerson } from './person'
 import { normalizeEdge, type RawEdge } from './relations'
+import { afterClose, afterTicketFailed, type NextStep } from './socketLifecycle'
+import { createWsTicket } from './treeApi'
 import type { PersonNode, RelationEdge } from './types'
 
 const WS_BASE = import.meta.env.VITE_WS_BASE_URL ?? `${window.location.origin.replace(/^http/, 'ws')}/yjs`
-
-/** The server's "no such tree for you". See CLOSE_TREE_UNAVAILABLE on its side. */
-const CLOSE_TREE_UNAVAILABLE = 4003
 
 const COLORS = ['#e11d48', '#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777']
 function pickColor(n: number) { return COLORS[n % COLORS.length] }
@@ -21,11 +21,14 @@ export interface YjsSyncCallbacks {
   onEdgesChange: (edges: RelationEdge[]) => void
   /** The tree no longer exists. Heard once per connection, and final. */
   onTreeGone: () => void
+  /** This person was removed from the tree. Heard once per connection, and final. */
+  onAccessRevoked: () => void
 }
 
 export function useYjsSync(
   treeId: string | null,
-  accessToken: string | null,
+  /** Signed in. Each connect asks the server for a ticket, which takes a session. */
+  enabled: boolean,
   // The id is what lets two windows of one account read as one collaborator.
   user: { id?: string; name: string | null } | null,
   callbacks: YjsSyncCallbacks,
@@ -45,13 +48,12 @@ export function useYjsSync(
   const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([])
 
   useEffect(() => {
-    if (!treeId || !accessToken) return
+    if (!treeId || !enabled) return
 
     const doc = new Y.Doc()
     const color = pickColor(doc.clientID)
-    const provider = new WebsocketProvider(WS_BASE, treeId, doc, {
-      params: { token: accessToken },
-    })
+    // Not connected here: every connect starts by asking for a ticket.
+    const provider = new WebsocketProvider(WS_BASE, treeId, doc, { connect: false })
     providerRef.current = provider
     colorRef.current = color
 
@@ -90,21 +92,63 @@ export function useYjsSync(
     }
 
     /**
-     * y-websocket reconnects on every close, whatever the code, so without this a
-     * deleted tree is retried for as long as the page stays open. The flag and not
-     * provider.disconnect(), which would re-enter the close this is being told
-     * about. The event is null when the provider closed the socket itself.
+     * Connecting is ours, not y-websocket's. It reconnects by itself on every
+     * close, with the URL it already has, and that URL's ticket was spent the
+     * moment the socket opened. So every connect asks for a fresh ticket first,
+     * and every close is answered by ./socketLifecycle: final, or try again
+     * after a backoff.
+     */
+    let stopped = false
+    let failures = 0
+    let openedAt: number | null = null
+    let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+    const follow = (step: NextStep) => {
+      if (step.kind === 'gone') callbacksRef.current.onTreeGone()
+      else if (step.kind === 'removed') callbacksRef.current.onAccessRevoked()
+      else {
+        failures = step.failures
+        retryTimer = setTimeout(() => void connect(), step.delayMs)
+      }
+    }
+
+    const connect = async () => {
+      retryTimer = null
+      let ticket: string
+      try {
+        ticket = await createWsTicket(treeId)
+      } catch (err) {
+        if (!stopped) follow(afterTicketFailed(err instanceof ApiError ? err.status : null, failures))
+        return
+      }
+      if (stopped) return
+      provider.params = { ticket }
+      provider.connect()
+    }
+
+    const onStatus = ({ status }: { status: string }) => {
+      if (status === 'connected') openedAt = Date.now()
+    }
+
+    /**
+     * The flag and not provider.disconnect(), which would re-enter the close this
+     * is being told about. The event is null when the provider closed the socket
+     * itself, as it does when the server goes quiet.
      */
     const onClose = (event: CloseEvent | null) => {
-      if (event?.code !== CLOSE_TREE_UNAVAILABLE) return
       provider.shouldConnect = false
-      callbacksRef.current.onTreeGone()
+      if (stopped) return
+      const openForMs = openedAt === null ? 0 : Date.now() - openedAt
+      openedAt = null
+      follow(afterClose(event?.code ?? null, failures, openForMs))
     }
 
     persons.observe(onPersonsChange)
     edges.observe(onEdgesChange)
     provider.on('sync', onSync)
+    provider.on('status', onStatus)
     provider.on('connection-close', onClose)
+    void connect()
 
     const syncActiveUsers = () => {
       setActiveUsers(activeUsersFrom(provider.awareness.getStates() as Map<number, AwarenessState>))
@@ -114,9 +158,12 @@ export function useYjsSync(
     syncActiveUsers()
 
     return () => {
+      stopped = true
+      if (retryTimer) clearTimeout(retryTimer)
       persons.unobserve(onPersonsChange)
       edges.unobserve(onEdgesChange)
       provider.off('sync', onSync)
+      provider.off('status', onStatus)
       provider.off('connection-close', onClose)
       provider.awareness.off('change', syncActiveUsers)
       provider.destroy()
@@ -124,7 +171,7 @@ export function useYjsSync(
       providerRef.current = null
       setActiveUsers([])
     }
-  }, [treeId, accessToken])
+  }, [treeId, enabled])
 
   /**
    * Republishes who this is when the account is renamed mid-connection.
