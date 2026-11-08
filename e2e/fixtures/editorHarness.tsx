@@ -6,6 +6,7 @@ import '../../src/index.css'
 import '../../src/family-tree/family-tree.css'
 import { Editor } from '../../src/family-tree/Editor'
 import { FamilyGraph } from '../../src/family-tree/familyGraph'
+import type { ActiveUser } from '../../src/family-tree/activeUsers'
 import { can as roleCan, type Permission, type Role } from '../../src/family-tree/permissions'
 import type { UseFamilyTree } from '../../src/family-tree/useFamilyTree'
 import type { PersonNode, RelationEdge, TreeState } from '../../src/family-tree/types'
@@ -57,6 +58,21 @@ const ROLE: Role = new URLSearchParams(window.location.search).has('viewer') ? '
  * is recorded as an action, because that is the one thing still there to do.
  */
 const GONE = new URLSearchParams(window.location.search).has('gone')
+
+/**
+ * `?present` fills the top bar the way a busy tree does: three relatives here
+ * at once, and a tree name too long for a phone's bar. Everything else in the
+ * bar (the view switch, the people present and Share) has to stay in it and
+ * pressable; only the name may give way. Without it nobody else is present and
+ * the name is short, and a bar that fits proves nothing.
+ */
+const PRESENT = new URLSearchParams(window.location.search).has('present')
+
+const PRESENT_USERS: ActiveUser[] = [
+  { clientId: 1, userId: 'u-mai', name: 'Mai', color: '#7a9e7e', sessions: 1 },
+  { clientId: 2, userId: 'u-long', name: 'Long', color: '#b07d62', sessions: 1 },
+  { clientId: 3, userId: 'u-thu', name: 'Thu', color: '#6b7fa8', sessions: 2 },
+]
 
 /**
  * `?apply` makes the ＋ chips actually mint a person and their edges, the way
@@ -284,6 +300,69 @@ const CLAN_EDGES: RelationEdge[] = [
   { id: 'p-rita-quinn', from: 'quinn', to: 'rita', kind: 'parent' },
 ]
 
+/**
+ * `?calendar` seeds every kind of date the Calendar view and a person's entry
+ * have something different to say about. Nobody is related to anybody: what is
+ * under test is the dates, and a family would only add rows the specs have to
+ * step round.
+ *
+ * **The dates are written against a today of 2026-11-07 (a Saturday), local
+ * time.** A spec using this seed must fix the clock to that day before the page
+ * loads (`page.clock.setFixedTime(new Date('2026-11-07T12:00:00'))`), or "today",
+ * "tomorrow" and every age move with the real date. The year ahead from there
+ * runs to 2027-11-06, and holds a February with no 29th.
+ *
+ * Living, each with a birthday:
+ *   Hana   1952-11-07  today, turns 74
+ *   Theo   1985-11-08  tomorrow, turns 41
+ *   Lucy   2001-11-20  later this month, turns 25
+ *   Omar   1960-12-03  next month, turns 66
+ *   Ines   1978-01-15  January 2027, turns 49
+ *   Pip    1996-02-29  a leap day: listed on February 28, 2027, turns 31
+ *   Rosa   --07-04     a birthday with no year, so no age
+ *
+ * Living, with no birthday recorded:
+ *   Sam    1990        a year of birth alone
+ *   Vy     3:4:1980    a legacy birth, written before dates had fields
+ *   Ezra   (nothing)   nothing recorded at all
+ *
+ * Not living, so only under Everyone:
+ *   Bao    1940-03-12, died 2011-11-23  a birthday ("born 1940") and an
+ *          anniversary this November ("died 2011 · 15 years")
+ *   Duc    1915, died 1998              a year of death alone: no anniversary,
+ *          and no birthday either, so he joins the people with none
+ *   Kim    1931-09-10, died --05-20     a day and month of death with no year:
+ *          a birthday, and no anniversary
+ *   Agnes  1880-06-15                   no death recorded, but born too long
+ *          ago to be living (147 at her birthday in June 2027): "born 1880"
+ *
+ * So Living lists seven birthdays and three people with none; Everyone adds
+ * three birthdays and one anniversary, and a fourth person with none.
+ */
+const CALENDAR = new URLSearchParams(window.location.search).has('calendar')
+
+const CALENDAR_DATES: Array<[id: string, name: string, birth: string, death: string]> = [
+  ['hana', 'Hana', '1952-11-07', ''],
+  ['theo', 'Theo', '1985-11-08', ''],
+  ['lucy', 'Lucy', '2001-11-20', ''],
+  ['omar', 'Omar', '1960-12-03', ''],
+  ['ines', 'Ines', '1978-01-15', ''],
+  ['pip', 'Pip', '1996-02-29', ''],
+  ['rosa', 'Rosa', '--07-04', ''],
+  ['sam', 'Sam', '1990', ''],
+  ['vy', 'Vy', '3:4:1980', ''],
+  ['ezra', 'Ezra', '', ''],
+  ['bao', 'Bao', '1940-03-12', '2011-11-23'],
+  ['duc', 'Duc', '1915', '1998'],
+  ['kim', 'Kim', '1931-09-10', '--05-20'],
+  ['agnes', 'Agnes', '1880-06-15', ''],
+]
+
+// Four to a row, clear of each other and of the sidebar when it opens.
+const CALENDAR_PEOPLE: PersonNode[] = CALENDAR_DATES.map(([id, name, birth, death], i) =>
+  dated(id, name, 40 + (i % 4) * 180, 40 + Math.floor(i / 4) * 130, birth, death),
+)
+
 const ADA = person('p1', 'Ada', 120, 120)
 
 const FAMILY_PEOPLE: PersonNode[] = [
@@ -313,6 +392,7 @@ const SEEDS: Array<{ on: boolean; people: PersonNode[]; edges: RelationEdge[] }>
   { on: SIDES, people: SIDES_PEOPLE, edges: SIDES_EDGES },
   { on: CROWD, people: CROWD_PEOPLE, edges: CROWD_EDGES },
   { on: CLAN, people: CLAN_PEOPLE, edges: CLAN_EDGES },
+  { on: CALENDAR, people: CALENDAR_PEOPLE, edges: [] },
   { on: FAMILY, people: FAMILY_PEOPLE, edges: FAMILY_EDGES },
 ]
 
@@ -385,7 +465,6 @@ function Harness() {
   // it shrinks the canvas, and what the canvas does when it is resized mid-gesture
   // is the whole of what the touch specs are checking.
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [membersOpen, setMembersOpen] = useState(false)
 
   // Every viewport the canvas publishes, so a spec can see a pan land — and see
   // anything that pulls the viewport back afterwards.
@@ -496,10 +575,11 @@ function Harness() {
   // would make everything derived from it — the junctions between parents included —
   // look new on every keystroke.
   const graph = useMemo(() => new FamilyGraph(nodes, edges), [nodes, edges])
+  const selected = nodes.find((n) => n.id === selectedId) ?? null
 
   const state: TreeState = {
     route: 'editor',
-    treeName: 'Harness Tree',
+    treeName: PRESENT ? 'The Nguyễn and Cunningham Family Tree' : 'Harness Tree',
     treeId: 't-harness',
     shareRole: 'Can edit',
     selectedId,
@@ -507,7 +587,6 @@ function Harness() {
     inviteRole: 'editor',
     viewport: { x: 0, y: 0, zoom: 1 },
     sheetOpen,
-    membersOpen,
     highlight,
     nodes,
     edges,
@@ -522,7 +601,7 @@ function Harness() {
     graph,
     can: (permission: Permission) => (!GONE || permission === 'viewTree') && roleCan(ROLE, permission),
     isMobile: MOBILE,
-    activeUsers: [],
+    activeUsers: PRESENT ? PRESENT_USERS : [],
     linkCopied: false,
     treeLink: '',
     rootRef,
@@ -552,7 +631,6 @@ function Harness() {
     setTreeName: noop,
     toggleSheet: () => setSheetOpen((o) => !o),
     openSheetMenu: () => setSheetOpen(true),
-    toggleMembers: () => setMembersOpen((o) => !o),
     startCreate: async () => {},
     openTree: noop,
     joinAndOpen: noop,
@@ -589,6 +667,15 @@ function Harness() {
         style={{ ...READOUT, bottom: 20 }}
       >
         {commits.length ? commits.join(' | ') : 'none'}
+      </div>
+      {/* What the selected person has stored as their dates, exactly: the entry
+          shows them in words and fields, and a spec checking what a choice
+          saved needs the string itself. */}
+      <div
+        data-testid="dates"
+        style={{ ...READOUT, bottom: 80 }}
+      >
+        {selected ? JSON.stringify({ birth: selected.birth, death: selected.death }) : 'none'}
       </div>
     </>
   )

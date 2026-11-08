@@ -19,11 +19,69 @@ export const updateTreeSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
 })
 
+// A date of birth or death is a partial date in ISO 8601's order, so that every
+// date in a tree means one thing: "3:4:1980" could be either of two days, and the
+// calendar needs to know which month a birthday falls in. Exactly one of:
+//
+//   ''           nothing recorded
+//   YYYY         a year
+//   YYYY-MM      a year and month
+//   YYYY-MM-DD   a whole date
+//   --MM         a month alone
+//   --MM-DD      a day and month without the year (ISO 8601:2000 and vCard)
+//
+// Months and days always take two digits and a year is four digits from 1000.
+// Each group is captured so the month and day can then be held to the calendar.
+const PERSON_DATE_SHAPE = /^(?:([1-9]\d{3})(?:-(\d{2})(?:-(\d{2}))?)?|--(\d{2})(?:-(\d{2}))?)$/
+
+/** With no year, February has its 29th: the year it falls in may be a leap year. */
+function daysInMonth(month: number, year: number | undefined): number {
+  if (month === 2) {
+    const leap = year === undefined || (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0))
+    return leap ? 29 : 28
+  }
+  return [4, 6, 9, 11].includes(month) ? 30 : 31
+}
+
+/** True when `value` is one of the shapes above and a day that exists. */
+function isPersonDate(value: string): boolean {
+  if (value === '') return true
+  const match = PERSON_DATE_SHAPE.exec(value)
+  if (!match) return false
+  const [, yearText, monthWithYear, dayWithYear, monthAlone, dayWithoutYear] = match
+  const year = yearText === undefined ? undefined : Number(yearText)
+  const monthText = monthWithYear ?? monthAlone
+  const dayText = dayWithYear ?? dayWithoutYear
+  if (monthText === undefined) return true
+  const month = Number(monthText)
+  if (month < 1 || month > 12) return false
+  if (dayText === undefined) return true
+  const day = Number(dayText)
+  return day >= 1 && day <= daysInMonth(month, year)
+}
+
+// The REST routes are the only way a date gets in (WebSocket clients cannot write
+// to the document), so this one check covers every write. A date written before
+// dates had fields is still stored and still shown as written; it is only a new
+// one that has to take a shape.
+//
+// Two rules are deliberately left to the client: no date after today, and no
+// death before birth. The server has no notion of the viewer's today, and an
+// update carries one field, so it never sees the other date to compare with.
+//
+// Mirrored on the client by src/family-tree/personDates.ts, which shows the
+// rule inline instead of spending a round trip on it. The server cannot import
+// from src/, so the shapes are written out twice on purpose: change one, change
+// the other, and keep the examples in tests/personDates.test.ts in step.
+const personDateSchema = z
+  .string()
+  .refine(isPersonDate, 'A date must be YYYY, YYYY-MM, YYYY-MM-DD, --MM or --MM-DD, and a day that exists')
+
 const personFields = {
   name: z.string().trim().min(1).max(200),
   nicknames: z.array(z.string().trim().min(1).max(200)).max(20),
-  birth: z.string().max(50),
-  death: z.string().max(50),
+  birth: personDateSchema,
+  death: personDateSchema,
   notes: z.string().max(5000),
   photoUrl: z.string().max(2000),
   // Bounded rather than free text, because the two values mean something to the

@@ -151,6 +151,14 @@ components:
   option-active:
     backgroundColor: "{colors.highlighter-gold}"
     textColor: "{colors.ink}"
+  pair-choice-current:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    padding: "4px 11px"
+  calendar-row-today:
+    backgroundColor: "{colors.highlighter-gold}"
+    textColor: "{colors.ink}"
+    padding: "6px 12px 6px 10px"
 ---
 
 # Design System: our family tree
@@ -159,7 +167,7 @@ components:
 
 **Creative North Star: "The Family Notebook"**
 
-This is a notebook that gets passed around a family and added to. Names are written in by hand. Dates, phone numbers and roles are typed. Every box is an inked outline on paper, and there is one highlighter in the pencil case, used for the thing you are meant to do next and the thing you are pointing at. Nothing else on the page is coloured unless it is about to remove something.
+This is a notebook that gets passed around a family and added to. Names are written in by hand. Dates, phone numbers and roles are typed. Every box is an inked outline on paper, and there is one highlighter in the pencil case, used for the thing you are meant to do next and the thing you are pointing at. Nothing else on the page is coloured unless it is about to remove something, save the two marks in the Calendar view that the owner asked for.
 
 The mood is playful and careful at once. Playful shows in the hand: lowercase copy, corners that are never quite even, a pen line that wobbles. Careful shows in what the system refuses to be casual about: a control that deletes is red and says so, a field you may not change is visibly locked, and a person who fades out of view never looks like a person who was removed. The interface is quiet until needed. Boxes are plain and stay out of the way; only the main action and the current selection speak up.
 
@@ -178,13 +186,13 @@ It must never look like genealogy software (dense record forms, data tables, ped
 Graphite ink and warm off-white paper, with one highlighter and one red pen.
 
 ### Primary
-- **Highlighter Gold** (`highlighter-gold`): the single accent. It fills the one main action on a screen (Create a new tree, New family tree, ＋ Person, Share, Send code) and whichever option or row is currently on (the active highlight reading, the active search result, an active toggle).
+- **Highlighter Gold** (`highlighter-gold`): the single accent. It fills the one main action on a screen (Create a new tree, New family tree, ＋ Person, Share, Send code) and whichever option or row is currently on (the active highlight reading, the active search result, an active toggle). In the Calendar view it fills today's rows, the day being pointed at.
 - **Gold Deep** (`gold-deep`): the line version of the same accent. The dashed ring round the selected person, the keyboard focus ring, the frame of a focused field, the border of a gold option, the caret.
 - **Gold Ink** (`gold-ink`): small text that sits on gold or on the gold wash, where grey would go muddy.
 - **Gold Wash** (`gold-wash`): the paper of the hint note in the corner of the canvas, and nothing else.
 
 ### Secondary
-- **Red Pen** (`danger`): destruction and errors only. Delete a family tree, Remove person, the ⌫ chip, the frame of the tree lined up for deletion, error messages.
+- **Red Pen** (`danger`): destruction and errors only. Delete a family tree, Remove person, the ⌫ chip, the frame of the tree lined up for deletion, error messages (among them the line under a person's dates when a date is refused, and the rule of the blank that holds it).
 - **Red Pen Deep** (`danger-deep`): the border of a filled red button.
 - **Red Wash** (`danger-wash`): the ground of the delete confirmation box and the hover of the outlined delete button.
 - **Red Ink** (`danger-ink`): small text on the red wash.
@@ -209,6 +217,8 @@ Graphite ink and warm off-white paper, with one highlighter and one red pen.
 
 **The Tinted Small Print Rule.** Secondary text on a coloured ground is tinted from that ground (`gold-ink` on gold, `danger-ink` on the red wash). Paper grey on colour is never used.
 
+**The Two Marks Exception.** 🎂 and 🕊️, which mark a birthday and the day someone died in the Calendar view, are the only emoji in the app, and an exception to the rule that nothing is coloured unless it is the highlighter or about to remove something. The owner asked for them. They are each platform's own emoji, so they look a little different on an iPhone, an Android phone and Windows. Nothing else gets a colour emoji or an icon drawn in colour.
+
 ## Typography
 
 **Display Font:** Gaegu (with Patrick Hand, then cursive)
@@ -220,7 +230,7 @@ Graphite ink and warm off-white paper, with one highlighter and one red pen.
 ### Hierarchy
 - **Display** (400, 27px, 1.1): the product name beside the leaf mark on the way in. Used once.
 - **Headline** (700, 26px, 1.15): the title of a card screen — "Your family trees", "Log in", "New family tree".
-- **Title** (400, 19–21px, 1.2): the words on a main button, a choice, a tree's name in a row or in the top bar, the delete confirmation's question.
+- **Title** (400, 19–21px, 1.2): the words on a main button, a choice, a tree's name in a row or in the top bar, the delete confirmation's question, a month's heading in the Calendar view.
 - **Body** (400, 15–16px, 1.3): every other handwritten word — small buttons, chips, search results, hints, empty-state remarks. On a person box the name is set at 13px (given names) over 16px (surname) and shrinks to fit, never below 9px.
 - **Data** (mono 400, 13px): values the system holds exactly — dates, phone numbers, the options in a select, notes.
 - **Label** (mono 400, 10–11px, 1.4, 0.04em, written in capitals for field labels): field labels, roles, sub-lines, section heads, counts, the tree id.
@@ -238,7 +248,7 @@ There are two layouts.
 
 **Card screens** (landing, sign-in, dashboard, new tree) are one card centred on the desk with 28px of screen padding around it. The card is 400–460px wide at most and takes the full width on a phone. It is centred with auto margins so a card taller than the window scrolls from its first line. Landing and sign-in are centre-aligned. The dashboard is a list to read down, so everything in it starts from the left edge.
 
-**The editor** fills the window. A top bar carries the leaf (the way back to the list), the tree's name, who else is here, and Share. Below it the canvas is a dotted sheet on a 20px grid. Things float over the canvas in fixed corners so they never fight: search top-left (260px), the hint or highlight note top-right (200px at most), the command bar bottom-centre with the parents note standing on it, zoom controls bottom-right. A details sidebar sits on the left: 320px open, 28px collapsed. It holds the open person's entry. Person boxes are a fixed 140 × 58px.
+**The editor** fills the window. A top bar carries the leaf (the way back to the list), the tree's name, the switch between the tree and the Calendar view, who else is here, and Share. Below it the canvas is a dotted sheet on a 20px grid. Things float over the canvas in fixed corners so they never fight: search top-left (260px), the hint or highlight note top-right (200px at most), the command bar bottom-centre with the parents note standing on it, zoom controls bottom-right. A details sidebar sits on the left: 320px open, 28px collapsed. It holds the open person's entry. Person boxes are a fixed 140 × 58px. Choosing Calendar lays the Calendar view over everything under the bar, sidebar and sheet included (see Calendar View); the canvas stays laid out beneath it, so nothing on it moves.
 
 **Below 780px** the editor changes shape rather than shrinking. The sidebar becomes a sheet rising from the bottom (at most 70% of the viewport height) and search moves into that sheet. The command bar stays on the canvas, at its bottom centre, slimmer than on a wide screen and holding the family arrows alone: ＋ Add member is in the sheet. The bar and the parents note keep clear of the zoom controls and of the canvas's 16px gutters. Heights use `dvh` so the sheet is not cut off by a phone's URL bar.
 
@@ -286,7 +296,8 @@ Components are quiet until needed: white or paper-coloured boxes with an ink out
 ### Buttons
 - **Shape:** uneven inked corners (`wobble-button`), 2.5px ink outline, a raised shadow.
 - **Primary:** Highlighter Gold fill, ink handwriting at 20px, 14px padding, full width in a card. One per screen.
-- **Plain:** white fill, 2px ink outline, 15px handwriting, plain 10px radius. Used for every secondary action in the editor (All members).
+- **Plain:** white fill, 2px ink outline, 15px handwriting, plain 10px radius. The editor's own button: Remove person at the foot of an entry is one, with red words (see Danger), and ＋ Add member in the phone's sheet is the same button filled gold, as that sheet's main action.
+- **Quiet pair:** two text actions side by side with the current one marked: the view switch ("Tree", "Calendar") and the Calendar view's filter ("Living", "Everyone"). Handwriting at 16px. The current one is drawn the way a field is, a 2px ink outline on white with uneven corners and its words in Ink; the other is words in Ink Soft that take the Field Locked wash under a pointer. Neither is gold: Share stays the top bar's one gold control, and in the Calendar view today's rows are the one gold thing. Neither lifts or sinks. Locked, a pair takes the Locked treatment and its choices stay tab stops. Each choice tells a screen reader whether it is the current one.
 - **Danger:** outlined in Red Pen with red handwriting while it is only the way into deleting; filled Red Pen with paper-coloured text once a target is chosen. "Remove person" at the foot of a person's entry is a plain button with red text, as wide as its words.
 - **Locked:** 45% opacity, no shadow, no movement, default cursor. It stays legible so it reads as the next step and not as something broken.
 - **Hover / Focus:** lifts one pixel and its shadow grows a pixel; pressed, it sinks and the shadow shrinks to 1px. Keyboard focus is a 2.5px dashed gold outline, 3px out.
@@ -316,21 +327,25 @@ Components are quiet until needed: white or paper-coloured boxes with an ink out
 - **In a sentence:** a person's details are not framed fields. See Person Entry for the blank.
 
 ### Navigation
-- **Top bar:** Bar-coloured strip with a 2px ink rule beneath. Left: the leaf (22px, fills gold on hover, goes back to the list of trees), the tree's name in handwriting, the tree id in small mono. Right: overlapping circular avatars of who is present, then a small gold Share button. A long tree name trails off before it pushes anything out of the bar.
-- **Phone:** the same bar without the tree id.
+- **Top bar:** Bar-coloured strip with a 2px ink rule beneath. Left: the leaf (22px, fills gold on hover, goes back to the list of trees), the tree's name in handwriting, the tree id in small mono. Then the view switch, "Tree" and "Calendar", a quiet pair (see Buttons), locked while a relative is being picked. On a desktop it stands in the middle of the screen, sliding left of centre only when the bar runs out of room; on a phone it follows the name, which needs every bit of room it can get there. Right: overlapping circular avatars of who is present, then a small gold Share button. A long tree name trails off before the switch, the avatars or Share is pushed out of the bar. The bar stays whichever view is under it, and a tree always opens on the canvas.
+- **Phone:** the same bar without the tree id. The switch is set at 15px and drawn no taller than the bar, but each of its choices takes a press 44px tall: the part a thumb can hit is bigger than the part drawn, as with the sheet's grab handle.
 - **Sidebar:** Paper, 2.5px ink rule on its right edge, collapsed to a 28px strip by a small round toggle. Its header, the open person's photo, name and ✕, stays put while the entry scrolls.
 
 ### Person Box
-The unit of the canvas. A fixed 140 × 58px white box with a 2px ink outline, uneven corners and the lowest shadow. Inside: a hatched 30px square holding the person's initial, then the name on two handwritten lines (given names in a softer ink above, surname in full ink below) and the dates in small mono. Selected, it gains a dashed gold ring 6px outside it and the chips appear. Outside an active highlight it fades to 22% opacity and stays clickable. Lines between people are 2px ink; a marriage is marked by a small outlined heart on the line.
+The unit of the canvas. A fixed 140 × 58px white box with a 2px ink outline, uneven corners and the lowest shadow. Inside: a hatched 30px square holding the person's initial, then the name on two handwritten lines (given names in a softer ink above, surname in full ink below) and the years in small mono, "1952–2011" or "1952", however much of a date is recorded. A date written before dates had fields is shown as it was written. Selected, it gains a dashed gold ring 6px outside it and the chips appear. Outside an active highlight it fades to 22% opacity and stays clickable. Lines between people are 2px ink; a marriage is marked by a small outlined heart on the line.
 
 ### Person Entry
 The details panel, in the sidebar and in the phone sheet. It is a few sentences about one person rather than a form, and it is changed where it stands. From the top: a 44px photo, the name as its title (handwriting, 24px, 700) with the sex sign beside it and what they are also known as beneath; then one line per kind of fact (born and died, child of, sibling of, married to, parent of); then notes, and Remove person. The sentences are set in Ink Soft at 17px, and what is recorded in them (a name, a date) in Ink, so the facts are what the eye lands on. On a phone the sentences are 20px and every field at least 16px, the size below which a phone zooms the page into a field.
 
 - **Blank:** a typed value is a field inside the sentence, as wide as what is in it, with a 1.5px rule under it and no frame. Names are in handwriting, dates and notes in mono, and the hint an empty blank shows is in handwriting. It is always a field, never text that turns into one. Focused, its rule turns Gold Deep.
+- **Picked blank:** a value chosen from a list (a month, a day) is a blank too. Its words are drawn with the same rule, and a real select is laid over them unseen, as on the sex sign, so a phone brings up its own picker and nothing here draws a menu. Empty, it says what belongs in it ("month", "day") in handwriting in Ink Faint over a dashed rule, like a typed blank's hint. Focused from the keyboard, its rule turns Gold Deep.
+- **Dates:** the born-and-died line reads "Born [month] [day], [year], died [month] [day], [year]", each date three blanks standing in the sentence. The month and the day are picked; the day cannot be opened until there is a month, and offers only the days that month has. The year is typed: digits only, four at most, with the number pad on a phone. Each date keeps its word and its blanks on one line, so the line breaks between the two dates and never inside one. The date of death is optional and looks it: three empty blanks with the same hints, and nothing more made of them.
+- **Refused:** a choice that breaks a rule (a day that never happened, a date later than today, a death before the birth) is not saved. The blank's rule turns Red Pen, and one line under the dates, in Red Pen handwriting at 15px, says why. A year left half-typed goes back to what was saved when the blank is left. The same line in Ink Soft says when a change of month or year cleared a day it no longer has. The line is announced politely and takes no room when it is empty.
+- **Written before the fields:** a date entered before dates had fields stands after its empty blanks as "(written 3:4:1980 before dates had fields)", the words in Ink Soft and the old text in Ink and mono. The first thing saved in that date's blanks replaces it. Nothing replaces it by itself.
 - **Clause:** a list of relatives, or of nicknames, is a sentence until the words in front of it are pressed. Then it opens in place: each name becomes a tag carrying the ✕ that unrecords it, a picker and a small gold Add appear beneath, and "done" puts it away. One clause is open at a time, and its words carry a 2px Gold Deep rule while it is.
 - **Hints:** a fact nobody has recorded gets no line of its own. The empty clauses are gathered into one line of hints ("add parents · add a partner"), each of which opens its clause ready to add.
 - **Sex sign:** ♀ or ♂ in Ink Soft beside the name, with the platform's own picker laid over it unseen. Unrecorded, it is a small dashed ring for someone who may change it and nothing at all for a reader.
-- **Reader:** someone who may not edit gets the same sentences as plain text: no rules, hints, pickers or ✕, and nothing said about what is not recorded. Names still go to their person.
+- **Reader:** someone who may not edit gets the same sentences as plain text: no rules, hints, pickers or ✕, and nothing said about what is not recorded. Names still go to their person. Dates are said in words, as far as they are recorded ("Born March 14, 1952, died 2011.", "Born March 1952.", "Died 2011."), and a date written before the fields as it was written.
 
 ### Hint Note
 A sticky note in the top-right of the canvas: Gold Wash ground, 2px dashed Gold Deep outline, Gold Ink handwriting. With nobody selected it says how to use the canvas. With someone selected it becomes the highlight control: a small mono title and a column of white options, of which the active one is filled gold. While a parent or child is being picked from the people already in the tree it says that instead: whose relative, how to answer (click a person, or search), why the last click recorded nothing, and a cancel. On a phone the same note leads the sheet, with the cancel as a dashed button beside it.
@@ -358,8 +373,21 @@ A small sheet of paper standing directly on the command bar while a family is fr
 - **When it is away:** while someone is selected, whose entry says the same thing, and while a relative is being picked.
 - **Not the hint note:** no Gold Wash and no dashes. Those say something and do nothing; the names in this note are pressed.
 
+### Calendar View
+The other view under the top bar: the birthdays and the anniversaries of deaths in the year ahead, as a list. It is a sheet of the notebook laid over the canvas, the sidebar and the phone sheet: Paper ground, no shadow, one column at most 560px wide and centred, everything in it starting from the left edge. It scrolls under the top bar, which stays, so the way back to the tree is always there. The canvas stays laid out beneath it, out of reach of pointer and keys, so switching back finds it exactly as it was left. Every role gets the view in full.
+
+- **Filter:** Living and Everyone, a quiet pair (see Buttons) at the top, above the first month. Living is chosen the first time a tree's view is opened on a device; after that the choice is kept per tree on that device and nobody else sees it.
+- **Months:** each month with something in it has a heading in handwriting, 21px in Ink, like a page heading in a diary: "November", and "January 2027" once the list reaches a year that is not this one. A month with nothing in it has no heading.
+- **Rows:** drawn as the phone sheet's search answers are, a white box with a 2px ink outline and a plain 9px radius and no shadow, 6px apart and at least 44px tall in both shells. From the left: the mark; the day of the month typed at 15px in Ink over the short weekday at 10px in Ink Soft; the name, handwritten at 16px, with "today", "tomorrow" or "in 3 days" typed at 11px in Ink at the far end of its line; and under the name a typed line at 11px in Ink Soft: "turns 74", "born 1940" or "died 2011 · 15 years", and "leap day" when a 29th of February was moved to the 28th. A birthday with no year of birth gives no age and no year: the list never guesses. Pressing a row goes back to the tree with that person open, the way a search answer opens someone.
+- **Today:** today's rows, birthdays and anniversaries alike, are filled Highlighter Gold with a Gold Deep outline, their small print in Gold Ink. They are the one gold thing on the page.
+- **The marks:** 🎂 for a birthday, whether or not the person is living, and 🕊️ for the day someone died, at the start of the row at its text size (16px), in a column of their own so the dates line up. The dove is written with the emoji presentation selector (U+FE0F), so every platform draws the picture and not a plain text glyph. The row's words already say which kind it is, so the marks are hidden from screen readers. Otherwise an anniversary row is set like a birthday row. See The Two Marks Exception.
+- **No birthday recorded:** after the last month, a heading in handwriting at 17px in Ink Soft saying how many, "12 people with no birthday recorded ▾", set below the months' size as what follows them rather than another of them. It is folded each time the view opens, takes the Field Locked wash under a pointer, and when pressed opens (▴) onto rows holding a name alone. With nobody in it, it is not drawn.
+- **Nothing to list:** a remark in handwriting at 17px in Ink Soft: "No birthdays of living people recorded yet." For someone who may edit people it goes on: "A birthday is recorded in a person’s entry, after “Born”."
+- **For a screen reader:** each month's heading is a heading, and each row is read as one sentence ("Mai’s birthday, Saturday, November 7, today, turns 74."), not as its pieces. Today's rows are marked as the current date.
+- **On a phone:** the same sheet with 16px gutters. Each of Living and Everyone, and the folded heading, takes a press at least 44px tall.
+
 ### Icons
-Icons are Unicode glyphs set in the text itself: ＋ ⌫ ✕ ‹ › ⌕ ⊟ ↪ ▾. ‹ and › are the sidebar's toggle and the family arrows. There is no icon library and no drawn icon set.
+Icons are Unicode glyphs set in the text itself: ＋ ⌫ ✕ ‹ › ⌕ ↪ ▾ ▴. ‹ and › are the sidebar's toggle and the family arrows; ▾ marks a list that opens, and ▴ one that is open. There is no icon library and no drawn icon set. The one exception is the Calendar view's two marks, 🎂 and 🕊️, which are colour emoji drawn by each platform in its own way (see The Two Marks Exception).
 
 ## Do's and Don'ts
 
@@ -386,6 +414,7 @@ Icons are Unicode glyphs set in the text itself: ＋ ⌫ ✕ ‹ › ⌕ ⊟ ↪
 - **Don't** use red for anything that does not remove data or report a failure.
 - **Don't** fill a destructive button red before there is something lined up to destroy.
 - **Don't** introduce a second accent colour or a third typeface.
+- **Don't** add a colour emoji or a coloured icon. 🎂 and 🕊️ in the Calendar view are the only ones, at the owner's request.
 - **Don't** set text in a grey lighter than `ink-soft`.
 - **Don't** use a dashed line as decoration; dashes mean provisional or pointed-at.
 - **Don't** make someone who is out of view look like someone who was deleted.
