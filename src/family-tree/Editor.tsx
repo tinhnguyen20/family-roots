@@ -529,7 +529,7 @@ function FlowCanvas(ft: UseFamilyTree) {
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
   // One search serves both shells: the canvas takes the first SEARCH_LIMIT of
-  // it, the sheet's members list takes all of it.
+  // it, the sheet's list of answers takes all of it.
   const searching = query.trim() !== ''
   const matches = useMemo(
     () => (searching ? searchPeople(personNodes, query, Number.MAX_SAFE_INTEGER) : null),
@@ -578,9 +578,10 @@ function FlowCanvas(ft: UseFamilyTree) {
   }, [found, offered, recentIds, graph, selectedId])
 
   /**
-   * The sheet's members list, filtered. It is the phone's answer list — the same
-   * ranking, uncapped, because it is a list the thumb can scroll and not a note
-   * laid over the canvas.
+   * The sheet's rows. They are the phone's answer list — the same ranking,
+   * uncapped, because it is a list the thumb can scroll and not a note laid over
+   * the canvas — and, while a relative is being picked with nothing typed yet,
+   * everyone who could be picked.
    */
   const sheetMembers = useMemo(() => {
     if (!found) return offered ? personNodes.filter((person) => offered.has(person.id)) : personNodes
@@ -1051,18 +1052,13 @@ function FlowCanvas(ft: UseFamilyTree) {
     />
   )
 
-  const openMember = (personId: string) => {
-    pickPerson(personId)
-    // The list has served its purpose; a query closes itself, but a list
-    // opened by hand has to be closed by hand. Not while a relative is being
-    // picked: the list was put up by the picking, and goes when it does.
-    if (!isPicking && state.membersOpen) ft.toggleMembers()
-  }
-
-  // Open while a query is being typed, whether or not the full list was asked
-  // for: a search with its answers hidden is a search that did nothing. And
-  // open while a relative is being picked, when it is the list of who can be.
-  const sheetMemberList = (searching || state.membersOpen || isPicking) && (
+  // The sheet's rows answer a question, so they are there only while one is
+  // being asked: a query being typed, or a relative being picked, when they are
+  // the people who could be picked. With neither, the sheet lists nobody. It
+  // used to have a button for a list of everyone in the tree, which named them
+  // and said nothing about them; the Calendar view is that list now, reached
+  // from the top bar like everywhere else.
+  const sheetMemberList = (searching || isPicking) && (
     <div className="ft-member-list">
       {sheetMembers.map((m) => (
         <div
@@ -1073,11 +1069,11 @@ function FlowCanvas(ft: UseFamilyTree) {
           // handed to another one during render.
           role="button"
           tabIndex={0}
-          onClick={() => openMember(m.id)}
+          onClick={() => pickPerson(m.id)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
-              openMember(m.id)
+              pickPerson(m.id)
             }
           }}
         >
@@ -1384,26 +1380,7 @@ function FlowCanvas(ft: UseFamilyTree) {
                       ＋ Add member
                     </div>
                   )}
-                  <div className="ft-sheet-btn" {...pressable(ft.toggleMembers)}>
-                    {state.membersOpen ? '⊟ Hide members' : '⊟ All members'}
-                  </div>
                 </div>
-              )}
-
-              {sel && (
-                <>
-                  <div className="ft-sheet-footer">
-                    <div className="ft-sheet-footer-btn" {...pressable(ft.toggleMembers)}>
-                      ⊟ Members
-                    </div>
-                  </div>
-
-                  {/* Someone is open, so their details lead and search is where
-                      the footer says it is. In the menu above it needs no asking
-                      for. */}
-                  {state.membersOpen && sheetSearch}
-                  {state.membersOpen && sheetMemberList}
-                </>
               )}
             </div>
           )}

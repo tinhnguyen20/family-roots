@@ -94,7 +94,6 @@
 .ft-share-pill,
 .ft-share-copy,
 .ft-sheet-btn,
-.ft-sheet-footer-btn,
 .ft-kin-btn,
 .ft-highlight-option,
 .ft-sidebar-toggle,
@@ -132,7 +131,6 @@
 .ft-share-pill:active,
 .ft-share-copy:active,
 .ft-sheet-btn:active,
-.ft-sheet-footer-btn:active,
 .ft-kin-btn:active,
 .ft-highlight-option--active:active,
 .ft-sidebar-toggle:active,
@@ -1984,7 +1982,7 @@ select.ft-input:disabled {
   padding: 3px;
 }
 
-/* In the sheet it is a field above the members list, not a note over the paper:
+/* In the sheet it is a field above the sheet's rows, not a note over the paper:
    no corner to sit in, and the list below is where its answers appear. */
 .ft-search--sheet {
   position: static;
@@ -2242,25 +2240,6 @@ select.ft-input:disabled {
 
 .ft-sheet-btn--accent {
   background: #f2c14e;
-}
-
-.ft-sheet-footer {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.ft-sheet-footer-btn {
-  cursor: pointer;
-  flex: 1;
-  border: 2px dashed #b4b4ac;
-  border-radius: 10px;
-  background: #fff;
-  padding: 10px;
-  text-align: center;
-  font-family: var(--ft-script);
-  font-size: 14px;
-  color: #6a6a63;
 }
 
 /* The sheet's answer list. Taller than it was: it used to be a list you went
