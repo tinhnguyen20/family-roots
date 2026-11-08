@@ -1500,9 +1500,10 @@ export function Editor(ft: UseFamilyTree) {
 
   return (
     <div className="ft-editor">
-      {/* The switch stands between the tree's name and the people present.
-          The name is the one thing in either bar that gives way: it trails
-          off before the switch, the people or Share is pushed out. */}
+      {/* The switch stands between the tree's name and the people present, in
+          the middle of the screen on a desktop. The name is the one thing in
+          either bar that gives way: it trails off before the switch, the
+          people or Share is pushed out. */}
       {!isMobile && (
         <header className="ft-topbar">
           <div className="ft-topbar-tree">

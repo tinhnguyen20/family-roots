@@ -860,10 +860,16 @@ select.ft-input:disabled {
   background: #fdfdfb;
 }
 
+/* Three columns, the outer two sharing what is left equally, so the view switch
+   stands in the middle of the screen however long the tree's name is. The right
+   column never goes narrower than the people and Share: when the bar runs out
+   of room the name's column gives way, and the switch slides off centre rather
+   than anything being pushed out. Not on a phone, where centring would leave
+   the name half the room it has. */
 .ft-topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
   padding: 11px 18px;
   border-bottom: 2px solid #2b2b2b;
@@ -903,6 +909,7 @@ select.ft-input:disabled {
   align-items: center;
   gap: 14px;
   flex: none;
+  justify-self: end;
 }
 
 .ft-presence {
