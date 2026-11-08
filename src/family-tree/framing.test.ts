@@ -2,17 +2,16 @@
  * Framing tests.
  *
  * Pure arithmetic: a box on the paper, a canvas, what is covering it, and the
- * viewport that shows the box whole, or as much of it as can be read. No
- * React, no canvas, no DOM.
+ * viewport that shows the box whole. No React, no canvas, no DOM.
  *
  * Usage: npm test
  */
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { READABLE_ZOOM, viewportShowing, type Covered } from './framing'
+import { viewportShowing, type Covered } from './framing'
 import type { FamilyBox } from './families'
-import { NODE_H, type Viewport } from './types'
+import type { Viewport } from './types'
 
 const PHONE = { width: 390, height: 500 }
 const NOTHING: Covered = { top: 0, bottom: 0, corner: null }
@@ -52,40 +51,31 @@ test('a family that fits is shown at its natural size, whole', () => {
   assertWhole(SMALL, { width: 1200, height: 650 }, CHROME)
 })
 
+test('a couple over three children, wider than a phone, is zoomed out until all five are on screen', () => {
+  // 3 × 140px boxes and two 40px gaps: 500px of paper on a 390px phone.
+  const three: FamilyBox = { x: 400, y: 240, width: 500, height: 238 }
+
+  assertWhole(three, PHONE, CHROME)
+})
+
 test('the canvas is never zoomed in past natural size, however much room there is', () => {
   const tiny: FamilyBox = { x: 0, y: 0, width: 140, height: 58 }
 
   assert.equal(viewportShowing(tiny, { width: 2400, height: 1400 }, NOTHING).zoom, 1)
 })
 
-test('a family wider than the canvas is shown at a size its names can be read, not shrunk to fit', () => {
+test('seven children on a phone are all on screen, however far out that takes the canvas', () => {
   const viewport = viewportShowing(WIDE, PHONE, CHROME)
 
-  // Whole, it would take a zoom of about 0.26: a node 36px wide.
-  assert.equal(viewport.zoom, READABLE_ZOOM)
+  assertWhole(WIDE, PHONE, CHROME)
+  // Past the 0.4 a pinch stops at: the whole row is 1340px of paper.
+  assert.ok(viewport.zoom < 0.4)
 })
 
-test('a family too wide to show whole keeps its middle in the middle, and runs off both sides alike', () => {
-  const seen = onScreen(WIDE, viewportShowing(WIDE, PHONE, CHROME))
-
-  // Above the zoom controls, where a wide family keeps the full width.
-  assert.equal(Math.round(-seen.left), Math.round(seen.right - PHONE.width))
-  assert.ok(seen.left < 0 && seen.right > PHONE.width)
-})
-
-test('a family taller than the canvas is shown at a size its names can be read', () => {
+test('a family taller than the canvas is shown whole, its parents and its children both', () => {
   const tall: FamilyBox = { x: 0, y: 0, width: 140, height: 1200 }
 
-  assert.equal(viewportShowing(tall, PHONE, CHROME).zoom, READABLE_ZOOM)
-})
-
-test('a family too tall to show whole keeps its top row, the parents, whole and under nothing', () => {
-  const tall: FamilyBox = { x: 0, y: 0, width: 140, height: 1200 }
-  const seen = onScreen(tall, viewportShowing(tall, PHONE, CHROME))
-  const parentsBottom = seen.top + NODE_H * READABLE_ZOOM
-
-  assert.ok(seen.top >= CHROME.top, 'below what covers the top')
-  assert.ok(parentsBottom <= PHONE.height - CHROME.bottom, 'above what covers the bottom')
+  assertWhole(tall, PHONE, CHROME)
 })
 
 test('the family stands in the middle of the room it is given', () => {
@@ -101,6 +91,13 @@ test('a wide family goes above the corner, where it keeps the width', () => {
 
   assert.ok(seen.bottom <= PHONE.height - CHROME.corner!.height)
   assert.ok(seen.right > PHONE.width - CHROME.corner!.width)
+})
+
+test('of the two ways round the corner, the one that shows the family larger is taken', () => {
+  const beside = viewportShowing(WIDE, PHONE, { ...CHROME, corner: { width: 46, height: 0 } })
+  const above = viewportShowing(WIDE, PHONE, { ...CHROME, corner: { width: 0, height: 175 } })
+
+  assert.equal(viewportShowing(WIDE, PHONE, CHROME).zoom, Math.max(beside.zoom, above.zoom))
 })
 
 test('a tall family goes beside the corner, where it keeps the height', () => {

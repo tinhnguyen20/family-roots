@@ -70,6 +70,9 @@ const guidesVisibility = localGuidesVisibilityStore()
 /** How long the canvas takes to travel to a family: long enough to see which way it went. */
 const FRAME_MS = 250
 
+/** How far out a pinch, the wheel and the zoom buttons go, until a family is framed further out. */
+const MIN_ZOOM = 0.4
+
 /**
  * How long the canvas has to hold one size before a family is framed in it
  * again. The sidebar slides open over 0.18s and the sheet reflows as it rises,
@@ -258,6 +261,13 @@ function FlowCanvas(ft: UseFamilyTree) {
   // move, and ended by the next thing that takes the canvas somewhere else.
   // See the second observer below.
   const [familyFollowsResize, setFamilyFollowsResize] = useState(false)
+  // How far out a gesture goes: MIN_ZOOM, or as far out as a family has been
+  // framed if that is further. A pinch or the wheel clamps the zoom to this
+  // before it moves it, so a family framed past it was thrown back in by the
+  // first touch, its outer children off the edges again. It only ever goes
+  // further out: put back when the family is let go, it would make the same
+  // jump from wherever the canvas had been left.
+  const [minZoom, setMinZoom] = useState(MIN_ZOOM)
 
   /**
    * The canvas has been taken somewhere other than the family in focus, so a
@@ -677,8 +687,8 @@ function FlowCanvas(ft: UseFamilyTree) {
   )
 
   /**
-   * Move and zoom the canvas so the family in focus is whole on screen, or its
-   * middle is when it is too wide to read whole (see ./framing).
+   * Move and zoom the canvas so the family in focus is whole on screen, however
+   * far out that takes it (see ./framing).
    *
    * An effect event, so it reads this render's focus and tree without either
    * being a reason to run: a change to the tree never moves the viewport. Only
@@ -694,8 +704,10 @@ function FlowCanvas(ft: UseFamilyTree) {
       coveredOf(canvas),
     )
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    setMinZoom((floor) => Math.min(floor, viewport.zoom))
     // setViewport and not fitView: fitView frames the box against the whole
-    // canvas, and does not know what is floating over it.
+    // canvas, and does not know what is floating over it. It also stops at
+    // minZoom, which a family wider than a phone has to go past.
     void instance.setViewport(viewport, { duration: still ? 0 : FRAME_MS })
   })
 
@@ -1190,7 +1202,7 @@ function FlowCanvas(ft: UseFamilyTree) {
         disableKeyboardA11y
         nodesDraggable={canEditPeople}
         defaultViewport={state.viewport ?? { x: 60, y: 40, zoom: 1 }}
-        minZoom={0.4}
+        minZoom={minZoom}
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
         defaultEdgeOptions={{ style: { stroke: '#2b2b2b', strokeWidth: 2 } }}
