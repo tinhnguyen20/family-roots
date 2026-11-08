@@ -65,7 +65,11 @@ test('a person with no dates at all is shown with nothing', () => {
   assert.equal(lifeDates({ birth: '', death: '' }), '')
 })
 
-test('a date the family wrote in words is passed through untouched', () => {
+test('a whole date is shown as its year, so a full date does not crowd the row', () => {
+  assert.equal(lifeDates({ birth: '1952-03-14', death: '2011-03-03' }), '1952–2011')
+})
+
+test('a date written before dates had fields is shown as it was written', () => {
   assert.equal(lifeDates({ birth: 'circa 1952', death: 'spring 2011' }), 'circa 1952–spring 2011')
 })
 

@@ -1,4 +1,5 @@
 import { describeKinship, type FamilyGraph } from './familyGraph'
+import { listYears } from './personDates'
 import type { PersonNode } from './types'
 
 /**
@@ -11,30 +12,21 @@ import type { PersonNode } from './types'
  * who is Dad's cousin" — and the dates are what separate a grandmother from the
  * granddaughter named after her.
  *
- * Two judgements live here:
- *
- *  - *Silence beats a non-answer.* A piece with nothing to say is left out
- *    rather than spelled out: no relationship for someone unrelated, no dates
- *    for someone whose dates nobody recorded, and no separator around either.
- *    `describeKinship` answers "no recorded relation", which is right in a
- *    sentence and noise repeated down eight rows of a tree whose branches are
- *    mostly unconnected.
- *  - *Dates are passed through as the family wrote them.* They are free text on
- *    the Person, and "circa 1952" is a date a family keeps on purpose. Nothing
- *    here parses, validates or reformats one.
+ * *Silence beats a non-answer.* A piece with nothing to say is left out rather
+ * than spelled out: no relationship for someone unrelated, no dates for someone
+ * whose dates nobody recorded, and no separator around either.
+ * `describeKinship` answers "no recorded relation", which is right in a
+ * sentence and noise repeated down eight rows of a tree whose branches are
+ * mostly unconnected.
  */
 
 /**
- * A person's life dates as this app writes them: `1930–2001`, `1952–`, `–2011`,
- * or nothing at all.
- *
- * The trailing dash on a living person is what the members list already shows,
- * and a death date with no birth is shown rather than dropped — a tree that
- * records only when someone died is recording the thing it knows.
+ * A person's life dates in a list: `1930–2001`, `1952–`, `–2011`, or nothing at
+ * all. Years only, however much of each date is recorded, so a row stays short;
+ * see `listYears` in personDates.
  */
 export function lifeDates(person: Pick<PersonNode, 'birth' | 'death'>): string {
-  if (!person.birth && !person.death) return ''
-  return `${person.birth}–${person.death}`
+  return listYears(person)
 }
 
 /**
