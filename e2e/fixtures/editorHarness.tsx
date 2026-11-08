@@ -385,7 +385,6 @@ function Harness() {
   // it shrinks the canvas, and what the canvas does when it is resized mid-gesture
   // is the whole of what the touch specs are checking.
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [membersOpen, setMembersOpen] = useState(false)
 
   // Every viewport the canvas publishes, so a spec can see a pan land — and see
   // anything that pulls the viewport back afterwards.
@@ -507,7 +506,6 @@ function Harness() {
     inviteRole: 'editor',
     viewport: { x: 0, y: 0, zoom: 1 },
     sheetOpen,
-    membersOpen,
     highlight,
     nodes,
     edges,
@@ -552,7 +550,6 @@ function Harness() {
     setTreeName: noop,
     toggleSheet: () => setSheetOpen((o) => !o),
     openSheetMenu: () => setSheetOpen(true),
-    toggleMembers: () => setMembersOpen((o) => !o),
     startCreate: async () => {},
     openTree: noop,
     joinAndOpen: noop,
