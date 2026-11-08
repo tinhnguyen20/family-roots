@@ -1,11 +1,11 @@
 import { WebSocketServer } from 'ws'
 import type { Server } from 'node:http'
 import type { IncomingMessage } from 'node:http'
-import { URL } from 'node:url'
 import { env } from '../env.js'
 import { verifyAccessToken } from '../lib/jwt.js'
 import { requireTreeRole } from '../lib/roles.js'
 import { HttpError } from '../middleware/errorHandler.js'
+import { parseUpgradeTarget } from './clientInput.js'
 import { CLOSE_TREE_UNAVAILABLE } from './roomClients.js'
 import { handleYjsConnection } from './yjsRooms.js'
 
@@ -15,17 +15,14 @@ export function attachWsServer(httpServer: Server) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: env.wsMaxPayloadBytes })
 
   httpServer.on('upgrade', (req: IncomingMessage, socket, head) => {
-    const url = new URL(req.url ?? '', `http://${req.headers.host}`)
-
     // Only handle /yjs/<treeId> paths
-    const match = url.pathname.match(/^\/yjs\/([^/]+)$/)
-    if (!match) {
+    const target = parseUpgradeTarget(req.url)
+    if (!target) {
       socket.destroy()
       return
     }
 
-    const treeId = match[1]
-    const token = url.searchParams.get('token') ?? ''
+    const { treeId, token } = target
 
     let userId: string
     try {
