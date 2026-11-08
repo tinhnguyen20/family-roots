@@ -18,6 +18,6 @@ export default defineConfig({
     },
     // Hostnames only, no scheme. Leading dot matches any subdomain, so new
     // quick-tunnel names (`cloudflared tunnel --url`) work without editing this.
-    allowedHosts: ['.trycloudflare.com'],
+    allowedHosts: ['.trycloudflare.com', "rootedbranches.app"],
   },
 })
