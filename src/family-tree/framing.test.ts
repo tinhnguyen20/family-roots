@@ -2,7 +2,8 @@
  * Framing tests.
  *
  * Pure arithmetic: a box on the paper, a canvas, what is covering it, and the
- * viewport that shows the box whole. No React, no canvas, no DOM.
+ * viewport that shows the box whole, or as much of it as can be read. No
+ * React, no canvas, no DOM.
  *
  * Usage: npm test
  */
@@ -11,7 +12,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { READABLE_ZOOM, viewportShowing, type Covered } from './framing'
 import type { FamilyBox } from './families'
-import type { Viewport } from './types'
+import { NODE_H, type Viewport } from './types'
 
 const PHONE = { width: 390, height: 500 }
 const NOTHING: Covered = { top: 0, bottom: 0, corner: null }
@@ -76,6 +77,15 @@ test('a family taller than the canvas is shown at a size its names can be read',
   const tall: FamilyBox = { x: 0, y: 0, width: 140, height: 1200 }
 
   assert.equal(viewportShowing(tall, PHONE, CHROME).zoom, READABLE_ZOOM)
+})
+
+test('a family too tall to show whole keeps its top row, the parents, whole and under nothing', () => {
+  const tall: FamilyBox = { x: 0, y: 0, width: 140, height: 1200 }
+  const seen = onScreen(tall, viewportShowing(tall, PHONE, CHROME))
+  const parentsBottom = seen.top + NODE_H * READABLE_ZOOM
+
+  assert.ok(seen.top >= CHROME.top, 'below what covers the top')
+  assert.ok(parentsBottom <= PHONE.height - CHROME.bottom, 'above what covers the bottom')
 })
 
 test('the family stands in the middle of the room it is given', () => {

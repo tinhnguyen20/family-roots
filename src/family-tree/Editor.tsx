@@ -268,6 +268,18 @@ function FlowCanvas(ft: UseFamilyTree) {
    */
   const leaveFraming = useCallback(() => setFamilyFollowsResize(false), [])
 
+  /**
+   * The user has moved the canvas themselves: a pan, a pinch, or the zoom
+   * buttons. Neither thing that follows a resize may take that back — the
+   * phone's re-centring on whoever is selected, nor the framing of a family.
+   * The re-centring would undo a zoom out as well as a pan, since it brings
+   * the canvas back in to READABLE_ZOOM.
+   */
+  const movedByUser = useCallback(() => {
+    userMovedViewport.current = true
+    leaveFraming()
+  }, [leaveFraming])
+
   const bottomFamilies = useMemo(() => bottomFamiliesOf(ft.graph), [ft.graph])
   const focus = useMemo(() => (focusId ? familyById(ft.graph, focusId) : null), [ft.graph, focusId])
 
@@ -1154,12 +1166,10 @@ function FlowCanvas(ft: UseFamilyTree) {
           else endFocus()
         }}
         // `event` is null when the app moved the viewport itself (setCenter,
-        // fitView, framing a family); only a gesture of the user's own retires
-        // the re-centering, and the re-framing with it.
+        // fitView, framing a family) — and when the zoom buttons did, which is
+        // why they say so for themselves below.
         onMoveStart={(event) => {
-          if (!event) return
-          userMovedViewport.current = true
-          leaveFraming()
+          if (event) movedByUser()
         }}
         onMoveEnd={(_, viewport) => ft.setViewport(viewport)}
         // React Flow deletes on Backspace by default, and it does it to its own
@@ -1188,9 +1198,9 @@ function FlowCanvas(ft: UseFamilyTree) {
         <Controls
           position="bottom-right"
           showInteractive={canEditPeople}
-          onZoomIn={leaveFraming}
-          onZoomOut={leaveFraming}
-          onFitView={leaveFraming}
+          onZoomIn={movedByUser}
+          onZoomOut={movedByUser}
+          onFitView={movedByUser}
         >
           {canEditPeople && (
           <ControlButton
@@ -1198,7 +1208,9 @@ function FlowCanvas(ft: UseFamilyTree) {
             onClick={() => {
               void ft.layoutNodes()
               leaveFraming()
-              setTimeout(() => instance.fitView({ padding: 0.25, duration: 400 }), 50)
+              // Asked for a layout, not for the whole tree at once: a tree too big
+              // to read whole shows its middle. Fit, beside this, is the overview.
+              setTimeout(() => instance.fitView({ padding: 0.25, minZoom: READABLE_ZOOM, duration: 400 }), 50)
             }}
           >
             <svg viewBox="0 0 16 16" fill="currentColor">

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { READABLE_ZOOM } from '../src/family-tree/framing'
 
 /**
  * Stepping through a tree one family at a time, against the real <Editor> and
@@ -157,6 +158,6 @@ test.describe('going up', () => {
     // canvas shows its middle, where the parents stand, at full size.
     const seen = await settledLayout(page, ['Hana', 'Hugo'])
     expectWhole(seen, ['Hana', 'Hugo'])
-    expect(seen.viewport.zoom).toBeGreaterThanOrEqual(1)
+    expect(seen.viewport.zoom).toBeGreaterThanOrEqual(READABLE_ZOOM)
   })
 })

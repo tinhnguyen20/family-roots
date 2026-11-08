@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { READABLE_ZOOM } from '../src/family-tree/framing'
 
 /**
  * Searching a tree from a phone.
@@ -19,6 +20,14 @@ import { test, expect, type Page } from '@playwright/test'
 
 const box = (page: Page) => page.getByLabel('Search people in this tree')
 const rows = (page: Page) => page.locator('.ft-member-row')
+const zoomOut = (page: Page) => page.getByRole('button', { name: 'Zoom Out' })
+
+/** How far in the canvas is, off the viewport's transform. */
+function zoom(page: Page) {
+  return page
+    .locator('.react-flow__viewport')
+    .evaluate((el) => Number(new DOMMatrix(getComputedStyle(el).transform).a.toFixed(2)))
+}
 
 test.describe('searching a tree on a phone', () => {
   test.beforeEach(async ({ page }) => {
@@ -37,21 +46,24 @@ test.describe('searching a tree on a phone', () => {
   // at whatever zoom the canvas was passing through on its way in — a frame or
   // two into the glide, which is the zoom it started from. So the canvas came
   // to them and their name stayed too small to read.
+  //
+  // Then the other way: the zoom controls are the user's own, and the next
+  // resize (the URL bar, the keyboard) must not take back what they did.
   test('picking a member from a zoomed-out canvas brings them in close enough to read', async ({ page }) => {
-    const zoomOut = page.getByRole('button', { name: 'Zoom Out' })
-    for (let i = 0; i < 4; i++) await zoomOut.tap()
+    for (let i = 0; i < 4; i++) await zoomOut(page).tap()
     await expect.poll(() => zoom(page)).toBeLessThan(0.6)
 
     await box(page).fill('huong')
     await rows(page).first().tap()
 
-    await expect.poll(() => zoom(page)).toBeGreaterThanOrEqual(1)
+    await expect.poll(() => zoom(page)).toBeGreaterThanOrEqual(READABLE_ZOOM)
+
+    await zoomOut(page).tap()
+    await expect.poll(() => zoom(page)).toBeLessThan(READABLE_ZOOM)
+    await page.setViewportSize({ width: 390, height: 600 })
+    // Longer than a re-centre takes, so one that was going to happen has.
+    await page.waitForTimeout(500)
+
+    expect(await zoom(page)).toBeLessThan(READABLE_ZOOM)
   })
 })
-
-/** How far in the canvas is, off the viewport's transform. */
-function zoom(page: Page) {
-  return page
-    .locator('.react-flow__viewport')
-    .evaluate((el) => Number(new DOMMatrix(getComputedStyle(el).transform).a.toFixed(2)))
-}
