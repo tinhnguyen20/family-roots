@@ -42,6 +42,14 @@ test('someone who would turn more than 110 this year is not living, death record
   assert.equal(isLiving(person('Turning 111', '1915'), TODAY), false)
 })
 
+test('the age that counts is the one turned on the next birthday, which may fall next year', () => {
+  // 110 last January, so 111 on the January 5 the list shows.
+  assert.equal(isLiving(person('Cụ Hai', '1916-01-05'), TODAY), false)
+  assert.equal(isLiving(person('Turning 110 today', '1916-11-07'), TODAY), true)
+  // With no day of birth there is no next birthday: the age turned this year.
+  assert.equal(isLiving(person('Turning 110', '1916-01'), TODAY), true)
+})
+
 test('someone with no year of birth is living unless a death is recorded', () => {
   for (const birth of ['', '--03-14', '--03', '3:4:1980']) {
     assert.equal(isLiving(person('Lan', birth), TODAY), true, birth)
@@ -160,6 +168,46 @@ test('an anniversary comes only from a whole date of death', () => {
 test('the first anniversary says one year', () => {
   const rows = calendarOf([person('Chú Ba', '', '2025-12-01')], TODAY, 'everyone').months.flatMap((m) => m.occasions)
   assert.equal(rows[0].detail, 'died 2025 · 1 year')
+})
+
+test('nobody is listed turning more than 110, even having turned 110 this year', () => {
+  const cuHai = person('Cụ Hai', '1916-01-05')
+  const living = calendarOf([cuHai], TODAY, 'living')
+  assert.deepEqual(living.months, [])
+  assert.equal(living.noBirthday, null)
+
+  const rows = calendarOf([cuHai], TODAY, 'everyone').months.flatMap((m) => m.occasions)
+  assert.deepEqual(
+    rows.map((r) => [r.date, r.living, r.age, r.detail]),
+    [[{ year: 2027, month: 1, day: 5 }, false, null, 'born 1916']],
+  )
+})
+
+test('nobody turns 0: a birthday on the day of birth, or on a day still to come, says no age', () => {
+  const people = [person('Bé Na', '2026-11-07'), person('Not born yet', '2027-01-01')]
+  const rows = calendarOf(people, TODAY, 'living').months.flatMap((m) => m.occasions)
+
+  assert.deepEqual(
+    rows.map((r) => [r.name, r.age, r.detail, r.sentence]),
+    [
+      ['Bé Na', null, '', 'Bé Na’s birthday, Saturday, November 7, today.'],
+      ['Not born yet', null, '', 'Not born yet’s birthday, Friday, January 1.'],
+    ],
+  )
+})
+
+test('a death today, or on a day still to come, has no anniversary in the year ahead', () => {
+  const people = [
+    person('Died today', '', '2026-11-07'),
+    person('Not yet', '', '2027-01-01'),
+    person('A year ago today', '', '2025-11-07'),
+  ]
+  const rows = calendarOf(people, TODAY, 'everyone').months.flatMap((m) => m.occasions)
+
+  assert.deepEqual(
+    rows.map((r) => [r.name, r.soon, r.detail]),
+    [['A year ago today', 'today', 'died 2025 · 1 year']],
+  )
 })
 
 test('a leap-day birth and a leap-day death are listed on the 28th in a year with no 29th, and say so', () => {

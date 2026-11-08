@@ -347,8 +347,10 @@ them. A list I would actually open is one that tells me what is coming up.
   when that date is whole: month, day and year. This is stricter than a birthday on purpose
   (see Further Notes).
 - A person **has died** when any date of death is recorded, a legacy one included.
-- A person is **living** when they have not died and would not be turning more than 110 this
-  year. Someone with no year of birth passes the second test.
+- A person is **living** when they have not died and would not be turning more than 110 on
+  their next birthday, or this year when the day of birth is not recorded. Someone with no year
+  of birth passes the second test. (Amended after review: "this year" listed someone born in
+  January 1916 as turning 111 in January 2027, a row that left the list at New Year.)
 - A **legacy date** is a stored birth or death value written before this change that is not in
   its new shape.
 - An **occasion** is a birthday or an anniversary as it falls in the year ahead: one row of the
@@ -472,7 +474,8 @@ them. A list I would actually open is one that tells me what is coming up.
   - an anniversary: that it is the day they died, with the year and the years it will have
     been, for example "died 2011 · 15 years".
 - The age is the occasion's year less the year of birth. The years since a death are the
-  occasion's year less the year of death.
+  occasion's year less the year of death. Below 1 there is nothing to count: a birthday on the
+  day of birth says no age, and a death less than a year ago has no anniversary in the list.
 - Today is the viewer's local date, read when the view is shown and again whenever the page
   becomes visible.
 

@@ -51,8 +51,9 @@ import {
 import { viewportShowing, type Covered } from './framing'
 import { SNAP_THRESHOLD, generationsOf, guideLinesOf, snapY } from './generationGuides'
 import { localGuidesVisibilityStore } from './guidesVisibility'
+import { listYears } from './personDates'
 import { SEARCH_LIMIT, searchPeople } from './personSearch'
-import { lifeDates, personSummary } from './personSummary'
+import { personSummary } from './personSummary'
 import { pressable } from './pressable'
 import { localRecentStore } from './recentPeople'
 import { NODE_H, NODE_W, type PersonNode as PersonNodeData } from './types'
@@ -1124,7 +1125,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
         >
           <div className="ft-member-avatar" />
           <span className="ft-member-name">{m.name}</span>
-          <span className="ft-member-dates">{lifeDates(m)}</span>
+          <span className="ft-member-dates">{listYears(m)}</span>
         </div>
       ))}
     </div>

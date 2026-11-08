@@ -25,10 +25,13 @@ import { MONTH_NAMES, daysInMonth, readDate, type CalendarDay, type DateParts } 
  *
  *  - *Has died* is any date of death recorded, a legacy one included: the old
  *    text still says the person is gone, even though it gives no day to mark.
- *  - *Living* is not having died and not turning more than 110 this year, so a
- *    great-great-grandparent nobody recorded a death for is not shown turning
- *    170. With no year of birth, nothing says they are too old: a birthday the
- *    family knows is not dropped for want of a year.
+ *  - *Living* is not having died and not turning more than 110 on the next
+ *    birthday (this year, with no day of birth), so a great-great-grandparent
+ *    nobody recorded a death for is not shown turning 170. With no year of
+ *    birth, nothing says they are too old: a birthday the family knows is not
+ *    dropped for want of a year.
+ *  - Nobody turns 0 and no anniversary counts 0 years: the day itself is not
+ *    yet an occasion.
  *  - A *birthday* needs its month and day; the year is optional, because a
  *    family records a birthday without it precisely to know when to celebrate.
  *    An *anniversary* needs the whole date of death, month, day and year: the
@@ -87,7 +90,7 @@ export interface Occasion {
   weekday: string
   /** Whether the person is living (`isLiving`): a birthday then says "turns". */
   living: boolean
-  /** The age a living person turns, when their year of birth is known. Else null. */
+  /** The age a living person turns, when their year of birth is known and it is 1 or more. Else null. */
   age: number | null
   /** For an anniversary, the years it will have been since the death. Else null. */
   yearsSinceDeath: number | null
@@ -164,16 +167,21 @@ const OLDEST_LIVING = 110
 
 /**
  * Whether a person is living: no date of death recorded, of any shape or as
- * legacy text, and not turning more than 110 this year. With no year of birth
- * (none, a birthday alone, a month alone, legacy text) only the death decides.
+ * legacy text, and not turning more than 110 on their next birthday, or this
+ * year when the day of birth is not recorded. With no year of birth (none, a
+ * birthday alone, a month alone, legacy text) only the death decides.
  */
 export function isLiving(person: { birth: string; death: string }, today: CalendarDay): boolean {
   // Only '' reads as nothing recorded, so anything else, legacy text included,
   // is a death.
   if (person.death !== '') return false
   const birth = readDate(person.birth)
-  const year = birth.kind === 'parts' ? birth.parts.year : null
-  return year === null || today.year - year <= OLDEST_LIVING
+  if (birth.kind === 'legacy' || birth.parts.year === null) return true
+  const { year, month, day } = birth.parts
+  // The birthday the list shows, which may be next year: someone who turned
+  // 110 in January is not listed in November as turning 111.
+  const turningIn = month !== null && day !== null ? yearItFalls(month, day, today) : today.year
+  return turningIn - year <= OLDEST_LIVING
 }
 
 // ── The calendar ────────────────────────────────────────────────
@@ -195,7 +203,8 @@ export function calendarOf(people: CalendarPerson[], today: CalendarDay, filter:
     else noBirthday.push({ id: person.id, name: nameInSentence(person.name) })
 
     const death = anniversaryOf(person.death)
-    if (filter === 'everyone' && death) occasions.push(anniversaryRow(person, death, living, today))
+    const anniversary = filter === 'everyone' && death ? anniversaryRow(person, death, living, today) : null
+    if (anniversary) occasions.push(anniversary)
   }
 
   occasions.sort(
@@ -265,10 +274,13 @@ function birthdayRow(
   today: CalendarDay,
 ): Occasion {
   const placed = place(birth.month, birth.day, today)
-  const age = living && birth.year !== null ? placed.row.date.year - birth.year : null
+  const turns = birth.year === null ? null : placed.row.date.year - birth.year
+  // Nobody turns 0: on the day they are born, or on a day still to come that
+  // another client wrote without checking, the row gives no age at all.
+  const age = living && turns !== null && turns > 0 ? turns : null
   // Someone not living is not here to turn an age, so their row gives the year
   // they were born and not "would have turned 86".
-  const detail = birth.year === null ? '' : living ? `turns ${age}` : `born ${birth.year}`
+  const detail = age !== null ? `turns ${age}` : !living && birth.year !== null ? `born ${birth.year}` : ''
   const name = nameInSentence(person.name)
   return {
     personId: person.id,
@@ -289,9 +301,13 @@ function anniversaryRow(
   death: { year: number; month: number; day: number },
   living: boolean,
   today: CalendarDay,
-): Occasion {
+): Occasion | null {
   const placed = place(death.month, death.day, today)
   const years = placed.row.date.year - death.year
+  // The day someone dies is not an anniversary, and the first one is a year
+  // away, past the end of the list. A date still to come, written by another
+  // client without checking, has none yet either.
+  if (years < 1) return null
   const count = `${years} ${years === 1 ? 'year' : 'years'}`
   const name = nameInSentence(person.name)
   return {
@@ -330,8 +346,7 @@ interface Placed {
  * today.
  */
 function place(month: number, day: number, today: CalendarDay): Placed {
-  const gone = month < today.month || (month === today.month && day < today.day)
-  const year = gone ? today.year + 1 : today.year
+  const year = yearItFalls(month, day, today)
   const leapDayMoved = day > daysInMonth(month, year)
   const date = { year, month, day: leapDayMoved ? day - 1 : day }
   const daysAway = daysBetween(today, date)
@@ -347,6 +362,12 @@ function place(month: number, day: number, today: CalendarDay): Placed {
       leapDay: leapDayMoved ? 'leap day' : null,
     },
   }
+}
+
+/** The year a month and day next comes round, today included. */
+function yearItFalls(month: number, day: number, today: CalendarDay): number {
+  const gone = month < today.month || (month === today.month && day < today.day)
+  return gone ? today.year + 1 : today.year
 }
 
 /** "today", "tomorrow", "in 3 days": the coming seven days, and nothing after. */

@@ -128,8 +128,10 @@ and then straight into the tree.
 - **The Calendar's rules.** A death goes on the calendar only when its month,
   day and year are all recorded; that is the owner's rule, from 2026-11-07. A
   birthday needs only its month and day. Read from the build and not put to
-  the owner: Living means no death recorded and not turning more than 110 this
-  year; Living is the first choice, and the choice is then kept per tree on the
+  the owner: Living means no death recorded and not turning more than 110 on
+  the next birthday (this year, with no day of birth); nobody is shown turning
+  0, and a death less than a year ago has no anniversary yet; Living is the
+  first choice, and the choice is then kept per tree on the
   device, seen by nobody else; a 29th of February falls on the 28th in a year
   without one.
 

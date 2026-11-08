@@ -1,6 +1,5 @@
 import { describeKinship, type FamilyGraph } from './familyGraph'
 import { listYears } from './personDates'
-import type { PersonNode } from './types'
 
 /**
  * How a person is introduced in a list: what they are to whoever is open, and
@@ -21,15 +20,6 @@ import type { PersonNode } from './types'
  */
 
 /**
- * A person's life dates in a list: `1930–2001`, `1952–`, `–2011`, or nothing at
- * all. Years only, however much of each date is recorded, so a row stays short;
- * see `listYears` in personDates.
- */
-export function lifeDates(person: Pick<PersonNode, 'birth' | 'death'>): string {
-  return listYears(person)
-}
-
-/**
  * The line under a name, or `''` when there is nothing honest to put there.
  *
  * `relativeTo` is whoever is open — the person every row is described against.
@@ -47,7 +37,8 @@ export function personSummary(
   const parts: string[] = []
   const kinship = kinshipLine(graph, personId, relativeTo)
   if (kinship) parts.push(kinship)
-  const dates = lifeDates(person)
+  // Years only, `1930–2001` or `1952–`, so a row stays short.
+  const dates = listYears(person)
   if (dates) parts.push(dates)
   return parts.join(' · ')
 }

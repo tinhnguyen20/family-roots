@@ -107,7 +107,8 @@ export function CalendarView({ treeId, people, canEditPeople, phone, onOpen }: C
         {calendar.noBirthday && (
           <div className="ft-calendar-month ft-calendar-none">
             <h2 className="ft-calendar-heading">
-              <div
+              {/* A span: a heading holds phrasing content only. */}
+              <span
                 className="ft-calendar-fold"
                 aria-expanded={noBirthdayOpen}
                 {...pressable(() => setNoBirthdayOpen((open) => !open))}
@@ -116,7 +117,7 @@ export function CalendarView({ treeId, people, canEditPeople, phone, onOpen }: C
                 <span className="ft-calendar-fold-glyph" aria-hidden="true">
                   {noBirthdayOpen ? '▴' : '▾'}
                 </span>
-              </div>
+              </span>
             </h2>
             {noBirthdayOpen && (
               <ul className="ft-calendar-rows" aria-label={calendar.noBirthday.heading}>
