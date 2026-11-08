@@ -21,6 +21,14 @@ interface BlankProps {
   className?: string
   /** Where a spec, or the panel putting focus back, finds this blank. */
   entry?: string
+  /** `numeric` brings up a phone's number pad: a year. */
+  inputMode?: 'numeric'
+  maxLength?: number
+  /** What is in it breaks a rule and was not saved; the words saying which are elsewhere. */
+  invalid?: boolean
+  /** The id of whatever else should be read out with this blank's name. */
+  describedBy?: string
+  onBlur?: () => void
 }
 
 /**
@@ -51,6 +59,11 @@ export function Blank({
   readOnly = false,
   className = '',
   entry,
+  inputMode,
+  maxLength,
+  invalid = false,
+  describedBy,
+  onBlur,
 }: BlankProps) {
   if (readOnly) {
     if (!value) return null
@@ -85,9 +98,12 @@ export function Blank({
           value={value}
           placeholder={placeholder}
           aria-label={label}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           data-entry={entry}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
+          onBlur={onBlur}
         />
       ) : (
         <input
@@ -97,11 +113,81 @@ export function Blank({
           value={value}
           placeholder={placeholder}
           aria-label={label}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          inputMode={inputMode}
+          maxLength={maxLength}
           data-entry={entry}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
+          onBlur={onBlur}
         />
       )}
+    </span>
+  )
+}
+
+interface PickBlankProps {
+  /** The choice it holds, as one of the options' values, or '' for none. */
+  value: string
+  /** What can be picked, in order. The empty choice that clears it goes in front of them. */
+  options: { value: string; label: string }[]
+  onPick: (value: string) => void
+  /** What the blank says while it is empty, which is also what the choice that empties it says. */
+  placeholder: string
+  /** Its name to a screen reader, as for a typed blank. */
+  label: string
+  /** Not to be opened yet: a day, before there is a month for it to be in. */
+  disabled?: boolean
+  /** Its last choice broke a rule and was not saved. */
+  invalid?: boolean
+  describedBy?: string
+  entry?: string
+}
+
+/**
+ * A blank in a sentence that is picked rather than typed: the month and the
+ * day of a date.
+ *
+ * What it holds is drawn as a blank, words with a rule under them, and a real
+ * <select> is laid over the words unseen, the way the sex sign is. So a phone
+ * brings up its own wheel, a keyboard gets the browser's own type-ahead and
+ * arrow keys, and nothing here draws a menu.
+ *
+ * The select is controlled: a choice the caller does not take, because it
+ * broke a rule, leaves the blank showing what it held before.
+ */
+export function PickBlank({
+  value,
+  options,
+  onPick,
+  placeholder,
+  label,
+  disabled = false,
+  invalid = false,
+  describedBy,
+  entry,
+}: PickBlankProps) {
+  const chosen = options.find((option) => option.value === value)
+  return (
+    <span className={`ft-blank-pick ft-blank--mono${chosen ? '' : ' ft-blank-pick--empty'}`}>
+      <span aria-hidden="true">{chosen ? chosen.label : placeholder}</span>
+      <select
+        value={chosen ? value : ''}
+        disabled={disabled}
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        data-entry={entry}
+        onChange={(e) => onPick(e.target.value)}
+      >
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     </span>
   )
 }

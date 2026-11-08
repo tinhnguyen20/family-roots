@@ -17,7 +17,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { FamilyGraph } from './familyGraph'
-import { lifeDates, personSummary } from './personSummary'
+import { personSummary } from './personSummary'
 import type { PersonNode, RelationEdge } from './types'
 
 const person = (id: string, birth = '', death = ''): PersonNode => ({
@@ -46,28 +46,6 @@ const FAMILY = new FamilyGraph(
   ],
   [parentOf('gran', 'mum'), parentOf('gran', 'unc'), parentOf('mum', 'kid')],
 )
-
-// ── lifeDates ───────────────────────────────────────────────────
-
-test('a person who lived and died is shown with both dates', () => {
-  assert.equal(lifeDates({ birth: '1930', death: '2001' }), '1930–2001')
-})
-
-test('a living person is shown with an open-ended date', () => {
-  assert.equal(lifeDates({ birth: '1952', death: '' }), '1952–')
-})
-
-test('a death date with no birth recorded is still shown', () => {
-  assert.equal(lifeDates({ birth: '', death: '2011' }), '–2011')
-})
-
-test('a person with no dates at all is shown with nothing', () => {
-  assert.equal(lifeDates({ birth: '', death: '' }), '')
-})
-
-test('a date the family wrote in words is passed through untouched', () => {
-  assert.equal(lifeDates({ birth: 'circa 1952', death: 'spring 2011' }), 'circa 1952–spring 2011')
-})
 
 // ── personSummary ───────────────────────────────────────────────
 

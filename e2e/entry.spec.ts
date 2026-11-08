@@ -44,15 +44,18 @@ test.describe('blanks', () => {
 
   test('Backspace in a blank edits it, and removes nobody', async ({ page }) => {
     await select(page, 'Ada')
+    const year = panel(page).getByLabel('Year of birth', { exact: true })
 
-    // End first: a click lands the caret wherever in the date the pointer was.
-    await blank(page, 'birth').click()
+    // End first: a click lands the caret wherever in the year the pointer was.
+    // The year blank holds what is typed as a draft until it is a whole year,
+    // so it is read before the caret leaves it.
+    await year.click()
     await page.keyboard.press('End')
     await page.keyboard.press('Backspace')
+    await expect(year).toHaveValue('190')
     await blank(page, 'notes').click()
     await page.keyboard.press('Backspace')
 
-    await expect(blank(page, 'birth')).toHaveValue('190')
     await expect(page.locator('.react-flow__node', { hasText: 'Ada' })).toHaveCount(1)
     await expect(actions(page)).toHaveText('none')
   })

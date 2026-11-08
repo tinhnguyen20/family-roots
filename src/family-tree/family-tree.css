@@ -994,10 +994,16 @@ select.ft-input:disabled {
   background: #fdfdfb;
 }
 
+/* Three columns, the outer two sharing what is left equally, so the view switch
+   stands in the middle of the screen however long the tree's name is. The right
+   column never goes narrower than the people and Share: when the bar runs out
+   of room the name's column gives way, and the switch slides off centre rather
+   than anything being pushed out. Not on a phone, where centring would leave
+   the name half the room it has. */
 .ft-topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
   padding: 11px 18px;
   border-bottom: 2px solid #2b2b2b;
@@ -1037,6 +1043,7 @@ select.ft-input:disabled {
   align-items: center;
   gap: 14px;
   flex: none;
+  justify-self: end;
 }
 
 .ft-presence {
@@ -1091,11 +1098,96 @@ select.ft-input:disabled {
   font-size: 17px;
 }
 
+/* ── a quiet pair ──────────────────────────────────────────────────────────
+   Two text actions side by side with the current one marked: the view switch
+   in the top bar ("Tree", "Calendar") and the Calendar view's filter ("Living",
+   "Everyone"). Neither is gold: Share stays the bar's one gold control, and on
+   the list today's rows are the one gold thing. So the current choice is drawn
+   the way a field is, an inked outline on white, and the other is words in the
+   soft ink that take the Field Locked wash under a pointer. */
+.ft-pair {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ft-pair-choice {
+  position: relative;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--ft-ink-soft);
+  padding: 4px 11px;
+  border: 2px solid transparent;
+  border-radius: 9px 8px 10px 7px / 7px 10px 8px 9px;
+  transition:
+    background-color var(--ft-press),
+    border-color var(--ft-press),
+    color var(--ft-press),
+    opacity var(--ft-press);
+}
+
+.ft-pair-choice[aria-pressed='true'] {
+  cursor: default;
+  color: var(--ft-ink);
+  background: #fff;
+  border-color: var(--ft-ink);
+}
+
+@media (hover: hover) {
+  .ft-pair-choice[aria-pressed='false']:not([aria-disabled='true']):hover {
+    color: var(--ft-ink);
+    background: #f1efe8;
+  }
+}
+
+/* The switch while a relative is being picked: the Locked treatment, kept in
+   its place and a tab stop like every locked control here. */
+.ft-pair-choice[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* The phone's bar is drawn no taller for the switch. Each choice still takes a
+   press 44px tall: the grab handle's trick, where the part a thumb can hit is
+   bigger than the part drawn. */
+.ft-mobile-topbar .ft-pair-choice {
+  font-size: 15px;
+  padding: 3px 8px;
+}
+
+.ft-mobile-topbar .ft-pair-choice::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+/* The two views under the top bar. The tree view is never taken out of the
+   layout: the Calendar view is laid over it, so the canvas keeps its size and
+   comes back exactly as it was left. */
+.ft-views {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
 .ft-flow-layout {
   flex: 1;
   display: flex;
   min-height: 0;
   overflow: hidden;
+  /* Everything floating over the canvas stacks inside this, so the Calendar
+     view laid over it covers the lot whatever their z-index. */
+  isolation: isolate;
 }
 
 .ft-canvas {
@@ -2001,7 +2093,7 @@ select.ft-input:disabled {
   padding: 3px;
 }
 
-/* In the sheet it is a field above the members list, not a note over the paper:
+/* In the sheet it is a field above the sheet's rows, not a note over the paper:
    no corner to sit in, and the list below is where its answers appear. */
 .ft-search--sheet {
   position: static;
@@ -2349,6 +2441,206 @@ select.ft-input:disabled {
   background: repeating-linear-gradient(45deg, #e9e9e4, #e9e9e4 3px, #f6f6f2 3px, #f6f6f2 6px);
 }
 
+/* ── The Calendar view ─────────────────────────────────────────────────────
+   A sheet of the notebook under the top bar: the filter, then a page heading
+   in handwriting for each month, then its days. Names are handwritten; the
+   day, the weekday, the age, the years and "in 3 days" are typed. The rows are
+   the sheet's search answers, set a little taller. It scrolls under a top bar
+   that stays, so the way back to the tree is always there. */
+.ft-calendar {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fdfdfb;
+}
+
+/* A list to read down, so everything in it starts from the left edge; the page
+   centres its text by default. */
+.ft-calendar-sheet {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+  text-align: left;
+}
+
+.ft-calendar--phone .ft-calendar-sheet {
+  padding: 14px 16px max(28px, env(safe-area-inset-bottom));
+}
+
+/* Under a thumb each of Living and Everyone is a whole 44px press. */
+.ft-calendar--phone .ft-calendar-filter .ft-pair-choice {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.ft-calendar-month {
+  margin-top: 22px;
+}
+
+.ft-calendar-heading {
+  margin: 0 0 8px;
+  font-family: var(--ft-script);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ft-ink);
+}
+
+.ft-calendar-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 44px in both shells: a thumb's press, and on a wide screen a row that holds
+   a name over its typed line without crowding. */
+.ft-calendar-row {
+  min-height: 44px;
+  gap: 10px;
+  padding: 6px 12px 6px 10px;
+}
+
+/* At the row's own text size. The row's words already say which kind it is, so
+   the mark is hidden from screen readers. */
+.ft-calendar-mark {
+  flex: none;
+  width: 1.25em;
+  font-size: 16px;
+  line-height: 1;
+  text-align: center;
+}
+
+.ft-calendar-date {
+  flex: none;
+  min-width: 3.5ch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--ft-mono);
+}
+
+.ft-calendar-day {
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+}
+
+.ft-calendar-weekday {
+  font-size: 10px;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  color: var(--ft-ink-soft);
+}
+
+.ft-calendar-lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ft-calendar-top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ft-calendar-name {
+  min-width: 0;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ft-calendar-soon {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--ft-ink);
+}
+
+.ft-calendar-said {
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ft-ink-soft);
+}
+
+/* Today's rows, birthdays and anniversaries alike: the day being pointed at,
+   and the one gold thing on the page. Drawn as the search's active row is, with
+   the small print tinted from the gold so it does not go muddy. */
+.ft-calendar-row[aria-current='date'] {
+  background: #f2c14e;
+  border-color: #c9a227;
+}
+
+.ft-calendar-row[aria-current='date'] .ft-calendar-weekday,
+.ft-calendar-row[aria-current='date'] .ft-calendar-said {
+  color: #5a4d18;
+}
+
+/* The people with no birthday recorded: a heading that says how many, and
+   folded until it is pressed, so it never buries the days above it. Set below
+   the months' size, as what follows them rather than another of them. */
+.ft-calendar-none {
+  margin-top: 30px;
+}
+
+.ft-calendar-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  margin-left: -8px;
+  padding: 4px 8px;
+  border-radius: 9px 8px 10px 7px / 7px 10px 8px 9px;
+  font-size: 17px;
+  color: var(--ft-ink-soft);
+  transition:
+    background-color var(--ft-press),
+    color var(--ft-press);
+}
+
+.ft-calendar--phone .ft-calendar-fold {
+  min-height: 44px;
+}
+
+@media (hover: hover) {
+  .ft-calendar-fold:hover {
+    color: var(--ft-ink);
+    background: #f1efe8;
+  }
+}
+
+.ft-calendar-fold-glyph {
+  font-size: 13px;
+}
+
+/* Nothing to list under the filter: said, in the hand of a remark. */
+.ft-calendar-empty {
+  margin: 26px 0 0;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--ft-ink-soft);
+}
+
 /* ── A person's entry ─────────────────────────────────────────────────────
    The details panel reads as a few sentences — who they are, when they lived,
    whose child, sibling, partner and parent they are — and is changed where it
@@ -2447,6 +2739,60 @@ select.ft-input:disabled {
 .ft-blank--mono > input::placeholder,
 .ft-blank--mono > textarea::placeholder {
   font-family: var(--ft-script);
+}
+
+/* A blank that is picked rather than typed: the month and the day of a date.
+   The words are the blank, drawn like a typed one, and a real <select> lies
+   over them unseen, as over the sex sign, so a phone brings up its own wheel
+   and nothing here draws a menu. */
+.ft-blank-pick {
+  position: relative;
+  display: inline-block;
+  vertical-align: baseline;
+  line-height: 1.25;
+  color: var(--ft-ink);
+}
+
+.ft-blank-pick > span {
+  display: inline-block;
+  border-bottom: 1.5px solid var(--ft-ink-soft);
+  padding: 0 2px 1px 1px;
+  white-space: pre;
+  transition: border-color var(--ft-press);
+}
+
+/* Empty, it says what belongs in it, as a typed blank's hint does. */
+.ft-blank-pick--empty > span {
+  border-bottom-style: dashed;
+  font-family: var(--ft-script);
+  color: var(--ft-ink-faint);
+}
+
+.ft-blank-pick > select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+  /* Unseen, but still a field as far as a phone deciding whether to zoom in
+     on it is concerned. */
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* A day with no month to be in. */
+.ft-blank-pick > select:disabled {
+  cursor: default;
+}
+
+/* .ft-root drops a select's own ring, so the words say where the keyboard
+   is, the way a typed blank's rule does. */
+.ft-blank-pick:has(> select:focus-visible) > span {
+  border-bottom-color: var(--ft-gold-deep);
+  box-shadow: 0 1px 0 var(--ft-gold-deep);
 }
 
 /* The header: the name is the entry's title, and what it is also known as
@@ -2555,11 +2901,6 @@ select.ft-input:disabled {
   color: var(--ft-ink-soft);
 }
 
-/* The word in front of a blank is part of what a pointer can land on. */
-.ft-entry-field {
-  cursor: text;
-}
-
 /* The three underlines. Each is a box of its own rather than a run of text,
    so its rule sits the same distance under the letters whichever it is, and a
    phrase is never broken across two lines with half an underline on each. */
@@ -2611,7 +2952,8 @@ select.ft-input:disabled {
   }
 
   .ft-blank > input:hover,
-  .ft-blank > textarea:hover {
+  .ft-blank > textarea:hover,
+  .ft-blank-pick:has(> select:enabled:hover) > span {
     border-bottom-color: var(--ft-ink);
   }
 
@@ -2631,6 +2973,38 @@ select.ft-input:disabled {
 .ft-blank > textarea:focus-visible {
   border-bottom-color: var(--ft-gold-deep);
   box-shadow: 0 1px 0 var(--ft-gold-deep);
+}
+
+/* A blank holding something refused is ruled in the red pen, focused or not,
+   for as long as it holds it: it reports a failure. */
+.ft-blank > input[aria-invalid='true'],
+.ft-blank-pick:has(> select[aria-invalid='true']) > span {
+  border-bottom-color: var(--ft-danger);
+  box-shadow: none;
+}
+
+/* Each date keeps its word and blanks together on one line: the line breaks
+   between the two dates, or around a legacy date's text, never inside one. */
+.ft-entry-date {
+  white-space: nowrap;
+}
+
+/* A date written before dates had fields, beside the empty fields that will
+   replace it: what the family wrote, in the full ink like any recorded fact. */
+.ft-entry-legacy {
+  color: var(--ft-ink-soft);
+}
+
+/* The line under the dates: why a choice was not saved, or that an edit
+   cleared the day. A remark, so in the hand, and empty it takes no room. */
+.ft-entry-said {
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ft-ink-soft);
+}
+
+.ft-entry-said--refused {
+  color: var(--ft-danger);
 }
 
 /* A tag inside a sentence: a relative in an open clause, or a nickname. */

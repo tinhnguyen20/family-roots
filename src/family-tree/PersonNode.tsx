@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { describeOption, type ChoiceOption, type PickedRelative } from './candidacy'
 import { fittedFontSize } from './fitText'
+import { boxYears } from './personDates'
 import { nameLines } from './personName'
 import { pressable } from './pressable'
 import { TrashIcon } from './TrashIcon'
@@ -62,11 +63,6 @@ function useFitToWidth(text: string, base: number) {
   }, [text, base])
 
   return ref
-}
-
-function datesOf(birth: string, death: string) {
-  if (!birth) return ''
-  return death ? `${birth}–${death}` : `${birth}`
 }
 
 /** The pair standing in for ＋ parent or ＋ child once that chip has been pressed. */
@@ -202,7 +198,7 @@ export function PersonNode({ data }: NodeProps & { data: PersonNodeFlowData }) {
             </span>
           )}
         </div>
-        <span className="ft-node-dates">{datesOf(node.birth, node.death)}</span>
+        <span className="ft-node-dates">{boxYears(node)}</span>
       </div>
       {showChips && (
         <>
