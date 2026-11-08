@@ -6,6 +6,7 @@ import '../../src/index.css'
 import '../../src/family-tree/family-tree.css'
 import { Editor } from '../../src/family-tree/Editor'
 import { FamilyGraph } from '../../src/family-tree/familyGraph'
+import type { ActiveUser } from '../../src/family-tree/activeUsers'
 import { can as roleCan, type Permission, type Role } from '../../src/family-tree/permissions'
 import type { UseFamilyTree } from '../../src/family-tree/useFamilyTree'
 import type { PersonNode, RelationEdge, TreeState } from '../../src/family-tree/types'
@@ -57,6 +58,21 @@ const ROLE: Role = new URLSearchParams(window.location.search).has('viewer') ? '
  * is recorded as an action, because that is the one thing still there to do.
  */
 const GONE = new URLSearchParams(window.location.search).has('gone')
+
+/**
+ * `?present` fills the top bar the way a busy tree does: three relatives here
+ * at once, and a tree name too long for a phone's bar. Everything else in the
+ * bar (the view switch, the people present and Share) has to stay in it and
+ * pressable; only the name may give way. Without it nobody else is present and
+ * the name is short, and a bar that fits proves nothing.
+ */
+const PRESENT = new URLSearchParams(window.location.search).has('present')
+
+const PRESENT_USERS: ActiveUser[] = [
+  { clientId: 1, userId: 'u-mai', name: 'Mai', color: '#7a9e7e', sessions: 1 },
+  { clientId: 2, userId: 'u-long', name: 'Long', color: '#b07d62', sessions: 1 },
+  { clientId: 3, userId: 'u-thu', name: 'Thu', color: '#6b7fa8', sessions: 2 },
+]
 
 /**
  * `?apply` makes the ＋ chips actually mint a person and their edges, the way
@@ -563,7 +579,7 @@ function Harness() {
 
   const state: TreeState = {
     route: 'editor',
-    treeName: 'Harness Tree',
+    treeName: PRESENT ? 'The Nguyễn and Cunningham Family Tree' : 'Harness Tree',
     treeId: 't-harness',
     shareRole: 'Can edit',
     selectedId,
@@ -585,7 +601,7 @@ function Harness() {
     graph,
     can: (permission: Permission) => (!GONE || permission === 'viewTree') && roleCan(ROLE, permission),
     isMobile: MOBILE,
-    activeUsers: [],
+    activeUsers: PRESENT ? PRESENT_USERS : [],
     linkCopied: false,
     treeLink: '',
     rootRef,

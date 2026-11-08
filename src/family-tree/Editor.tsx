@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRe
 import { applyNodeChanges, ControlButton, Controls, Panel, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type NodeChange } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { LeaveTreeButton } from './AccessPanel'
+import { CalendarView } from './CalendarView'
 import { EditPanel } from './EditPanel'
 import { partnerIn, type FamilyGraph } from './familyGraph'
 import type { ChildRow, CoParentOption, DescendantsEditorProps } from './DescendantsEditor'
@@ -56,6 +57,7 @@ import { pressable } from './pressable'
 import { localRecentStore } from './recentPeople'
 import { NODE_H, NODE_W, type PersonNode as PersonNodeData } from './types'
 import type { UseFamilyTree } from './useFamilyTree'
+import { ViewSwitch, type EditorView } from './ViewSwitch'
 
 /**
  * One store for the session. It holds no state of its own — the list lives in
@@ -128,8 +130,21 @@ interface RelativeChoice {
   refusal: string | null
 }
 
-function FlowCanvas(ft: UseFamilyTree) {
-  const { state, isMobile } = ft
+/**
+ * The editor's body, and which of its two views is shown over it. The Editor
+ * holds the view, because the switch is in the top bar; the body holds whether
+ * a relative is being picked, and says so, because the switch waits for that.
+ */
+type FlowCanvasProps = UseFamilyTree & {
+  /** The Calendar view is shown, and the canvas is put away under it. */
+  calendarShown: boolean
+  /** A name in the Calendar view was pressed: show the canvas again. */
+  onShowTree: () => void
+  onPickingChange: (picking: boolean) => void
+}
+
+function FlowCanvas(ft: FlowCanvasProps) {
+  const { state, isMobile, calendarShown, onShowTree, onPickingChange } = ft
   const { nodes: personNodes, edges: relationEdges, selectedId, highlight } = state
   const instance = useReactFlow()
   const canvasRef = useRef<HTMLDivElement | null>(null)
@@ -235,6 +250,18 @@ function FlowCanvas(ft: UseFamilyTree) {
   const existingLocked = pickable === null || pickable.size === 0
   const picking = choiceStands && choice.picking && !existingLocked ? choice : null
   const isPicking = picking !== null
+
+  // The view switch in the top bar waits while a relative is being picked, so
+  // the canvas asks one thing at a time. Before paint, so the switch is never
+  // drawn pressable for a frame after "existing" was tapped.
+  useLayoutEffect(() => onPickingChange(isPicking), [isPicking, onPickingChange])
+
+  // While the Calendar view is shown the canvas is not there to act on, so none
+  // of its document-level keys below may reach it: Backspace on a row of the
+  // list must not remove whoever is still selected underneath, and "/" must not
+  // put the caret in a search box nobody can see. The canvas is kept exactly as
+  // it was, so they come back with it.
+  const keysAway = calendarShown
 
   // Put away at render rather than in an effect, the way the sidebar answers a
   // new selection further down: a question that no longer stands must not be
@@ -803,6 +830,21 @@ function FlowCanvas(ft: UseFamilyTree) {
   )
 
   /**
+   * A name pressed in the Calendar view opens that person the way a search
+   * answer does: selected, brought into view, and on a phone the sheet opened
+   * on their entry. The canvas is shown again in the same press. It was laid
+   * out the whole time under the list, so there is nothing to wait for before
+   * moving it.
+   */
+  const openFromCalendar = useCallback(
+    (personId: string) => {
+      onShowTree()
+      pickPerson(personId)
+    },
+    [onShowTree, pickPerson],
+  )
+
+  /**
    * Remembering is a side effect of *viewing* someone, not of searching for
    * them: what the empty box is asked is "take me back to whoever I had open",
    * and they were as likely reached by clicking the canvas as by typing.
@@ -825,8 +867,11 @@ function FlowCanvas(ft: UseFamilyTree) {
   // Off altogether while a relative is being picked, wherever the focus is: the
   // keyboard belongs to the search box then, and a click on the canvas takes the
   // focus out of it without the user having stopped typing a name.
+  //
+  // And off while the Calendar view is shown (see keysAway): the person is still
+  // selected on the canvas under it, and a key pressed on the list is not about them.
   useEffect(() => {
-    if (isMobile || !selectedId || !canEditPeople || isPicking) return
+    if (keysAway || isMobile || !selectedId || !canEditPeople || isPicking) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Delete' && e.key !== 'Backspace') return
       // Every field in the edit panel, pickers included: Backspace inside one is
@@ -837,7 +882,7 @@ function FlowCanvas(ft: UseFamilyTree) {
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [isMobile, selectedId, canEditPeople, isPicking, ft])
+  }, [keysAway, isMobile, selectedId, canEditPeople, isPicking, ft])
 
   // Escape puts the chip back. A listener on the document because nothing in
   // particular has the focus once a chip has been clicked. The search box keeps
@@ -845,13 +890,13 @@ function FlowCanvas(ft: UseFamilyTree) {
   // cleared first and the picking called off second (see SearchPanel's onDismiss).
   const choiceOpen = openRelative !== null
   useEffect(() => {
-    if (!choiceOpen) return
+    if (keysAway || !choiceOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setChoice(null)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [choiceOpen])
+  }, [keysAway, choiceOpen])
 
   // Escape puts everyone back, once there is no question for it to close first:
   // the listener above takes the key while one is open. Wide screens only. The
@@ -859,13 +904,13 @@ function FlowCanvas(ft: UseFamilyTree) {
   // selected is left alone, as is the place.
   const familyInFocus = focus !== null
   useEffect(() => {
-    if (isMobile || !familyInFocus || choiceOpen) return
+    if (keysAway || isMobile || !familyInFocus || choiceOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') endFocus()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [isMobile, familyInFocus, choiceOpen, endFocus])
+  }, [keysAway, isMobile, familyInFocus, choiceOpen, endFocus])
 
   // Left and Right do what the arrows do. Wide screens only, and listened for
   // on the document like the shortcuts above, because nothing in particular
@@ -878,7 +923,7 @@ function FlowCanvas(ft: UseFamilyTree) {
     if (key === 'ArrowLeft') previousFamily()
   })
   useEffect(() => {
-    if (isMobile || isPicking) return
+    if (keysAway || isMobile || isPicking) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
       // With a modifier it is somebody else's shortcut: back a page, a word
@@ -891,7 +936,7 @@ function FlowCanvas(ft: UseFamilyTree) {
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [isMobile, isPicking])
+  }, [keysAway, isMobile, isPicking])
 
   // "Existing" hands the keyboard to the search box, and takes it back when the
   // picking ends however it ends. A layout effect, so on a phone the focus lands
@@ -915,7 +960,7 @@ function FlowCanvas(ft: UseFamilyTree) {
   // Reaching the search box without reaching for the mouse. Desktop only: there
   // is no box in the sheet's shell to focus, and no keyboard to press it from.
   useEffect(() => {
-    if (isMobile) return
+    if (keysAway || isMobile) return
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       const typing = target !== null && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
@@ -934,7 +979,7 @@ function FlowCanvas(ft: UseFamilyTree) {
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [isMobile])
+  }, [keysAway, isMobile])
 
   // Re-center the selected node when the visible canvas resizes — the bottom
   // sheet opening over whoever was just tapped is the case this exists for.
@@ -1085,8 +1130,17 @@ function FlowCanvas(ft: UseFamilyTree) {
     </div>
   )
 
+  // The tree view stays mounted under the Calendar view, laid out at its full
+  // size and only covered and made inert. Hiding it with display: none would
+  // shrink the canvas to nothing and back: React Flow would measure its pane at
+  // zero, and the two observers above would read the resize as the sheet moving
+  // and pull the viewport onto the selected person or the family in focus. So
+  // nothing about it changes while the list is up — viewport, selection,
+  // highlight, family focus and place, the sidebar or sheet — and it is all
+  // there again, as it was, the moment the list goes.
   return (
-    <div className="ft-flow-layout" style={{ flexDirection: isMobile ? 'column' : 'row' }}>
+    <div className="ft-views">
+    <div className="ft-flow-layout" style={{ flexDirection: isMobile ? 'column' : 'row' }} inert={calendarShown}>
       {!isMobile && (
         <div className={`ft-sidebar ${sidebarOpen ? 'ft-sidebar--open' : 'ft-sidebar--collapsed'}`}>
           <div
@@ -1387,11 +1441,30 @@ function FlowCanvas(ft: UseFamilyTree) {
         </div>
       )}
     </div>
+
+      {calendarShown && (
+        <CalendarView
+          treeId={state.treeId}
+          people={personNodes}
+          canEditPeople={canEditPeople}
+          phone={isMobile}
+          onOpen={openFromCalendar}
+        />
+      )}
+    </div>
   )
 }
 
 export function Editor(ft: UseFamilyTree) {
   const { state, isMobile } = ft
+
+  // Which view is under the top bar. Held here and nowhere else: a tree always
+  // opens on the canvas, and the view is not remembered, sent or saved.
+  const [view, setView] = useState<EditorView>('tree')
+  const showTree = useCallback(() => setView('tree'), [])
+  // Reported up by the canvas, which owns the question being asked.
+  const [picking, setPicking] = useState(false)
+  const viewSwitch = <ViewSwitch view={view} locked={picking} onChange={setView} />
 
   // The same three things in both bars — which tree, who else is here, and the
   // way to invite more of them. Built once so the phone cannot drift from the
@@ -1426,8 +1499,11 @@ export function Editor(ft: UseFamilyTree) {
 
   return (
     <div className="ft-editor">
+      {/* The switch stands between the tree's name and the people present.
+          The name is the one thing in either bar that gives way: it trails
+          off before the switch, the people or Share is pushed out. */}
       {!isMobile && (
-        <div className="ft-topbar">
+        <header className="ft-topbar">
           <div className="ft-topbar-tree">
             {home}
             <span className="ft-tree-name" title={state.treeName}>
@@ -1435,24 +1511,26 @@ export function Editor(ft: UseFamilyTree) {
             </span>
             <span className="ft-tree-id">{state.treeId}</span>
           </div>
+          {viewSwitch}
           <div className="ft-topbar-side">
             {presence}
             {share}
           </div>
-        </div>
+        </header>
       )}
 
       {isMobile && (
-        <div className="ft-mobile-topbar">
+        <header className="ft-mobile-topbar">
           <div className="ft-topbar-tree">
             {home}
             <span className="ft-tree-name">{state.treeName}</span>
           </div>
+          {viewSwitch}
           <div className="ft-topbar-side">
             {presence}
             {share}
           </div>
-        </div>
+        </header>
       )}
 
       {/* Above the canvas, not over it: a deleted tree cannot be brought back, so
@@ -1471,7 +1549,7 @@ export function Editor(ft: UseFamilyTree) {
       )}
 
       <ReactFlowProvider>
-        <FlowCanvas {...ft} />
+        <FlowCanvas {...ft} calendarShown={view === 'calendar'} onShowTree={showTree} onPickingChange={setPicking} />
       </ReactFlowProvider>
     </div>
   )
