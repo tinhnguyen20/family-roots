@@ -40,8 +40,10 @@ export const PERMISSIONS = [
   'renameTree',
   /** Mint an invite link to this tree. */
   'invite',
-  /** Change what role somebody else holds. */
+  /** Change what role somebody else holds, or take their access away. */
   'manageMembers',
+  /** Take yourself out of the tree. Everyone but its owner, who would leave it ownerless. */
+  'leaveTree',
   /** Destroy the whole tree — everyone in it, every relationship, for every member. */
   'deleteTree',
 ] as const
@@ -49,21 +51,27 @@ export const PERMISSIONS = [
 export type Permission = (typeof PERMISSIONS)[number]
 
 /** How the server spells a role. */
-export type WireRole = 'VIEWER' | 'COMMENTER' | 'EDITOR' | 'ADMIN'
+export type WireRole = 'VIEWER' | 'COMMENTER' | 'EDITOR' | 'ADMIN' | 'OWNER'
 
 export interface RoleDefinition {
   /** What a person is shown, in the share sheet and the dashboard. */
   label: string
   wire: WireRole
   permissions: readonly Permission[]
+  /** Whether a link or another member may hand this role out. */
+  grantable: boolean
 }
 
 // Written as a ladder because today's roles are one: each rung names what it
 // adds. A role that is not on the ladder just spells its own array instead.
-const VIEWER = ['viewTree'] as const
+const VIEWER = ['viewTree', 'leaveTree'] as const
 const COMMENTER = [...VIEWER, 'comment'] as const
 const EDITOR = [...COMMENTER, 'editPerson', 'editRelationships', 'renameTree', 'invite'] as const
-const ADMIN = [...EDITOR, 'manageMembers', 'deleteTree'] as const
+const ADMIN = [...EDITOR, 'manageMembers'] as const
+// Off the ladder by one rung: everything an admin may do, and deleting the tree,
+// but not leaving it. The server knows the owner by FamilyTree.ownerId, so this
+// role is never stored and never handed out, only reported.
+const OWNER = [...ADMIN.filter((p) => p !== 'leaveTree'), 'deleteTree'] as const
 
 /**
  * Declared weakest first: this order *is* the order the picker cycles through,
@@ -71,13 +79,14 @@ const ADMIN = [...EDITOR, 'manageMembers', 'deleteTree'] as const
  * table and missed by everything that walks it.
  */
 export const ROLES = {
-  viewer: { label: 'Can view', wire: 'VIEWER', permissions: VIEWER },
+  viewer: { label: 'Can view', wire: 'VIEWER', permissions: VIEWER, grantable: true },
   // Nothing reads `comment` yet — there are no comments to write. It is what
   // makes COMMENTER a role rather than a second spelling of VIEWER, and the
   // server already hands it out.
-  commenter: { label: 'Can comment', wire: 'COMMENTER', permissions: COMMENTER },
-  editor: { label: 'Can edit', wire: 'EDITOR', permissions: EDITOR },
-  admin: { label: 'Admin', wire: 'ADMIN', permissions: ADMIN },
+  commenter: { label: 'Can comment', wire: 'COMMENTER', permissions: COMMENTER, grantable: true },
+  editor: { label: 'Can edit', wire: 'EDITOR', permissions: EDITOR, grantable: true },
+  admin: { label: 'Admin', wire: 'ADMIN', permissions: ADMIN, grantable: true },
+  owner: { label: 'Owner', wire: 'OWNER', permissions: OWNER, grantable: false },
 } as const satisfies Record<string, RoleDefinition>
 
 export type Role = keyof typeof ROLES
@@ -94,6 +103,16 @@ export const DEFAULT_ROLE: Role = 'viewer'
 
 export function can(role: Role, permission: Permission): boolean {
   return (ROLES[role].permissions as readonly string[]).includes(permission)
+}
+
+/**
+ * The roles someone holding `role` may hand out, weakest first: the grantable
+ * ones up to their own. The same ceiling the server puts on an invite, which is
+ * a rank, so this walks ROLE_LIST's order rather than comparing sets.
+ */
+export function grantableBy(role: Role): Role[] {
+  const ceiling = ROLE_LIST.indexOf(role)
+  return ROLE_LIST.filter((r, i) => ROLES[r].grantable && i <= ceiling)
 }
 
 export function labelOf(role: Role): string {

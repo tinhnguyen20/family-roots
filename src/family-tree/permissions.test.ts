@@ -16,6 +16,7 @@ import {
   ROLES,
   ROLE_LIST,
   can,
+  grantableBy,
   labelOf,
   roleFromWire,
   wireOf,
@@ -29,6 +30,7 @@ test('a viewer may read the tree and change nothing in it', () => {
   assert.equal(can('viewer', 'renameTree'), false)
   assert.equal(can('viewer', 'invite'), false)
   assert.equal(can('viewer', 'manageMembers'), false)
+  assert.equal(can('viewer', 'leaveTree'), true)
 })
 
 test('a commenter may comment, and still edit nothing', () => {
@@ -45,25 +47,35 @@ test('an editor may change the tree but not who is in it', () => {
   assert.equal(can('editor', 'manageMembers'), false)
 })
 
-test('only an admin may delete a whole tree', () => {
+test('only the owner may delete a whole tree', () => {
   // The dashboard offers deletion off the back of this, and the server refuses
-  // anything under ADMIN in `treesRouter.delete('/:id')`. Renaming a tree is the
-  // most an editor may do to it as a whole.
-  assert.equal(can('admin', 'deleteTree'), true)
+  // anyone but FamilyTree.ownerId in `treesRouter.delete('/:id')`: a deleted
+  // tree takes its history with it, so no admin the owner invited gets that call.
+  assert.equal(can('owner', 'deleteTree'), true)
+  assert.equal(can('admin', 'deleteTree'), false)
   assert.equal(can('editor', 'deleteTree'), false)
   assert.equal(can('commenter', 'deleteTree'), false)
   assert.equal(can('viewer', 'deleteTree'), false)
 })
 
-test('an admin may do everything the module defines', () => {
+test('an admin manages who is in the tree; an editor does not', () => {
+  assert.equal(can('admin', 'manageMembers'), true)
+  assert.equal(can('owner', 'manageMembers'), true)
+  assert.equal(can('editor', 'manageMembers'), false)
+})
+
+test('the owner may do everything but leave', () => {
   for (const permission of PERMISSIONS) {
-    assert.equal(can('admin', permission), true, `an admin should have ${permission}`)
+    assert.equal(can('owner', permission), permission !== 'leaveTree', `the owner and ${permission}`)
   }
 })
 
-test('every role grants what the role below it grants', () => {
+test('every role grants what the role below it grants, but for the owner leaving', () => {
   for (let i = 1; i < ROLE_LIST.length; i++) {
     for (const permission of ROLES[ROLE_LIST[i - 1]].permissions) {
+      // The one rung off the ladder, and on purpose: a tree whose owner left
+      // would be one nobody could delete.
+      if (ROLE_LIST[i] === 'owner' && permission === 'leaveTree') continue
       assert.equal(
         can(ROLE_LIST[i], permission),
         true,
@@ -87,10 +99,11 @@ test('roles read back from the wire, and anything unrecognised is the weakest on
   assert.equal(roleFromWire('COMMENTER'), 'commenter')
   assert.equal(roleFromWire('EDITOR'), 'editor')
   assert.equal(roleFromWire('ADMIN'), 'admin')
+  assert.equal(roleFromWire('OWNER'), 'owner')
 
   // A role a newer server knows and this bundle does not must not be read as
   // access: least privilege is the safe way to be wrong.
-  assert.equal(roleFromWire('OWNER'), 'viewer')
+  assert.equal(roleFromWire('SUPERUSER'), 'viewer')
   assert.equal(roleFromWire(null), 'viewer')
   assert.equal(roleFromWire(undefined), 'viewer')
   assert.equal(roleFromWire('constructor'), 'viewer')
@@ -110,9 +123,17 @@ test('every role has a label to show a person', () => {
   }
 })
 
-test('the picker offers every role, weakest first', () => {
-  assert.deepEqual(ROLE_LIST, ['viewer', 'commenter', 'editor', 'admin'])
+test('every role is listed, weakest first', () => {
+  assert.deepEqual(ROLE_LIST, ['viewer', 'commenter', 'editor', 'admin', 'owner'])
   assert.deepEqual([...ROLE_LIST].sort(), Object.keys(ROLES).sort())
+})
+
+test('the picker offers the roles you may hand out, up to your own and never owner', () => {
+  assert.deepEqual(grantableBy('owner'), ['viewer', 'commenter', 'editor', 'admin'])
+  assert.deepEqual(grantableBy('admin'), ['viewer', 'commenter', 'editor', 'admin'])
+  // An editor used to be offered Admin, which the server then refused.
+  assert.deepEqual(grantableBy('editor'), ['viewer', 'commenter', 'editor'])
+  assert.deepEqual(grantableBy('viewer'), ['viewer'])
 })
 
 test('an unknown permission is refused rather than granted', () => {

@@ -29,14 +29,29 @@ export type RelayMessage =
   | { type: 'event'; event: TreeEvent }
   | { type: 'awareness'; update: Uint8Array }
   | { type: 'tree-deleted' }
+  | { type: 'member-removed'; userId: string }
 
 type WireMessage =
   | { type: 'event'; originId: string; event: TreeEvent }
   | { type: 'awareness'; originId: string; update: string }
   | { type: 'tree-deleted'; originId: string }
+  | { type: 'member-removed'; originId: string; userId: string }
 
 const channelOf = (treeId: string) => `yjs:tree:${treeId}`
-const treeIdOf = (channel: string) => (channel.startsWith('yjs:tree:') ? channel.slice('yjs:tree:'.length) : null)
+
+/**
+ * Who may be in the room, on a channel of its own. A server from before removals
+ * existed reads any message on the room channel it does not know as a delete, so
+ * during a rolling deploy one removal there would end the room on every old
+ * instance and tell everyone in it, finally, that the tree was gone.
+ */
+const accessChannelOf = (treeId: string) => `yjs:tree-access:${treeId}`
+
+const PREFIXES = ['yjs:tree:', 'yjs:tree-access:']
+const treeIdOf = (channel: string) => {
+  const prefix = PREFIXES.find((p) => channel.startsWith(p))
+  return prefix ? channel.slice(prefix.length) : null
+}
 
 /**
  * Every Redis client in the process goes through here, for the error listener:
@@ -84,7 +99,7 @@ sub.on('message', (channel: string, raw: string) => {
 export async function subscribeRoom(treeId: string, onMessage: (msg: RelayMessage) => void): Promise<void> {
   handlers.set(treeId, onMessage)
   try {
-    await sub.subscribe(channelOf(treeId))
+    await sub.subscribe(channelOf(treeId), accessChannelOf(treeId))
   } catch (err) {
     console.error('[redis:sub] subscribe failed:', err)
   }
@@ -93,7 +108,7 @@ export async function subscribeRoom(treeId: string, onMessage: (msg: RelayMessag
 /** Call once the room is actually dropped — not just when the last client leaves, in case of a reconnect. */
 export function unsubscribeRoom(treeId: string): void {
   handlers.delete(treeId)
-  sub.unsubscribe(channelOf(treeId)).catch((err) => console.error('[redis:sub] unsubscribe failed:', err))
+  sub.unsubscribe(channelOf(treeId), accessChannelOf(treeId)).catch((err) => console.error('[redis:sub] unsubscribe failed:', err))
 }
 
 /**
@@ -113,6 +128,12 @@ export function publishEvent(treeId: string, event: TreeEvent): void {
 export function publishTreeDeleted(treeId: string): void {
   const msg: WireMessage = { type: 'tree-deleted', originId: INSTANCE_ID }
   pub.publish(channelOf(treeId), JSON.stringify(msg)).catch((err) => console.error('[redis:pub] publish failed:', err))
+}
+
+/** Unconditional, like publishTreeDeleted: the removed member's sockets can be on any instance. */
+export function publishMemberRemoved(treeId: string, userId: string): void {
+  const msg: WireMessage = { type: 'member-removed', originId: INSTANCE_ID, userId }
+  pub.publish(accessChannelOf(treeId), JSON.stringify(msg)).catch((err) => console.error('[redis:pub] publish failed:', err))
 }
 
 /** Only ever called by the instance actually holding the socket the update came from. */

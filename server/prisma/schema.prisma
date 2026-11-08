@@ -30,6 +30,8 @@ model User {
   ownedTrees    FamilyTree[]   @relation("TreeOwner")
   memberships   TreeMember[]
   refreshTokens RefreshToken[]
+  invitesMade   TreeInvite[]
+  wsTickets     WsTicket[]
 }
 
 model RefreshToken {
@@ -57,6 +59,7 @@ model FamilyTree {
   invites   TreeInvite[]
   events    EventLog[]
   yjsDoc    YjsDoc?
+  wsTickets WsTicket[]
 }
 
 model Person {
@@ -118,15 +121,41 @@ model TreeMember {
 }
 
 model TreeInvite {
-  id        String     @id @default(cuid())
-  treeId    String
-  tree      FamilyTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
-  token     String     @unique
-  role      TreeRole
-  createdAt DateTime   @default(now())
-  expiresAt DateTime?
+  id          String     @id @default(cuid())
+  treeId      String
+  tree        FamilyTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  token       String     @unique
+  role        TreeRole
+  /// Null for invites made before this was recorded, or by an account since deleted.
+  createdById String?
+  createdBy   User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+  /// Required: a link that never dies cannot be taken back from whoever it leaked to.
+  expiresAt   DateTime
+  maxUses     Int
+  /// Joins this link has granted. Someone already in the tree re-using it costs none.
+  useCount    Int        @default(0)
+  revokedAt   DateTime?
 
   @@index([treeId])
+}
+
+/// A one-time pass for opening a tree's WebSocket, so the access token never
+/// travels in a URL. Stored hashed, like RefreshToken; redeeming deletes it.
+model WsTicket {
+  id               String     @id @default(cuid())
+  tokenHash        String     @unique
+  userId           String
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  treeId           String
+  tree             FamilyTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  /// Redeem by. Seconds after minting.
+  expiresAt        DateTime
+  /// When the access token that minted it expires. The socket is closed then.
+  sessionExpiresAt DateTime
+  createdAt        DateTime   @default(now())
+
+  @@index([expiresAt])
 }
 
 enum EventKind {

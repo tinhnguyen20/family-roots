@@ -82,9 +82,13 @@ export interface TreeSnapshot {
   status: TreeStatus
   error: string | null
   canUndo: boolean
-  /** The tree has been deleted. What is here can be read, and nothing can be written. */
+  /** The tree has gone from under this session. What is here can be read, and nothing can be written. */
   gone: boolean
+  /** Why: the tree was deleted, or this person was removed from it. Null while it is still here. */
+  goneReason: GoneReason | null
 }
+
+export type GoneReason = 'deleted' | 'removed'
 
 export interface TreeTransport {
   load(): Promise<{ name: string; nodes: PersonNode[]; edges: RelationEdge[]; role: Role }>
@@ -163,6 +167,7 @@ const EMPTY_SNAPSHOT: TreeSnapshot = {
   error: null,
   canUndo: false,
   gone: false,
+  goneReason: null,
 }
 
 export class TreeSession {
@@ -198,6 +203,7 @@ export class TreeSession {
   private graphCache: FamilyGraph | null = null
   private disposed = false
   private gone = false
+  private goneReason: GoneReason | null = null
 
   constructor(transport: TreeTransport, options: TreeSessionOptions = {}) {
     this.transport = transport
@@ -296,9 +302,10 @@ export class TreeSession {
    * here rather than left for dispose() to flush at a tree that would answer 404,
    * and `allows` refuses every write from now on.
    */
-  treeGone(): void {
+  treeGone(reason: GoneReason = 'deleted'): void {
     if (this.disposed || this.gone) return
     this.gone = true
+    this.goneReason = reason
     if (this.renameTimer) clearTimeout(this.renameTimer)
     this.renameTimer = null
     this.renamePending = null
@@ -948,6 +955,7 @@ export class TreeSession {
       error: this.error,
       canUndo: this.history.length > 0,
       gone: this.gone,
+      goneReason: this.goneReason,
     }
   }
 

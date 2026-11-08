@@ -788,6 +788,70 @@ select.ft-input:disabled {
   background: #f2c14e;
 }
 
+/* who has access, under the share box */
+
+.ft-access-title {
+  font-family: var(--ft-script);
+  font-size: 18px;
+  color: var(--ft-ink);
+  margin-bottom: 4px;
+}
+
+.ft-access-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1.5px dashed #d8d8cf;
+}
+
+.ft-access-title + .ft-access-row {
+  border-top: none;
+}
+
+.ft-access-who {
+  flex: 1;
+  min-width: 140px;
+  font-family: var(--ft-script);
+  font-size: 17px;
+  color: var(--ft-ink);
+  overflow-wrap: anywhere;
+}
+
+.ft-access-meta {
+  display: block;
+  font-family: var(--ft-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--ft-ink-soft);
+}
+
+.ft-access-fixed {
+  padding: 10px 4px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-access-remove,
+.ft-access-leave {
+  cursor: pointer;
+  color: var(--ft-danger);
+}
+
+.ft-access-remove {
+  padding: 10px 6px;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+}
+
+.ft-access-leave {
+  margin-top: 16px;
+  font-family: var(--ft-script);
+  font-size: 16px;
+}
+
 /* editor */
 
 .ft-editor {

@@ -38,9 +38,16 @@ export interface RoomClientLimits {
   maxMissedPongs: number
 }
 
+/** Who is on the other end of a socket, and until when they may stay. */
+export interface ClientIdentity {
+  userId: string
+  /** When the access token that opened it expires. The socket is closed then. */
+  sessionExpiresAt: Date
+}
+
 export interface RoomClients {
   /** Start talking to a socket. */
-  admit(socket: ClientSocket): void
+  admit(socket: ClientSocket, identity: ClientIdentity): void
   /** Stop talking to it. Returns the awareness clientIDs it still spoke for. */
   drop(socket: ClientSocket): number[]
   /** To one socket. The same backpressure rules apply. */
@@ -51,6 +58,8 @@ export interface RoomClients {
   attribute(from: unknown, added: number[], removed: number[]): void
   /** Close every socket. For a room that is ending with people still in it. */
   closeAll(code: number, reason: string): void
+  /** Close every socket one person has open. For someone who has lost access. */
+  closeUser(userId: string, code: number, reason: string): void
   /** Sockets currently admitted. */
   readonly size: number
   /** Stop the heartbeat. Called when the room is unloaded. */
@@ -58,6 +67,8 @@ export interface RoomClients {
 }
 
 const OPEN = 1
+
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
 
 /**
  * 1013 Try Again Later, not 1008 or a private code: y-websocket reconnects on a
@@ -74,8 +85,25 @@ const CLOSE_TOO_SLOW = 1013
  */
 export const CLOSE_TREE_UNAVAILABLE = 4003
 
+/**
+ * The credentials that opened this socket have expired. Not final: the client
+ * asks for a new ticket, which re-checks who it is and whether it is still a
+ * member, and comes back. Without this a socket outlived logout, and a removal
+ * the relay never delivered, for as long as it stayed up.
+ */
+export const CLOSE_SESSION_EXPIRED = 4001
+
+/**
+ * This person was removed from the tree. Final, like 4003, but the client says
+ * so rather than telling them the tree was deleted.
+ */
+export const CLOSE_ACCESS_REVOKED = 4004
+
 interface Entry {
   socket: ClientSocket
+  userId: string
+  /** Closes the socket when its session expires. */
+  expiryTimer: ReturnType<typeof setTimeout>
   /** Awareness clientIDs this socket announced and has not withdrawn. */
   awarenessIds: Set<number>
   /** When it first went over the buffer mark; null while it is keeping up. */
@@ -149,9 +177,25 @@ export function createRoomClients(limits: RoomClientLimits): RoomClients {
   }
 
   return {
-    admit(socket) {
+    admit(socket, identity) {
       if (entries.has(socket)) return
-      const entry: Entry = { socket, awarenessIds: new Set(), behindSince: null, missedPongs: 0 }
+      const expiryTimer = setTimeout(
+        () => socket.close(CLOSE_SESSION_EXPIRED, 'Session expired'),
+        // Node fires a delay past its maximum after 1ms, not never.
+        Math.min(MAX_TIMEOUT_MS, Math.max(0, identity.sessionExpiresAt.getTime() - Date.now())),
+      )
+      // Never the reason the process stays alive.
+      if (typeof (expiryTimer as { unref?: () => void }).unref === 'function') {
+        (expiryTimer as { unref: () => void }).unref()
+      }
+      const entry: Entry = {
+        socket,
+        userId: identity.userId,
+        expiryTimer,
+        awarenessIds: new Set(),
+        behindSince: null,
+        missedPongs: 0,
+      }
       entries.set(socket, entry)
       socket.on('pong', () => {
         entry.missedPongs = 0
@@ -162,6 +206,7 @@ export function createRoomClients(limits: RoomClientLimits): RoomClients {
     drop(socket) {
       const entry = entries.get(socket)
       if (!entry) return []
+      clearTimeout(entry.expiryTimer)
       entries.delete(socket)
       if (entries.size === 0) stopHeartbeat()
       return [...entry.awarenessIds]
@@ -192,12 +237,19 @@ export function createRoomClients(limits: RoomClientLimits): RoomClients {
       for (const entry of entries.values()) entry.socket.close(code, reason)
     },
 
+    closeUser(userId, code, reason) {
+      for (const entry of entries.values()) {
+        if (entry.userId === userId) entry.socket.close(code, reason)
+      }
+    },
+
     get size() {
       return entries.size
     },
 
     dispose() {
       stopHeartbeat()
+      for (const entry of entries.values()) clearTimeout(entry.expiryTimer)
       entries.clear()
     },
   }

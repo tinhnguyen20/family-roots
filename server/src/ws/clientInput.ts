@@ -15,15 +15,16 @@ export const MESSAGE_SYNC = 0
 export const MESSAGE_AWARENESS = 1
 
 /**
- * The tree an upgrade request asks for and the token it offers, or null for
- * anything that is not a well-formed `/yjs/<treeId>`.
+ * The tree an upgrade request asks for and the ticket it offers, or null for
+ * anything that is not a well-formed `/yjs/<treeId>`. The ticket is a one-time
+ * pass from POST /api/trees/:id/ws-ticket; an access token here is not read.
  *
  * The base URL is fixed because only the path and query are read, and the Host
  * header is the client's to choose (`Host: [` used to be enough to crash the
  * server). A fixed base is not enough on its own, though: `GET //[` reaches
  * here as is and still makes `new URL` throw.
  */
-export function parseUpgradeTarget(requestTarget: string | undefined): { treeId: string; token: string } | null {
+export function parseUpgradeTarget(requestTarget: string | undefined): { treeId: string; ticket: string } | null {
   let url: URL
   try {
     url = new URL(requestTarget ?? '', 'http://localhost')
@@ -32,7 +33,7 @@ export function parseUpgradeTarget(requestTarget: string | undefined): { treeId:
   }
   const match = url.pathname.match(/^\/yjs\/([^/]+)$/)
   if (!match) return null
-  return { treeId: match[1], token: url.searchParams.get('token') ?? '' }
+  return { treeId: match[1], ticket: url.searchParams.get('ticket') ?? '' }
 }
 
 /** What became of one frame: the reply to send back, if any, or a frame that did not decode. */

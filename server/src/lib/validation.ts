@@ -111,9 +111,13 @@ export const updateMeSchema = z.object({
 
 export const roleSchema = z.enum(['VIEWER', 'COMMENTER', 'EDITOR', 'ADMIN'])
 
+// A link is a bearer credential: whoever it reaches can join. A week and ten
+// joins is room to post it in the family chat, and still means a link that leaks
+// or that nobody revokes stops working on its own. There is no "never".
 export const createInviteSchema = z.object({
   role: roleSchema,
-  expiresInDays: z.number().int().positive().max(365).optional(),
+  expiresInDays: z.number().int().positive().max(30).default(7),
+  maxUses: z.number().int().positive().max(50).default(10),
 })
 
 export const updateMemberSchema = z.object({

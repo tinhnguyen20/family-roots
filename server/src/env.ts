@@ -70,6 +70,12 @@ export const env = {
    * is generous for all three and still bounds what one frame can cost.
    */
   wsMaxPayloadBytes: num('WS_MAX_PAYLOAD_BYTES', 8 * 1024 * 1024),
+  /**
+   * How long a WebSocket ticket can wait to be redeemed. The client asks for one
+   * immediately before it connects, so this only has to cover a round trip; a
+   * ticket that ends up in a log is worthless by the time anyone reads it.
+   */
+  wsTicketTtlMs: num('WS_TICKET_TTL_MS', 30_000),
   /** Queued bytes past which a socket counts as behind. */
   clientMaxBufferedBytes: num('CLIENT_MAX_BUFFERED_BYTES', 2 * 1024 * 1024),
   /**

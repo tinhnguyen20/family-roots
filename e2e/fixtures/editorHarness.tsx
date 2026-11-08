@@ -513,7 +513,7 @@ function Harness() {
     edges,
     loading: false,
     error: null,
-    treeGone: GONE,
+    treeGone: GONE ? 'deleted' : null,
   }
 
   const noop = () => {}
