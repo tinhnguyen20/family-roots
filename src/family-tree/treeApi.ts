@@ -33,7 +33,7 @@ interface EdgeDTO {
 
 interface TreeMemberDTO {
   userId: string
-  phone: string
+  phone?: string
   name: string | null
   role: WireRole
 }

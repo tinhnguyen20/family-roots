@@ -77,7 +77,6 @@ interface InstanceB {
 }
 
 async function spawnInstanceB(): Promise<InstanceB> {
-  // node rather than npx, so killing the child kills the server and not a wrapper.
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
     cwd: SERVER_DIR,
     env: { ...process.env, PORT: String(PORT_B) },

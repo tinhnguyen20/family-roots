@@ -14,6 +14,7 @@ import {
   rolesAbove,
 } from '../lib/memberPolicy.js'
 import { mintWsTicket } from '../lib/wsTickets.js'
+import { membersAsSeenBy } from '../lib/memberView.js'
 import { HttpError } from '../middleware/errorHandler.js'
 import {
   createEdgeSchema,
@@ -33,7 +34,9 @@ import type { RelationEdge } from '../ws/types.js'
 export const treesRouter = Router()
 treesRouter.use(requireAuth)
 
-function serializeTree(tree: Awaited<ReturnType<typeof loadFullTree>>) {
+const ROLE_RANK = { VIEWER: 0, COMMENTER: 1, EDITOR: 2, ADMIN: 3 } as const
+
+function serializeTree(tree: Awaited<ReturnType<typeof loadFullTree>>, viewerId: string) {
   return {
     id: tree.id,
     name: tree.name,
@@ -49,19 +52,14 @@ function serializeTree(tree: Awaited<ReturnType<typeof loadFullTree>>) {
       since: e.since,
       until: e.until,
     })),
-    members: tree.members.map((m) => ({
-      userId: m.userId,
-      phone: m.user.phone,
-      name: m.user.name,
-      role: effectiveRole(m.role, m.userId === tree.ownerId),
-    })),
+    members: membersAsSeenBy(tree.members, viewerId),
   }
 }
 
 function loadFullTree(treeId: string) {
   return prisma.familyTree.findUniqueOrThrow({
     where: { id: treeId },
-    include: { persons: true, edges: true, members: { include: { user: true } } },
+    include: { persons: true, edges: true, members: { include: { user: { select: { name: true, phone: true } } } } },
   })
 }
 
@@ -109,7 +107,7 @@ treesRouter.post('/', async (req, res) => {
 treesRouter.get('/:id', async (req, res) => {
   const membership = await requireTreeRole(req.params.id, req.user!.sub, 'VIEWER')
   const tree = await loadFullTree(req.params.id)
-  res.json({ ...serializeTree(tree), myRole: membership.role })
+  res.json({ ...serializeTree(tree, req.user!.sub), myRole: membership.role })
 })
 
 treesRouter.patch('/:id', async (req, res) => {
