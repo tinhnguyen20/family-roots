@@ -3,6 +3,7 @@ import { applyNodeChanges, ControlButton, Controls, Panel, ReactFlow, ReactFlowP
 import '@xyflow/react/dist/style.css'
 import { LeaveTreeButton } from './AccessPanel'
 import { EditPanel } from './EditPanel'
+import { RemovePersonDialog } from './RemovePersonDialog'
 import { partnerIn, type FamilyGraph } from './familyGraph'
 import type { ChildRow, CoParentOption, DescendantsEditorProps } from './DescendantsEditor'
 import type { ParentCandidate, ParentRow, ParentsEditorProps } from './ParentsEditor'
@@ -10,9 +11,7 @@ import type { Candidate, PartnerEditorProps, PartnerRow } from './PartnerEditor'
 import type { SiblingRow, SiblingsEditorProps } from './SiblingsEditor'
 import { FamilyBar } from './FamilyBar'
 import { GenerationGuideLines } from './GenerationGuideLines'
-import { HighlightToolbar } from './HighlightToolbar'
 import { SearchPanel, type SearchRow } from './SearchPanel'
-import { highlightOptionsFor, highlightedIds, optionIdOf } from './highlight'
 import { ParentsNote } from './ParentsNote'
 import { PersonNode, type ChipChoice } from './PersonNode'
 import { PickingNote } from './PickingNote'
@@ -81,8 +80,8 @@ const MIN_ZOOM = 0.4
  */
 const RESIZE_SETTLE_MS = 120
 
-/** What stands along the top of the canvas; one of the three, or search and one other. */
-const TOP_LINE = '.ft-search-field, .ft-hint, .ft-highlight'
+/** What stands along the top of the canvas: search, the hint, or both. */
+const TOP_LINE = '.ft-search-field, .ft-hint'
 
 /**
  * How much of the canvas is under something floating over it, for ./framing.
@@ -125,13 +124,19 @@ interface RelativeChoice {
 
 function FlowCanvas(ft: UseFamilyTree) {
   const { state, isMobile } = ft
-  const { nodes: personNodes, edges: relationEdges, selectedId, highlight } = state
+  const { nodes: personNodes, edges: relationEdges, selectedId } = state
   const instance = useReactFlow()
   const canvasRef = useRef<HTMLDivElement | null>(null)
   // Set once the user has moved the viewport by hand; see the ResizeObserver below.
   const userMovedViewport = useRef(false)
 
   const { addRelative, removeNode, can } = ft
+
+  // Whom the remove dialog is asking about, or nobody. Every way of removing a
+  // person — the bin by their box, the bin in their entry, the Delete key —
+  // sets this and nothing more; removeNode is called by the dialog alone, once
+  // their name has been typed back.
+  const [removingId, setRemovingId] = useState<string | null>(null)
 
   // Two questions, asked once per render and answered only by ./permissions:
   // may this person change who is in the tree, and may they change how those
@@ -180,27 +185,9 @@ function FlowCanvas(ft: UseFamilyTree) {
         else void addRelative(kind)
       },
       onChoice: choose,
-      onRemove: (id) => removeNode(id),
+      onRemove: setRemovingId,
     }),
-    [addRelative, removeNode, openChoice, choose],
-  )
-
-  // What this person can be asked to highlight, and which of those is on.
-  //
-  // The active choice is matched back against the options rather than trusted:
-  // the parent it names can stop being a parent while the highlight is up — a
-  // collaborator unlinking them is enough — and a side of a family that is no
-  // longer one would dim the entire canvas.
-  const highlightOptions = useMemo(
-    () => (selectedId ? highlightOptionsFor(ft.graph, selectedId) : []),
-    [ft.graph, selectedId],
-  )
-  const activeHighlight = highlight && highlightOptions.find((o) => o.id === optionIdOf(highlight))
-
-  const highlighted = useMemo(
-    () =>
-      selectedId && activeHighlight ? highlightedIds(ft.graph, selectedId, activeHighlight.choice) : null,
-    [ft.graph, selectedId, activeHighlight],
+    [addRelative, openChoice, choose],
   )
 
   const offerParent = selectedId !== null && canAddParent(ft.graph, selectedId)
@@ -308,9 +295,8 @@ function FlowCanvas(ft: UseFamilyTree) {
 
   // Who is left at full strength. One owner of the fade at a time, most
   // specific first: picking a relative (the people who can be picked, and the
-  // person they are being picked for), then the selected person's reading, then
-  // the family in focus. Each takes over without clearing the one beneath it,
-  // so that one is back the moment the one above ends.
+  // person they are being picked for), then the family in focus. Picking takes
+  // over without clearing the focus, so the family is back the moment it ends.
   //
   // Whoever is selected is never faded by the family: the person being read
   // about stays legible, from inside it or not.
@@ -322,8 +308,8 @@ function FlowCanvas(ft: UseFamilyTree) {
   }, [focus, selectedId])
 
   const lit = useMemo(
-    () => (isPicking && pickable && openFor ? new Set([...pickable, openFor]) : (highlighted ?? familyLit)),
-    [isPicking, pickable, openFor, highlighted, familyLit],
+    () => (isPicking && pickable && openFor ? new Set([...pickable, openFor]) : familyLit),
+    [isPicking, pickable, openFor, familyLit],
   )
 
   const view = useMemo<NodeView>(
@@ -841,7 +827,7 @@ function FlowCanvas(ft: UseFamilyTree) {
     recentPeople.remember(state.treeId, selectedId)
   }, [state.treeId, selectedId, selectedIsNamed])
 
-  // Desktop only, and it is the one thing allowed to remove a person: React Flow's
+  // Desktop only, and it is the one key allowed to ask to remove a person: React Flow's
   // own delete key is off (see deleteKeyCode below), so in the narrow layout the
   // key does nothing rather than taking a person off the canvas the Tree still has.
   //
@@ -856,7 +842,7 @@ function FlowCanvas(ft: UseFamilyTree) {
       // editing a value, not asking for the person to be deleted.
       const target = e.target as HTMLElement | null
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
-      ft.removeNode(selectedId)
+      setRemovingId(selectedId)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -1103,6 +1089,20 @@ function FlowCanvas(ft: UseFamilyTree) {
     </div>
   )
 
+  // A person's entry is the one thing in the sheet held to under half the
+  // screen (see .ft-sheet--entry): the canvas above it is where that person is.
+  const sheetHoldsEntry = !sheetMemberList && !!sel
+
+  // The person the remove dialog is asking about, as the tree has them now.
+  // Removed by somebody else while their name was being typed, or no longer this
+  // person's to remove, and the question goes with them.
+  const removing = canEditPeople ? (personNodes.find((n) => n.id === removingId) ?? null) : null
+  if (removingId && !removing) setRemovingId(null)
+  // Only ever the selected person (the bin by a box is drawn round the selected
+  // one alone), whose relatives the entry has already gathered.
+  const removingRelationships =
+    removing && sel?.id === removing.id ? parents.rows.length + partners.rows.length + descendants.rows.length : 0
+
   return (
     <div className="ft-flow-layout" style={{ flexDirection: isMobile ? 'column' : 'row' }}>
       {!isMobile && (
@@ -1126,7 +1126,7 @@ function FlowCanvas(ft: UseFamilyTree) {
                   partners={partners}
                   descendants={descendants}
                   onChange={handleSelChange}
-                  onRemove={() => ft.removeNode(sel.id)}
+                  onRemove={() => setRemovingId(sel.id)}
                   onClose={() => ft.selectNode(null)}
                 />
               ) : (
@@ -1302,9 +1302,9 @@ function FlowCanvas(ft: UseFamilyTree) {
         <span key={frameRequest}>{announcement}</span>
       </div>
 
-      {/* One corner, three tenants, one at a time: how to use the canvas while
-          nobody is selected, the readings of whoever is, and — above — what the
-          canvas is waiting for while a relative is picked. */}
+      {/* One corner, two tenants, one at a time: how to use the canvas while
+          nobody is selected, and — above — what the canvas is waiting for while
+          a relative is picked. */}
       {!isMobile && !sel && (
         <div className="ft-hint">
           {canEditPeople
@@ -1312,27 +1312,10 @@ function FlowCanvas(ft: UseFamilyTree) {
             : 'read-only · click a person to see their details'}
         </div>
       )}
-
-      {/* Both shells, and on the canvas in both: a reading is a way of looking
-          at the canvas, so the control for it stands where the looking is done
-          and not in a sheet that covers it. */}
-      {sel && !isPicking && highlightOptions.length > 0 && (
-        // On a wide screen the search box stands at the other end of this line;
-        // the class is how the line knows to keep clear of it.
-        <div className={isMobile ? 'ft-canvas-top' : 'ft-canvas-top ft-canvas-top--beside-search'}>
-          <HighlightToolbar
-            personName={nameInSentence(sel.name)}
-            options={highlightOptions}
-            activeId={activeHighlight?.id ?? null}
-            onPick={ft.setHighlight}
-            onClear={() => ft.setHighlight(null)}
-          />
-        </div>
-      )}
       </div>
 
       {isMobile && (
-        <div className="ft-sheet" onPointerDown={stop}>
+        <div className={sheetHoldsEntry ? 'ft-sheet ft-sheet--entry' : 'ft-sheet'} onPointerDown={stop}>
           {/* The box leads the sheet whatever else is in it, and stays put while
               the rest scrolls. The sheet cannot be put away, so nothing ever
               stands between a thumb and a name. While a relative is being
@@ -1354,12 +1337,25 @@ function FlowCanvas(ft: UseFamilyTree) {
                   partners={partners}
                   descendants={descendants}
                   onChange={handleSelChange}
-                  onRemove={() => ft.removeNode(sel.id)}
+                  onRemove={() => setRemovingId(sel.id)}
                   onClose={() => ft.selectNode(null)}
                 />
               ))}
           </div>
         </div>
+      )}
+
+      {removing && (
+        <RemovePersonDialog
+          key={removing.id}
+          name={removing.name}
+          relationships={removingRelationships}
+          onConfirm={() => {
+            setRemovingId(null)
+            void removeNode(removing.id)
+          }}
+          onCancel={() => setRemovingId(null)}
+        />
       )}
     </div>
   )

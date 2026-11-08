@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Route, TreeState, Viewport } from './types'
 import { FamilyGraph } from './familyGraph'
-import type { HighlightChoice } from './highlight'
 import { createInvite, createTree, joinTree, removeMember, revokeInvite } from './treeApi'
 import { TreeSession, type PersonPatch, type Position, type RelativeKind } from './TreeSession'
 import { DEFAULT_ROLE, can as roleCan, grantableBy, type Permission, type Role } from './permissions'
@@ -23,14 +22,6 @@ interface UiState {
   inviteRole: Role
   selectedId: string | null
   viewport?: Viewport
-  /**
-   * Which of the selected person's relatives the canvas is lighting up.
-   *
-   * Purely this viewer's way of reading the tree for a moment: it is never
-   * applied, never sent, and nobody sharing the tree sees it. It belongs to
-   * whoever is selected, so selecting someone else clears it.
-   */
-  highlight: HighlightChoice | null
 }
 
 function initialUi(): UiState {
@@ -39,15 +30,8 @@ function initialUi(): UiState {
     treeId: '',
     inviteRole: 'editor',
     selectedId: null,
-    highlight: null,
   }
 }
-
-/**
- * A highlight belongs to the person it was chosen for, so moving the selection
- * drops it.
- */
-const UNLIT = { highlight: null } as const
 
 /** The link on the share screen, and which tree it lets people into. */
 interface SharedLink {
@@ -148,13 +132,8 @@ export function useFamilyTree() {
 
   const selectNode = useCallback(
     (id: string | null) => {
-      setUi((s) => ({ ...s, ...UNLIT, selectedId: id }))
+      setUi((s) => ({ ...s, selectedId: id }))
     },
-    [],
-  )
-
-  const setHighlight = useCallback(
-    (highlight: HighlightChoice | null) => setUi((s) => ({ ...s, highlight })),
     [],
   )
 
@@ -164,7 +143,7 @@ export function useFamilyTree() {
       // here would have the next "new tree" invite people into the old one.
       const left = session.snapshot().gone ? { treeId: '' } : {}
       setJoinError(null)
-      setUi((s) => ({ ...s, ...UNLIT, ...left, route, selectedId: null }))
+      setUi((s) => ({ ...s, ...left, route, selectedId: null }))
     },
     [session],
   )
@@ -183,7 +162,7 @@ export function useFamilyTree() {
   const focusNew = useCallback(
     (id: string | null) => {
       if (!id) return
-      setUi((s) => ({ ...s, ...UNLIT, selectedId: id }))
+      setUi((s) => ({ ...s, selectedId: id }))
     },
     [],
   )
@@ -409,7 +388,6 @@ export function useFamilyTree() {
     reset,
     undo,
     selectNode,
-    setHighlight,
     addRelative,
     addPerson,
     removeNode,

@@ -5,8 +5,8 @@ import type { Viewport } from './types'
  * Where the canvas has to stand for a family to be whole on screen.
  *
  * Whole means inside the canvas and under nothing that floats over it: the line
- * along the top (search, the hint, the highlight toolbar), the bar and the note
- * along the bottom, and the zoom controls in the bottom-right corner.
+ * along the top (search, the hint), the bar and the note along the bottom, and
+ * the zoom controls in the bottom-right corner.
  *
  * Plain arithmetic. The editor measures what is covering the canvas, because
  * only the DOM knows; this file is told, and answers with a viewport.

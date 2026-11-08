@@ -11,7 +11,7 @@ export function Landing({ onCreate, onLogin }: LandingProps) {
       <main className="ft-card" style={{ maxWidth: 420 }}>
         <div className="ft-brand">
           <div className="ft-mark" aria-hidden="true" />
-          <h1 className="ft-brand-name">our family tree</h1>
+          <h1 className="ft-brand-name">rooted branches</h1>
         </div>
         <p className="ft-sub" style={{ margin: '8px 0 30px' }}>
           build it together, in real time

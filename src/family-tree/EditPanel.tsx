@@ -8,6 +8,7 @@ import { separatorAfter } from './personEntry'
 import { pressable } from './pressable'
 import { SEXES, SEX_LIST, sexOf } from './sex'
 import { SiblingsEditor, type SiblingsEditorProps } from './SiblingsEditor'
+import { TrashIcon } from './TrashIcon'
 import type { PersonNode } from './types'
 
 function initialOf(name: string) {
@@ -258,6 +259,7 @@ interface EditPanelProps {
   /** Likewise for children, which is the only place in the entry one is added. */
   descendants: DescendantsEditorProps
   onChange: (patch: PersonPatch) => void
+  /** Asks, and only asks: the editor answers with the dialog that wants their name. */
   onRemove: () => void
   onClose: () => void
 }
@@ -322,6 +324,15 @@ export function EditPanel({
       root.querySelector<HTMLElement>('.ft-entry-clause--open :is(select, input)')
     target?.focus()
   }, [open, sel.id])
+
+  // On a phone the entry stops short of half the screen and scrolls, so a
+  // clause opened near its foot would put its picker and Add below the edge,
+  // and the press would look like it did nothing. Brought up only as far as it
+  // takes; a clause already in view does not move.
+  useEffect(() => {
+    if (!open) return
+    panel.current?.querySelector('.ft-entry-clause--open')?.scrollIntoView({ block: 'nearest' })
+  }, [open])
 
   const toggle = (clause: ClauseId) => (next: boolean) => setOpen(next ? clause : null)
   const state = (clause: ClauseId): ClauseState => ({ open: open === clause, onOpenChange: toggle(clause) })
@@ -398,6 +409,15 @@ export function EditPanel({
             {...state('nicknames')}
           />
         </div>
+        {/* Up here with ✕ rather than in a row of its own at the foot: in the
+            phone's sheet the header stays pinned, so it is in reach however
+            far the entry has scrolled. Beside ✕ is safe because a press only
+            asks — nobody comes off the tree until their name is typed back. */}
+        {!readOnly && (
+          <div className="ft-edit-trash" title="Remove person" aria-label="Remove person" {...pressable(onRemove)}>
+            <TrashIcon />
+          </div>
+        )}
         <div className="ft-edit-close" aria-label="Close" {...pressable(onClose)}>
           ✕
         </div>
@@ -440,14 +460,6 @@ export function EditPanel({
         readOnly={readOnly}
         onChange={(notes) => onChange({ notes })}
       />
-
-      {/* Last in the entry and set a little apart from it: the one control here
-          that takes someone off the canvas. */}
-      {!readOnly && (
-        <div className="ft-sheet-btn ft-edit-remove" {...pressable(onRemove)}>
-          ⌫ Remove person
-        </div>
-      )}
     </div>
   )
 }

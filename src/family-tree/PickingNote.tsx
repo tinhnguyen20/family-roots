@@ -5,10 +5,9 @@ import { pressable } from './pressable'
  * The note in the corner of the canvas, while a relative is being chosen from
  * the people already in the tree.
  *
- * It takes the hint's slot, and the highlight toolbar's place, for as long as
- * the choosing lasts: the canvas has stopped meaning what it usually means — a
- * click on a person records them instead of opening them — and this is the one
- * place that says so. It also carries the way out, and the reason whenever a
+ * It takes the hint's slot for as long as the choosing lasts: the canvas has
+ * stopped meaning what it usually means — a click on a person records them
+ * instead of opening them — and this is the one place that says so. It also carries the way out, and the reason whenever a
  * click recorded nothing, so a refusal is never silent.
  *
  * Props are values. ./candidacy decides who may be picked and words the

@@ -1,4 +1,3 @@
-import type { HighlightChoice } from './highlight'
 import type { Role } from './permissions'
 import type { UnionKind } from './relations'
 import type { Sex } from './sex'
@@ -61,8 +60,6 @@ export interface TreeState {
   inviteRole: Role
   selectedId: string | null
   viewport?: Viewport
-  /** Which relatives of the selected person are lit; null dims nobody. */
-  highlight: HighlightChoice | null
   nodes: PersonNode[]
   edges: RelationEdge[]
   loading: boolean
