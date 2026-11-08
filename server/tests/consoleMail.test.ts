@@ -10,6 +10,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createConsoleMailer } from '../src/mail/consoleMailer.js'
 import { parseConsoleMail } from './support/consoleMail.js'
 
 const LOG = [
@@ -54,4 +55,12 @@ test('a block still being written is not a message yet', () => {
 
 test('output with no mail in it has no messages', () => {
   assert.deepEqual(parseConsoleMail('family-roots server listening on :4020\n'), [])
+})
+
+test('reads back exactly what the console mailer prints', async () => {
+  let output = 'family-roots server listening on :4020\n'
+  const mailer = createConsoleMailer((block) => { output += `${block}\n` })
+  const sent = { to: 'auth-it.carol.2@example.test', subject: 'reset your password', text: 'one\n\ntwo http://localhost:5173/#reset=xyz' }
+  await mailer.send({ ...sent, html: '<p>one</p>' })
+  assert.deepEqual(parseConsoleMail(output), [sent])
 })
