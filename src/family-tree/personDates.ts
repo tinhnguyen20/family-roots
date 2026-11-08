@@ -32,6 +32,10 @@
  *  - `boxYears` / `listYears`: the years on the canvas box and in lists.
  *  - `localDay`: today, as the calendar date where the viewer is.
  *
+ * Whether a person is living, and the Calendar view's list of birthdays and
+ * anniversaries, are in ./calendar, read through `readDate` like everything
+ * else.
+ *
  * The server holds birth and death to the same shapes with its own check (it
  * cannot import this). The rules needing today or both dates, "not after today"
  * and "death not before birth", live only here: the server has no notion of the
