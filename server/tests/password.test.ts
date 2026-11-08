@@ -60,15 +60,25 @@ test('length is counted after NFKC, which can shorten a decomposed string', () =
 
 // ── common passwords ──────────────────────────────────────────────
 
+test('a common password long enough to pass the length rule is still refused', () => {
+  // Story 7's own example. The list holds only passwords of 12 or more
+  // characters, because a shorter one is already refused for its length.
+  assert.equal(ruleOf('password123456'), 'common')
+})
+
 test('a password on the common list is refused whatever its case', () => {
-  // "unbelievable" is on SecLists' 10k list, lower-case, as every entry is.
-  assert.equal(ruleOf('unbelievable'), 'common')
-  assert.equal(ruleOf('UnBelievABLE'), 'common')
+  for (const password of ['Password123456', 'PASSWORD123456', 'pAsSwOrD123456', 'UnBelievABLE']) {
+    assert.equal(ruleOf(password), 'common', password)
+  }
 })
 
 test('the common list is checked against the NFKC form', () => {
   // Full-width letters are what a CJK keyboard types; NFKC folds them to ASCII.
-  assert.equal(ruleOf('ｕｎｂｅｌｉｅｖａｂｌｅ'), 'common')
+  assert.equal(ruleOf('ｐａｓｓｗｏｒｄ１２３４５６'), 'common')
+})
+
+test('a long passphrase nobody has used before passes', () => {
+  assert.equal(ruleOf('grandma kept bees behind the house in hue'), 'ok')
 })
 
 // ── the account's email ───────────────────────────────────────────
@@ -106,7 +116,7 @@ test('a refused password field names the rule and never sends the value back', (
   const refusals = [
     { password: 'q7zv-oak', rule: 'too-short' },
     { password: 'q7zv-oak-'.repeat(15), rule: 'too-long' },
-    { password: 'Scandinavian', rule: 'common' },
+    { password: 'Password123456', rule: 'common' },
     { password: 'BA.NOI@example.com', rule: 'is-email' },
   ]
   for (const { password, rule } of refusals) {

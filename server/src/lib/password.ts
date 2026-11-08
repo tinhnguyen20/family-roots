@@ -24,10 +24,12 @@ import { z } from 'zod'
 export const MIN_PASSWORD = 12
 export const MAX_PASSWORD = 128
 
-// SecLists, Passwords/Common-Credentials/10k-most-common.txt, vendored
-// unchanged (fetched 2026-11-08, sha256 68782d6a…c50fdcce). MIT License,
-// Copyright (c) 2018 Daniel Miessler, https://github.com/danielmiessler/SecLists;
-// the notice is in 10k-most-common.LICENSE beside it.
+// The 10,000 most common passwords of 12 to 128 characters, lower-cased, from
+// SecLists' Pwdb_top-1000000.txt in its frequency order. A list of the most
+// common passwords overall would be nearly all under 12 characters, which the
+// length rule already refuses; SecLists' own 10k list has ten entries this
+// long and not "password123456". How it was made, and SecLists' MIT notice
+// (Copyright (c) 2018 Daniel Miessler), are in 10k-most-common.LICENSE beside it.
 //
 // Read from beside this file, so `npm run build` copies both into dist/lib.
 const COMMON_PASSWORDS = new Set(
