@@ -285,11 +285,16 @@ async function run() {
     treeIds.push(missed.id)
     const unaware = connect(PORT_A, tokenA, missed.id)
     await unaware.admitted
+    const savesBefore = failedSaves(a)
+    await apiCall(API_A, `/trees/${missed.id}/persons`, tokenA, 'POST', { name: 'Erin', x: 0, y: 0 })
+    const armedAt = Date.now()
     // Behind the server's back, so no relay and no discard: this scratch tree's
     // row simply goes, which is exactly what an instance out of Redis's reach sees.
     await prisma.familyTree.delete({ where: { id: missed.id } })
-    const savesBefore = failedSaves(a)
-    unaware.ws.send(writeFrame())
+    const deleteMs = Date.now() - armedAt
+    if (deleteMs >= DOC_SAVE_DEBOUNCE_MS) {
+      fail(`the delete took ${deleteMs}ms, past the ${DOC_SAVE_DEBOUNCE_MS}ms debounce, so the save beat it`)
+    }
     checkClosed('a socket in that room', await closedWithin(unaware, DOC_SAVE_DEBOUNCE_MS + CLOSE_WAIT_MS))
     unaware.ws.terminate()
     if (failedSaves(a) === savesBefore) ok('the failed save was the signal, not an error')

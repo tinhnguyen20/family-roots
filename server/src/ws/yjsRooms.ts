@@ -2,7 +2,6 @@ import * as Y from 'yjs'
 import * as syncProtocol from 'y-protocols/sync'
 import * as awarenessProtocol from 'y-protocols/awareness'
 import * as encoding from 'lib0/encoding'
-import * as decoding from 'lib0/decoding'
 import type { WebSocket } from 'ws'
 import { Prisma } from '@prisma/client'
 import { prisma } from '../prisma.js'
@@ -12,10 +11,8 @@ import { applyToDoc, edgeFromDb, type TreeEvent } from '../services/treeEvent.js
 import { publishAwareness, publishEvent, publishTreeDeleted, subscribeRoom, unsubscribeRoom } from './redisRelay.js'
 import { createRoomRegistry } from './roomRegistry.js'
 import { CLOSE_TREE_UNAVAILABLE, createRoomClients, type RoomClients } from './roomClients.js'
+import { MESSAGE_AWARENESS, MESSAGE_SYNC, readClientMessage } from './clientInput.js'
 import type { PersonNode, RelationEdge } from './types.js'
-
-const MESSAGE_SYNC = 0
-const MESSAGE_AWARENESS = 1
 
 interface Room {
   doc: Y.Doc
@@ -171,12 +168,13 @@ async function loadRoom(treeId: string): Promise<Room> {
   })
 
   // Single broadcast handler for the room — registered once, fires for every doc update.
-  // origin is the WebSocket that triggered the update (or undefined for REST-initiated updates).
+  // Every update is the server's own (a REST event, one relayed from another
+  // instance, or hydration): a client's writes are never applied (see
+  // readClientMessage), so no origin here is a socket and everyone hears it.
   doc.on('update', (update: Uint8Array, origin: unknown) => {
     const msg = encoding.createEncoder()
     encoding.writeVarUint(msg, MESSAGE_SYNC)
     syncProtocol.writeUpdate(msg, update)
-    // Skip the sender to avoid echo; REST-initiated origins are undefined/non-WebSocket
     room.clients.broadcast(encoding.toUint8Array(msg), origin)
   })
 
@@ -311,21 +309,16 @@ export async function handleYjsConnection(ws: WebSocket, treeId: string) {
   }
 
   ws.on('message', (rawData: Buffer) => {
-    const data = new Uint8Array(rawData)
-    const decoder = decoding.createDecoder(data)
-    const msgType = decoding.readVarUint(decoder)
-
-    if (msgType === MESSAGE_SYNC) {
-      const reply = encoding.createEncoder()
-      encoding.writeVarUint(reply, MESSAGE_SYNC)
-      // Pass ws as transaction origin so the room's 'update' handler skips echoing back to this client
-      syncProtocol.readSyncMessage(decoder, reply, room.doc, ws)
-      if (encoding.length(reply) > 1) room.clients.send(ws, encoding.toUint8Array(reply))
-    } else if (msgType === MESSAGE_AWARENESS) {
-      // ws as origin: the room's awareness handler reads it to learn which
-      // clientIDs this socket speaks for, so a disconnect can withdraw them.
-      awarenessProtocol.applyAwarenessUpdate(room.awareness, decoding.readVarUint8Array(decoder), ws)
+    // ws as origin: the room's awareness handler reads it to learn which
+    // clientIDs this socket speaks for, so a disconnect can withdraw them.
+    const outcome = readClientMessage(new Uint8Array(rawData), room.doc, room.awareness, ws)
+    if (outcome === 'malformed') {
+      // 1007, "inconsistent data": a client sending this is broken or probing,
+      // and either way gets no further. One such frame used to crash the process.
+      ws.close(1007, 'Malformed message')
+      return
     }
+    if (outcome.reply) room.clients.send(ws, outcome.reply)
   })
 
   ws.on('close', () => {
