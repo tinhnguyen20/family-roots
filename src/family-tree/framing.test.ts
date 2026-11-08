@@ -9,7 +9,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { viewportShowing, type Covered } from './framing'
+import { READABLE_ZOOM, viewportShowing, type Covered } from './framing'
 import type { FamilyBox } from './families'
 import type { Viewport } from './types'
 
@@ -57,18 +57,25 @@ test('the canvas is never zoomed in past natural size, however much room there i
   assert.equal(viewportShowing(tiny, { width: 2400, height: 1400 }, NOTHING).zoom, 1)
 })
 
-test('a family wider than the canvas is zoomed out as far as it takes', () => {
+test('a family wider than the canvas is shown at a size its names can be read, not shrunk to fit', () => {
   const viewport = viewportShowing(WIDE, PHONE, CHROME)
 
-  // Further out than the 0.4 a pinch stops at.
-  assert.ok(viewport.zoom < 0.4)
-  assertWhole(WIDE, PHONE, CHROME)
+  // Whole, it would take a zoom of about 0.26: a node 36px wide.
+  assert.equal(viewport.zoom, READABLE_ZOOM)
 })
 
-test('a family taller than the canvas is zoomed out to its height', () => {
+test('a family too wide to show whole keeps its middle in the middle, and runs off both sides alike', () => {
+  const seen = onScreen(WIDE, viewportShowing(WIDE, PHONE, CHROME))
+
+  // Above the zoom controls, where a wide family keeps the full width.
+  assert.equal(Math.round(-seen.left), Math.round(seen.right - PHONE.width))
+  assert.ok(seen.left < 0 && seen.right > PHONE.width)
+})
+
+test('a family taller than the canvas is shown at a size its names can be read', () => {
   const tall: FamilyBox = { x: 0, y: 0, width: 140, height: 1200 }
 
-  assertWhole(tall, PHONE, CHROME)
+  assert.equal(viewportShowing(tall, PHONE, CHROME).zoom, READABLE_ZOOM)
 })
 
 test('the family stands in the middle of the room it is given', () => {
@@ -92,13 +99,6 @@ test('a tall family goes beside the corner, where it keeps the height', () => {
 
   assert.ok(seen.right <= PHONE.width - CHROME.corner!.width)
   assert.ok(seen.bottom > PHONE.height - CHROME.corner!.height)
-})
-
-test('of the two ways round the corner, the one that shows the family larger is taken', () => {
-  const beside = viewportShowing(WIDE, PHONE, { ...CHROME, corner: { width: 46, height: 0 } })
-  const above = viewportShowing(WIDE, PHONE, { ...CHROME, corner: { width: 0, height: 175 } })
-
-  assert.equal(viewportShowing(WIDE, PHONE, CHROME).zoom, Math.max(beside.zoom, above.zoom))
 })
 
 test('a canvas with no room left still answers with a zoom above zero', () => {

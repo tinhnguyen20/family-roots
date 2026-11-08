@@ -2,7 +2,8 @@ import type { FamilyBox } from './families'
 import type { Viewport } from './types'
 
 /**
- * Where the canvas has to stand for a family to be whole on screen.
+ * Where the canvas has to stand for a family to be whole on screen, or as much
+ * of it as can be shown at a size its names can be read.
  *
  * Whole means inside the canvas and under nothing that floats over it: the line
  * along the top (search, the hint, the highlight toolbar), the bar and the note
@@ -30,6 +31,18 @@ interface Room {
 }
 
 /**
+ * How far out the canvas is left by any move the app makes on its own: a search
+ * answered, a person centred, a family framed. A pinch can go further, to 0.4,
+ * but that was the user's choice; a move made for them has to land where the
+ * names can be read.
+ *
+ * The node's text is designed at this size and no smaller. A long name is
+ * already shrunk toward 9px to fit its box, and the dates are 9px to begin
+ * with, so any zoom below this puts some of a node under 9px.
+ */
+export const READABLE_ZOOM = 1
+
+/**
  * Paper kept between a family and whatever bounds it. The ring round a selected
  * person stands 6px outside their box, and a box flush against the bar reads as
  * tucked under it.
@@ -38,8 +51,10 @@ const MARGIN = 14
 
 /**
  * Never in past the family's natural size: two boxes are not made to fill the
- * screen. There is no limit the other way, because a family cut off at the edge
- * is the thing this exists to prevent.
+ * screen. The limit the other way is READABLE_ZOOM: a family too big to show
+ * whole at that size is shown in part, its middle in the middle, rather than
+ * whole and too small to read. Panning reaches the rest; nothing reaches a name
+ * drawn 5px tall.
  */
 const NATURAL = 1
 
@@ -67,7 +82,7 @@ export function viewportShowing(
   const over = room(0, Math.max(covered.bottom, covered.corner?.height ?? 0))
   const chosen = zoomFor(box, over) > zoomFor(box, beside) ? over : beside
 
-  const zoom = zoomFor(box, chosen)
+  const zoom = Math.max(READABLE_ZOOM, zoomFor(box, chosen))
   return {
     x: chosen.left + (chosen.width - box.width * zoom) / 2 - box.x * zoom,
     y: chosen.top + (chosen.height - box.height * zoom) / 2 - box.y * zoom,

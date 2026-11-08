@@ -32,4 +32,26 @@ test.describe('searching a tree on a phone', () => {
     await rows(page).first().tap()
     await expect(page.locator('.ft-edit-panel [data-entry="name"]')).toHaveValue('Hương Trần')
   })
+
+  // The sheet rising over whoever was picked re-centres on them, and it did so
+  // at whatever zoom the canvas was passing through on its way in — a frame or
+  // two into the glide, which is the zoom it started from. So the canvas came
+  // to them and their name stayed too small to read.
+  test('picking a member from a zoomed-out canvas brings them in close enough to read', async ({ page }) => {
+    const zoomOut = page.getByRole('button', { name: 'Zoom Out' })
+    for (let i = 0; i < 4; i++) await zoomOut.tap()
+    await expect.poll(() => zoom(page)).toBeLessThan(0.6)
+
+    await box(page).fill('huong')
+    await rows(page).first().tap()
+
+    await expect.poll(() => zoom(page)).toBeGreaterThanOrEqual(1)
+  })
 })
+
+/** How far in the canvas is, off the viewport's transform. */
+function zoom(page: Page) {
+  return page
+    .locator('.react-flow__viewport')
+    .evaluate((el) => Number(new DOMMatrix(getComputedStyle(el).transform).a.toFixed(2)))
+}

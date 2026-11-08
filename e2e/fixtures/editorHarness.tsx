@@ -236,8 +236,8 @@ const CROWD_EDGES: RelationEdge[] = [
  *
  *  - Nora and Ivan have no children and a brother or sister who does, so
  *    neither is in any family the arrows stop at.
- *  - The seven stand 1340px across: wider than a phone shows at the smallest
- *    zoom a pinch reaches, so framing them has to go past it.
+ *  - The seven stand 1340px across: wider than a phone shows at any zoom their
+ *    names can be read at, so framing them shows their middle, not all seven.
  *  - Leo's parents carry the two longest names in the harness, so the note
  *    about him has to cut them short on a phone. They were never recorded as a
  *    couple, which is the other way a family comes to exist.

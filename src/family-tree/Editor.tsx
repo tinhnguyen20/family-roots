@@ -47,7 +47,7 @@ import {
   type NodeHandlers,
   type NodeView,
 } from './flowNodes'
-import { viewportShowing, type Covered } from './framing'
+import { READABLE_ZOOM, viewportShowing, type Covered } from './framing'
 import { SNAP_THRESHOLD, generationsOf, guideLinesOf, snapY } from './generationGuides'
 import { localGuidesVisibilityStore } from './guidesVisibility'
 import { SEARCH_LIMIT, searchPeople } from './personSearch'
@@ -66,14 +66,6 @@ const recentPeople = localRecentStore()
 
 /** One store for the session, the same reasoning as `recentPeople` above. */
 const guidesVisibility = localGuidesVisibilityStore()
-
-/**
- * How far in a searched-for person is brought when the canvas is further out
- * than this. At the minimum zoom of 0.4 a node is 56px wide and its name is
- * unreadable, so centring on it would answer where they are and not who they
- * are. Zooming *out* is never done: someone reading notes at 1.8 stays there.
- */
-const SEARCH_ZOOM = 0.8
 
 /** How long the canvas takes to travel to a family: long enough to see which way it went. */
 const FRAME_MS = 250
@@ -644,7 +636,14 @@ function FlowCanvas(ft: UseFamilyTree) {
   }
 
   /**
-   * Bring a person to the middle of the canvas.
+   * Bring a person to the middle of the canvas, close enough to read: in to
+   * READABLE_ZOOM if the canvas is further out than that, and never out, so
+   * someone reading notes at 1.8 stays there.
+   *
+   * The floor is applied on every call, not only by whoever asked first. On a
+   * phone the sheet rising re-centres on the same person a frame into this
+   * glide, and the zoom it reads then is the one the glide started from — so a
+   * floor only the first call had would be undone by the second.
    *
    * Memoized on `instance` and nothing else, which is load-bearing: the
    * ResizeObserver below depends on it, and rebuilding that observer is what
@@ -652,7 +651,7 @@ function FlowCanvas(ft: UseFamilyTree) {
    * un-retire the auto-recentering the user retired by panning.
    */
   const centerOnPerson = useCallback(
-    (personId: string, minZoom = 0) => {
+    (personId: string) => {
       // React Flow's node list can be a render behind the tree — someone a
       // collaborator has just added, or just removed. The selection still lands;
       // only the move is skipped, which beats throwing the viewport away.
@@ -660,13 +659,14 @@ function FlowCanvas(ft: UseFamilyTree) {
       if (!node) return
       const x = node.position.x + NODE_W / 2
       const y = node.position.y + NODE_H / 2
-      instance.setCenter(x, y, { zoom: Math.max(instance.getZoom(), minZoom), duration: 200 })
+      instance.setCenter(x, y, { zoom: Math.max(instance.getZoom(), READABLE_ZOOM), duration: 200 })
     },
     [instance],
   )
 
   /**
-   * Move and zoom the canvas so the family in focus is whole on screen.
+   * Move and zoom the canvas so the family in focus is whole on screen, or its
+   * middle is when it is too wide to read whole (see ./framing).
    *
    * An effect event, so it reads this render's focus and tree without either
    * being a reason to run: a change to the tree never moves the viewport. Only
@@ -682,8 +682,8 @@ function FlowCanvas(ft: UseFamilyTree) {
       coveredOf(canvas),
     )
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    // setViewport and not fitView: fitView stops at the zoom a pinch stops at,
-    // and a family wider than that would be left cut off at both ends.
+    // setViewport and not fitView: fitView frames the box against the whole
+    // canvas, and does not know what is floating over it.
     void instance.setViewport(viewport, { duration: still ? 0 : FRAME_MS })
   })
 
@@ -785,7 +785,7 @@ function FlowCanvas(ft: UseFamilyTree) {
       if (!graph.person(personId)) return
       if (recordPick(personId)) return
       ft.selectNode(personId)
-      centerOnPerson(personId, SEARCH_ZOOM)
+      centerOnPerson(personId)
       // Whoever was looked for is where the canvas is now: the sidebar opening
       // on them must not frame the family in focus again and leave them behind.
       leaveFraming()
@@ -952,8 +952,6 @@ function FlowCanvas(ft: UseFamilyTree) {
     userMovedViewport.current = false
     const observer = new ResizeObserver(() => {
       if (!selectedId || userMovedViewport.current) return
-      // No zoom floor here: this is re-centering after the sheet reflowed, not
-      // revealing someone who was looked for, and it must not zoom the user in.
       centerOnPerson(selectedId)
     })
     observer.observe(el)

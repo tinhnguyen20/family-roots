@@ -153,7 +153,10 @@ test.describe('going up', () => {
     await grandparent(page, 'Hana').click()
 
     await expectLit(page, HANAS)
-    const seen = await settledLayout(page, HANAS)
-    expectWhole(seen, HANAS)
+    // Lena to Quinn is 2000px of paper, too wide to read whole here: the
+    // canvas shows its middle, where the parents stand, at full size.
+    const seen = await settledLayout(page, ['Hana', 'Hugo'])
+    expectWhole(seen, ['Hana', 'Hugo'])
+    expect(seen.viewport.zoom).toBeGreaterThanOrEqual(1)
   })
 })
