@@ -957,11 +957,96 @@ select.ft-input:disabled {
   font-size: 17px;
 }
 
+/* ── a quiet pair ──────────────────────────────────────────────────────────
+   Two text actions side by side with the current one marked: the view switch
+   in the top bar ("Tree", "Calendar") and the Calendar view's filter ("Living",
+   "Everyone"). Neither is gold: Share stays the bar's one gold control, and on
+   the list today's rows are the one gold thing. So the current choice is drawn
+   the way a field is, an inked outline on white, and the other is words in the
+   soft ink that take the Field Locked wash under a pointer. */
+.ft-pair {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ft-pair-choice {
+  position: relative;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--ft-ink-soft);
+  padding: 4px 11px;
+  border: 2px solid transparent;
+  border-radius: 9px 8px 10px 7px / 7px 10px 8px 9px;
+  transition:
+    background-color var(--ft-press),
+    border-color var(--ft-press),
+    color var(--ft-press),
+    opacity var(--ft-press);
+}
+
+.ft-pair-choice[aria-pressed='true'] {
+  cursor: default;
+  color: var(--ft-ink);
+  background: #fff;
+  border-color: var(--ft-ink);
+}
+
+@media (hover: hover) {
+  .ft-pair-choice[aria-pressed='false']:not([aria-disabled='true']):hover {
+    color: var(--ft-ink);
+    background: #f1efe8;
+  }
+}
+
+/* The switch while a relative is being picked: the Locked treatment, kept in
+   its place and a tab stop like every locked control here. */
+.ft-pair-choice[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* The phone's bar is drawn no taller for the switch. Each choice still takes a
+   press 44px tall: the grab handle's trick, where the part a thumb can hit is
+   bigger than the part drawn. */
+.ft-mobile-topbar .ft-pair-choice {
+  font-size: 15px;
+  padding: 3px 8px;
+}
+
+.ft-mobile-topbar .ft-pair-choice::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+/* The two views under the top bar. The tree view is never taken out of the
+   layout: the Calendar view is laid over it, so the canvas keeps its size and
+   comes back exactly as it was left. */
+.ft-views {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
 .ft-flow-layout {
   flex: 1;
   display: flex;
   min-height: 0;
   overflow: hidden;
+  /* Everything floating over the canvas stacks inside this, so the Calendar
+     view laid over it covers the lot whatever their z-index. */
+  isolation: isolate;
 }
 
 .ft-canvas {
@@ -2293,6 +2378,206 @@ select.ft-input:disabled {
   border-radius: 50%;
   border: 1.5px solid #2b2b2b;
   background: repeating-linear-gradient(45deg, #e9e9e4, #e9e9e4 3px, #f6f6f2 3px, #f6f6f2 6px);
+}
+
+/* ── The Calendar view ─────────────────────────────────────────────────────
+   A sheet of the notebook under the top bar: the filter, then a page heading
+   in handwriting for each month, then its days. Names are handwritten; the
+   day, the weekday, the age, the years and "in 3 days" are typed. The rows are
+   the sheet's search answers, set a little taller. It scrolls under a top bar
+   that stays, so the way back to the tree is always there. */
+.ft-calendar {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fdfdfb;
+}
+
+/* A list to read down, so everything in it starts from the left edge; the page
+   centres its text by default. */
+.ft-calendar-sheet {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+  text-align: left;
+}
+
+.ft-calendar--phone .ft-calendar-sheet {
+  padding: 14px 16px max(28px, env(safe-area-inset-bottom));
+}
+
+/* Under a thumb each of Living and Everyone is a whole 44px press. */
+.ft-calendar--phone .ft-calendar-filter .ft-pair-choice {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.ft-calendar-month {
+  margin-top: 22px;
+}
+
+.ft-calendar-heading {
+  margin: 0 0 8px;
+  font-family: var(--ft-script);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ft-ink);
+}
+
+.ft-calendar-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 44px in both shells: a thumb's press, and on a wide screen a row that holds
+   a name over its typed line without crowding. */
+.ft-calendar-row {
+  min-height: 44px;
+  gap: 10px;
+  padding: 6px 12px 6px 10px;
+}
+
+/* At the row's own text size. The row's words already say which kind it is, so
+   the mark is hidden from screen readers. */
+.ft-calendar-mark {
+  flex: none;
+  width: 1.25em;
+  font-size: 16px;
+  line-height: 1;
+  text-align: center;
+}
+
+.ft-calendar-date {
+  flex: none;
+  min-width: 3.5ch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--ft-mono);
+}
+
+.ft-calendar-day {
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+}
+
+.ft-calendar-weekday {
+  font-size: 10px;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  color: var(--ft-ink-soft);
+}
+
+.ft-calendar-lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ft-calendar-top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ft-calendar-name {
+  min-width: 0;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ft-calendar-soon {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--ft-ink);
+}
+
+.ft-calendar-said {
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ft-ink-soft);
+}
+
+/* Today's rows, birthdays and anniversaries alike: the day being pointed at,
+   and the one gold thing on the page. Drawn as the search's active row is, with
+   the small print tinted from the gold so it does not go muddy. */
+.ft-calendar-row[aria-current='date'] {
+  background: #f2c14e;
+  border-color: #c9a227;
+}
+
+.ft-calendar-row[aria-current='date'] .ft-calendar-weekday,
+.ft-calendar-row[aria-current='date'] .ft-calendar-said {
+  color: #5a4d18;
+}
+
+/* The people with no birthday recorded: a heading that says how many, and
+   folded until it is pressed, so it never buries the days above it. Set below
+   the months' size, as what follows them rather than another of them. */
+.ft-calendar-none {
+  margin-top: 30px;
+}
+
+.ft-calendar-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  margin-left: -8px;
+  padding: 4px 8px;
+  border-radius: 9px 8px 10px 7px / 7px 10px 8px 9px;
+  font-size: 17px;
+  color: var(--ft-ink-soft);
+  transition:
+    background-color var(--ft-press),
+    color var(--ft-press);
+}
+
+.ft-calendar--phone .ft-calendar-fold {
+  min-height: 44px;
+}
+
+@media (hover: hover) {
+  .ft-calendar-fold:hover {
+    color: var(--ft-ink);
+    background: #f1efe8;
+  }
+}
+
+.ft-calendar-fold-glyph {
+  font-size: 13px;
+}
+
+/* Nothing to list under the filter: said, in the hand of a remark. */
+.ft-calendar-empty {
+  margin: 26px 0 0;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--ft-ink-soft);
 }
 
 /* ── A person's entry ─────────────────────────────────────────────────────
