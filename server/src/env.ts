@@ -93,4 +93,19 @@ export const env = {
    * instead of N, and one Redis publish instead of N.
    */
   awarenessFlushMs: num('AWARENESS_FLUSH_MS', 50),
+
+  // ── Mail ────────────────────────────────────────────────────────
+  // Optional here; mail/mailer.ts selectMailer decides whether the server can
+  // start without them. An empty value counts as unset.
+
+  /**
+   * Where email is sent through, as one SMTP URL, e.g.
+   * `smtps://user:password@smtp.example.com:465`. Any provider that speaks SMTP
+   * works. Unset outside production, every email is printed to the server log
+   * instead, links included. Unset in production with email sign-in on, the
+   * server refuses to start.
+   */
+  smtpUrl: process.env.SMTP_URL || undefined,
+  /** The From of every email, e.g. `family tree <hello@example.com>`. Required with SMTP_URL. */
+  mailFrom: process.env.MAIL_FROM || undefined,
 }
