@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc -b && prisma generate",
+    "build": "tsc -b && cp src/lib/10k-most-common.txt src/lib/10k-most-common.LICENSE dist/lib/ && prisma generate",
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
+    "argon2": "^0.45.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
