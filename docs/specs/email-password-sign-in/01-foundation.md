@@ -1,7 +1,7 @@
 ---
 title: "Foundation: nullable phone, one session helper, methods switch"
 spec: docs/specs/email-password-sign-in.md
-status: open
+status: done
 blocked_by: []
 ---
 
