@@ -22,7 +22,7 @@ const FAKE_TOKEN =
   Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url') +
   '.fake-sig'
 
-const userWith = (name: string) => ({ id: 'user-primary', phone: PRIMARY.phone, name })
+const userWith = (name: string) => ({ id: 'user-primary', phone: PRIMARY.phone, name, email: null, emailConfirmed: false, confirmBy: null })
 
 async function signIn(page: Page) {
   await page.route('/api/auth/refresh', (route) =>

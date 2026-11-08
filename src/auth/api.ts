@@ -1,15 +1,32 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
 
+/** The `user` the server answers with: serializeUser in server/src/lib/userView.ts. */
 export interface AuthUser {
   id: string
-  phone: string
   /**
    * Never null: every route that mints or restores a session fills a missing
-   * name with a generated one (ensureDisplayName in server/src/routes/auth.ts).
+   * name with a generated one (ensureDisplayName in server/src/lib/session.ts).
    * A TreeMember's name is still nullable — that account may not have signed in
    * since — so the two are not the same type.
    */
   name: string
+  /** Null for an account that signs in only by email. */
+  phone: string | null
+  /** Null for an account that signs in only by phone. */
+  email: string | null
+  emailConfirmed: boolean
+  /**
+   * ISO date-time when this account and the trees it started are deleted unless
+   * it confirms first. Non-null is the one test for "unconfirmed": nothing
+   * works it out from the fields above.
+   */
+  confirmBy: string | null
+}
+
+/** Which sign-in methods the server has on: GET /api/auth/methods. */
+export interface AuthMethods {
+  phone: boolean
+  email: boolean
 }
 
 export class ApiError extends Error {

@@ -56,7 +56,7 @@ async function getOrCreateUser(phone: string, name: string) {
     update: {},
     create: { phone, name },
   })
-  const token = signAccessToken({ sub: user.id, phone: user.phone })
+  const token = signAccessToken({ sub: user.id })
   const refresh = generateRefreshToken()
   await prisma.refreshToken.create({
     data: { userId: user.id, tokenHash: refresh.hash, expiresAt: refresh.expiresAt },

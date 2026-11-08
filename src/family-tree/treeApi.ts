@@ -33,7 +33,8 @@ interface EdgeDTO {
 
 interface TreeMemberDTO {
   userId: string
-  phone?: string
+  // Only on the caller's own row, and null if that account has no phone.
+  phone?: string | null
   name: string | null
   role: WireRole
 }
@@ -200,7 +201,8 @@ export function revokeInvite(treeId: string, inviteId: string): Promise<void> {
 export interface MemberSummary {
   userId: string
   name: string | null
-  phoneLast4: string
+  /** Null for an account that signs in only by email. Its email is never sent in its place. */
+  phoneLast4: string | null
   role: Role
 }
 

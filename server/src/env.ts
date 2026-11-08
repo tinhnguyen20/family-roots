@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import { parseAuthMethods } from './lib/authMethods.js'
 
 function required(name: string): string {
   const v = process.env[name]
@@ -17,6 +18,8 @@ function num(name: string, fallback: number): number {
   return parsed
 }
 
+const authMethods = parseAuthMethods(process.env.AUTH_METHODS)
+
 export const env = {
   port: Number(process.env.PORT ?? 4000),
   clientOrigin: required('CLIENT_ORIGIN'),
@@ -29,9 +32,23 @@ export const env = {
   jwtRefreshSecret: required('JWT_REFRESH_SECRET'),
   accessTokenTtlSeconds: 60 * 60,
   refreshTokenTtlDays: 30,
-  twilioAccountSid: required('TWILIO_ACCOUNT_SID'),
-  twilioAuthToken: required('TWILIO_AUTH_TOKEN'),
-  twilioVerifyServiceSid: required('TWILIO_VERIFY_SERVICE_SID'),
+  /**
+   * Which sign-in methods are on: AUTH_METHODS, a comma list of `phone` and
+   * `email`, default `phone`. An empty list or an unknown name stops the server
+   * here. A method that is off answers 404 on all of its routes.
+   */
+  authMethods,
+  /**
+   * Required only while phone sign-in is on, so an email-only deployment needs
+   * no Twilio account. Null when it is off; nothing then contacts Twilio.
+   */
+  twilio: authMethods.phone
+    ? {
+        accountSid: required('TWILIO_ACCOUNT_SID'),
+        authToken: required('TWILIO_AUTH_TOKEN'),
+        verifyServiceSid: required('TWILIO_VERIFY_SERVICE_SID'),
+      }
+    : null,
   isProduction: process.env.NODE_ENV === 'production',
 
   // ── Capacity knobs ──────────────────────────────────────────────
@@ -93,4 +110,19 @@ export const env = {
    * instead of N, and one Redis publish instead of N.
    */
   awarenessFlushMs: num('AWARENESS_FLUSH_MS', 50),
+
+  // ── Mail ────────────────────────────────────────────────────────
+  // Optional here; mail/mailer.ts selectMailer decides whether the server can
+  // start without them. An empty value counts as unset.
+
+  /**
+   * Where email is sent through, as one SMTP URL, e.g.
+   * `smtps://user:password@smtp.example.com:465`. Any provider that speaks SMTP
+   * works. Unset outside production, every email is printed to the server log
+   * instead, links included. Unset in production with email sign-in on, the
+   * server refuses to start.
+   */
+  smtpUrl: process.env.SMTP_URL || undefined,
+  /** The From of every email, e.g. `family tree <hello@example.com>`. Required with SMTP_URL. */
+  mailFrom: process.env.MAIL_FROM || undefined,
 }
