@@ -4,6 +4,7 @@ import { Prisma, type TreeInvite } from '@prisma/client'
 import { prisma } from '../prisma.js'
 import { requireAuth } from '../middleware/auth.js'
 import { findMembership, requireTreeRole } from '../lib/roles.js'
+import { membersAsSeenBy } from '../lib/memberView.js'
 import {
   assertCanChangeRole,
   assertCanGrant,
@@ -14,7 +15,6 @@ import {
   rolesAbove,
 } from '../lib/memberPolicy.js'
 import { mintWsTicket } from '../lib/wsTickets.js'
-import { membersAsSeenBy } from '../lib/memberView.js'
 import { HttpError } from '../middleware/errorHandler.js'
 import {
   createEdgeSchema,
@@ -34,8 +34,6 @@ import type { RelationEdge } from '../ws/types.js'
 export const treesRouter = Router()
 treesRouter.use(requireAuth)
 
-const ROLE_RANK = { VIEWER: 0, COMMENTER: 1, EDITOR: 2, ADMIN: 3 } as const
-
 function serializeTree(tree: Awaited<ReturnType<typeof loadFullTree>>, viewerId: string) {
   return {
     id: tree.id,
@@ -52,7 +50,7 @@ function serializeTree(tree: Awaited<ReturnType<typeof loadFullTree>>, viewerId:
       since: e.since,
       until: e.until,
     })),
-    members: membersAsSeenBy(tree.members, viewerId),
+    members: membersAsSeenBy(tree.members, viewerId, tree.ownerId),
   }
 }
 
