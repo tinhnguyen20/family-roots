@@ -58,6 +58,9 @@ The path through the product, read from the build:
 4. **Editor:** a canvas of people joined by lines.
    - Add a person, or add a parent, child, partner or sibling around someone.
    - Edit a person: name, nicknames, date of birth, date of death, sex, notes.
+     Each date is a month and a day picked from lists and a year typed in, any
+     of which may be left empty, so a year alone or a birthday without its
+     year can be recorded.
    - Record parents, partners and children against people already on the canvas.
    - Search by name or nickname; highlight one person's immediate family, their
      mother's side or their father's side.
@@ -67,9 +70,17 @@ The path through the product, read from the build:
      children at a time: each is brought whole onto the screen and lit, with a
      note saying whose children its parents are and a way up to that family.
    - See who else is in the tree right now.
+   - Switch from the tree to the **Calendar** in the top bar: the birthdays and
+     death anniversaries in the year ahead, a month at a time from today, each
+     marked 🎂 or 🕊️. Living shows the birthdays of the people still alive,
+     with the age they turn; Everyone adds the birthdays of those who have died
+     and the anniversaries of their deaths. The people with no birthday
+     recorded come last, folded away. Pressing a name opens that person on the
+     tree. The owner asked for this view on 2026-11-07.
 
 On a wide screen the editor is a canvas with a details sidebar. On a phone the
-details and the search live in a sheet that rises from the bottom.
+details and the search live in a sheet that rises from the bottom. The Calendar
+is reached from the top bar on both, and every role gets it in full.
 
 A relative joining by link who is not signed in is taken through sign-in first
 and then straight into the tree.
@@ -103,12 +114,35 @@ and then straight into the tree.
   without its marks still finds the person.
 - **Changes are live.** An edit by one person appears on everyone else's canvas
   without a reload.
+- **Dates of birth and death.** The owner asked on 2026-11-07 for a date of
+  birth recorded through fields for month, day and year, and for the date of
+  death to have the same fields, all optional. The rest is read from the build:
+  - A date may be a year alone, a month alone, a month and year, a day and
+    month without the year, or the whole date. The server refuses any other
+    shape, and any day that never happened. The entry also refuses a date later
+    than today, and a death before the birth.
+  - A date written before the fields existed is never rewritten or converted.
+    It is shown as written until someone enters that date again.
+  - An approximate date ("circa 1952") can no longer be recorded as a date. The
+    year can, with the rest in the notes.
+- **The Calendar's rules.** A death goes on the calendar only when its month,
+  day and year are all recorded; that is the owner's rule, from 2026-11-07. A
+  birthday needs only its month and day. Read from the build and not put to
+  the owner: Living means no death recorded and not turning more than 110 this
+  year; Living is the first choice, and the choice is then kept per tree on the
+  device, seen by nobody else; a 29th of February falls on the 28th in a year
+  without one.
 
 ### Terminology
 
 Use these words the way the interface does: **tree**; **person** (a "member" of
 a tree in some labels); **parent**, **partner**, **child**, **sibling**;
 **descendants**; **nickname**; **role**; **invite link**.
+
+Added on 2026-11-07, with the Calendar the owner asked for: **Calendar** (the
+view beside the tree); **birthday**; **anniversary** (the day someone died, as
+it comes round each year). How much of a date each needs is under The
+Calendar's rules.
 
 ### Open decisions
 
@@ -122,6 +156,13 @@ a tree in some labels); **parent**, **partner**, **child**, **sibling**;
 - **Vietnamese names.** The build handles them (search, two-line name fitting)
   and the test data is full of them, but this has not been stated as a
   requirement.
+- **The Calendar and "lineage only".** The Calendar reads only the dates a tree
+  already records, but it is about keeping a family's days rather than
+  recording who descends from whom. Whether Positioning and principle 3 should
+  say so has not been put to the owner.
+- **Lunar anniversaries.** Every anniversary falls on the recorded solar date.
+  A family that keeps a death by the lunar calendar, as many Vietnamese and
+  Chinese families do, will see the wrong day. Nothing has been decided.
 - **Accessibility standard.** None has been set.
 - **Pricing, licensing, and where it is deployed.** Not established.
 
