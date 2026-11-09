@@ -11,6 +11,10 @@ export interface AuthContextValue {
   signInWithEmail: (email: string, password: string) => Promise<AuthUser>
   /** Resolves the same whether or not the address has an account. */
   requestPasswordReset: (email: string) => Promise<void>
+  /** Spends a confirmation link. Signs nobody in; refreshUser picks up the change. */
+  confirmEmail: (token: string) => Promise<void>
+  /** Spends a reset link on a new password and signs in to that account. */
+  resetPassword: (token: string, password: string) => Promise<AuthUser>
   /**
    * The one way into "signed in", with the user a session route answered
    * (authApi's startSession hands it back). Every method ends here.

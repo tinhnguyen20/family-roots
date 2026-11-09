@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { AuthUser } from './api'
 import { setAuthChangeListener, refreshSession } from './api'
 import {
+  confirmEmail,
   confirmOtp,
   devLogin as devLoginRequest,
   logout as logoutRequest,
   requestOtp,
   requestPasswordReset,
+  resetPassword,
   signInWithEmail,
   signUpWithEmail,
   updateDisplayName as updateDisplayNameRequest,
@@ -55,6 +57,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return u
       },
       requestPasswordReset,
+      confirmEmail,
+      resetPassword: async (token, password) => {
+        const u = await resetPassword(token, password)
+        adopt(u)
+        return u
+      },
       adopt,
       // refreshSession reports what it finds through the listener above, so the
       // user (or its absence) lands in state on its own.

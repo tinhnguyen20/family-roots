@@ -1,17 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import './family-tree.css'
 import { useAuth } from '../auth/useAuth'
+import { takeLinkFromFragment } from '../auth/linkFragment'
+import { readOnce, startRoute } from '../auth/linkPages'
+import { ConfirmEmail } from './ConfirmEmail'
 import { CreateTree } from './CreateTree'
 import { Dashboard } from './Dashboard'
 import { Editor } from './Editor'
 import { ForgotPassword } from './ForgotPassword'
 import { Landing } from './Landing'
 import { Login } from './Login'
+import { ResetPassword } from './ResetPassword'
 import { useFamilyTree } from './useFamilyTree'
 import type { Route } from './types'
 
 /** The screens someone signed out may stand on; any other sends them back to the landing. */
-const SIGNED_OUT_ROUTES: readonly Route[] = ['landing', 'login', 'forgot']
+const SIGNED_OUT_ROUTES: readonly Route[] = ['landing', 'login', 'forgot', 'confirm', 'reset']
+
+/**
+ * The confirm or reset link the app was opened on (`/#confirm=…`, `/#reset=…`),
+ * taken out of the address bar the first time it is asked for. That is the
+ * first render, before the session check can send a signed-out visitor to the
+ * landing.
+ */
+const linkAtStart = readOnce(() => (typeof window === 'undefined' ? null : takeLinkFromFragment(window)))
 
 function readJoinToken(): string | null {
   if (typeof window === 'undefined') return null
@@ -26,7 +38,8 @@ function clearJoinTokenFromUrl() {
 
 export function FamilyTreeApp() {
   const auth = useAuth()
-  const ft = useFamilyTree()
+  const emailLink = linkAtStart()
+  const ft = useFamilyTree(startRoute(emailLink))
   const { state, rootRef } = ft
 
   const intent = useRef<'dashboard' | 'create' | 'join'>('dashboard')
@@ -102,6 +115,29 @@ export function FamilyTreeApp() {
             setEmailDraft(email)
             ft.go('login')
           }}
+        />
+      )}
+      {state.route === 'confirm' && emailLink && (
+        <ConfirmEmail
+          token={emailLink.token}
+          onTrees={() => ft.go('dashboard')}
+          onSignIn={() => {
+            // Whoever just confirmed an email signs in with it: open on that form.
+            intent.current = 'dashboard'
+            setEmailDraft('')
+            ft.go('login')
+          }}
+        />
+      )}
+      {state.route === 'reset' && emailLink && (
+        <ResetPassword
+          token={emailLink.token}
+          onSignedIn={handleLoggedIn}
+          onForgot={() => {
+            setEmailDraft(null)
+            ft.go('forgot')
+          }}
+          onBack={() => ft.go('landing')}
         />
       )}
       {state.route === 'dashboard' && (

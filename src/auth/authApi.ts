@@ -64,6 +64,30 @@ export async function requestPasswordReset(email: string): Promise<void> {
   await apiFetch('/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email }) })
 }
 
+/**
+ * Spends a confirmation link, the token from `/#confirm=`. Needs no session and
+ * makes none, so a forwarded link signs nobody in. 400 with one message for a
+ * link that has expired, was used, or never was one.
+ */
+export async function confirmEmail(token: string): Promise<void> {
+  await apiFetch('/auth/email/confirm', { method: 'POST', body: JSON.stringify({ token }) })
+}
+
+/**
+ * Spends a reset link, the token from `/#reset=`, on a new password, and signs
+ * in to that account. The server also confirms its email and signs it out
+ * everywhere else. 400 with the rule's words for a refused password, or the one
+ * message for a spent link.
+ */
+export async function resetPassword(token: string, password: string): Promise<AuthUser> {
+  return startSession(
+    await apiFetch<SessionResponse>('/auth/password/reset', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    }),
+  )
+}
+
 export async function devLogin(key?: string): Promise<AuthUser> {
   return startSession(
     await apiFetch<SessionResponse>('/auth/dev-login', {

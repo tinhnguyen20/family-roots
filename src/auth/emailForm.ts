@@ -38,7 +38,7 @@ export const EMAIL_TAKEN = 'an account with this email already exists'
 export const WRONG_EMAIL_OR_PASSWORD = 'incorrect email or password'
 
 /** A fault, a dropped connection, a method switched off since the screen was drawn. */
-const DID_NOT_GO_THROUGH = "that didn't go through. try again in a moment"
+export const DID_NOT_GO_THROUGH = "that didn't go through. try again in a moment"
 
 export interface EmailFormFailure {
   message: string
