@@ -1,7 +1,7 @@
 ---
 title: "Browser test and PRODUCT.md"
 spec: docs/specs/email-password-sign-in.md
-status: open
+status: done
 blocked_by: ["10", "11", "12"]
 ---
 
