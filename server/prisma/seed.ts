@@ -6,11 +6,46 @@
  * doubles as "undo whatever I did while poking at the test data". Rows that
  * aren't part of the fixture are never touched.
  *
+ * A test user with an email gets it as a confirmed email sign-in, password
+ * included, reset to the fixture on every run.
+ *
  * Usage: npm run seed   (from server/)
  */
 
 import { prisma } from '../src/prisma.js'
-import { loadTestFixtures } from '../src/lib/testUsers.js'
+import { hashPassword } from '../src/lib/password.js'
+import { loadTestFixtures, type TestUser } from '../src/lib/testUsers.js'
+
+/**
+ * The email sign-in columns for a test user, or none when the fixture gives it
+ * no email (a phone-only test user keeps whatever email it was given in the
+ * app). Confirmed, so the purge never takes a test user and nothing waits on a
+ * confirmation link. Any wrong-password pause goes with the reset, as does an
+ * email a person typed over the fixture one through the app.
+ */
+async function emailSignIn(fixture: TestUser) {
+  if (fixture.email === undefined || fixture.password === undefined) return {}
+
+  // Upserting by phone would hit the unique index here as a bare P2002. Say
+  // whose address it is instead, and leave that account alone.
+  const holder = await prisma.user.findUnique({ where: { email: fixture.email } })
+  if (holder && holder.phone !== fixture.phone) {
+    throw new Error(
+      `Test user "${fixture.key}" wants ${fixture.email}, but account ${holder.id} already has it. ` +
+        'Change the email in test-users.json.',
+    )
+  }
+
+  return {
+    email: fixture.email,
+    passwordHash: await hashPassword(fixture.password),
+    emailConfirmedAt: holder?.emailConfirmedAt ?? new Date(),
+    confirmBy: null,
+    reminderSentAt: null,
+    failedPasswordAttempts: 0,
+    passwordPausedUntil: null,
+  }
+}
 
 async function seed() {
   if (process.env.NODE_ENV === 'production') {
@@ -21,13 +56,14 @@ async function seed() {
 
   const userIdByKey = new Map<string, string>()
   for (const fixture of fixtures.users) {
+    const signIn = await emailSignIn(fixture)
     const user = await prisma.user.upsert({
       where: { phone: fixture.phone },
-      update: { name: fixture.name },
-      create: { phone: fixture.phone, name: fixture.name },
+      update: { name: fixture.name, ...signIn },
+      create: { phone: fixture.phone, name: fixture.name, ...signIn },
     })
     userIdByKey.set(fixture.key, user.id)
-    console.log(`user  ${fixture.key.padEnd(14)} ${fixture.phone}  ${user.id}`)
+    console.log(`user  ${fixture.key.padEnd(14)} ${fixture.phone}  ${fixture.email ?? '(no email)'}  ${user.id}`)
   }
 
   for (const tree of fixtures.trees) {
@@ -77,7 +113,10 @@ async function seed() {
     )
   }
 
-  console.log('\nSeed complete. Log in from the DEV-only buttons on the login screen.')
+  console.log(
+    '\nSeed complete. Log in from the DEV-only buttons on the login screen, or with a test ' +
+      'user\'s email and password from test-users.json (needs AUTH_METHODS to include "email").',
+  )
 }
 
 seed()

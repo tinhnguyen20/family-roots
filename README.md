@@ -182,6 +182,12 @@ The seed is idempotent, and re-running it resets each seeded tree back to the
 fixture (including its WAL and persisted Yjs state), so it doubles as "undo
 whatever I just did to the test data". Rows outside the fixture are untouched.
 
+Each test user also gets the `email` and `password` from the fixture as a
+confirmed email sign-in, so with `AUTH_METHODS="phone,email"` in `server/.env`
+you can sign in either way. Re-seeding resets the password and lifts any
+wrong-password pause. The pair is optional per user, and the password has to
+pass the sign-up rules (12+ characters, not a common one).
+
 To test collaboration, run `npm run dev` in both `server/` and the repo root,
 then open the login screen in two browser profiles (or one normal and one
 incognito window — they need separate cookie jars) and click a different

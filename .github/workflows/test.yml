@@ -37,9 +37,9 @@ jobs:
       # The last of the guards in the README's "Why this can't leak into production".
       - name: Check test users are not in the production bundle
         run: |
-          phones=$(node -p "require('./test-users.json').users.map((u) => u.phone.slice(1)).join('|')")
-          if grep -qE "$phones" dist/assets/*.js; then
-            echo "::error::A phone number from test-users.json is in the production bundle"
+          fixtures=$(node -p "require('./test-users.json').users.flatMap((u) => [u.phone.slice(1), u.email].filter(Boolean)).join('|')")
+          if grep -qE "$fixtures" dist/assets/*.js; then
+            echo "::error::A phone number or email from test-users.json is in the production bundle"
             exit 1
           fi
 
