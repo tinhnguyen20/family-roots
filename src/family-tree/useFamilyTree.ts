@@ -24,9 +24,9 @@ interface UiState {
   viewport?: Viewport
 }
 
-function initialUi(): UiState {
+function initialUi(route: Route = 'landing'): UiState {
   return {
-    route: 'landing',
+    route,
     treeId: '',
     inviteRole: 'editor',
     selectedId: null,
@@ -43,9 +43,10 @@ interface SharedLink {
   copied: boolean
 }
 
-export function useFamilyTree() {
+/** `startRoute` is the screen it opens on: the landing, or the page an emailed link opens. */
+export function useFamilyTree(startRoute: Route = 'landing') {
   const { user, status } = useAuth()
-  const [ui, setUi] = useState<UiState>(initialUi)
+  const [ui, setUi] = useState<UiState>(() => initialUi(startRoute))
   const [linkCopied, setLinkCopied] = useState(false)
   const [link, setLink] = useState<SharedLink | null>(null)
   // The same link, for callbacks that must see the latest one without being

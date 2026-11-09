@@ -483,6 +483,17 @@ select.ft-input:disabled {
   margin-top: 0;
 }
 
+/* The pages an emailed link opens: the answer under the headline, then how to
+   carry on, then the way on. */
+.ft-link-page-note,
+.ft-link-page-error {
+  margin: 14px 0 8px;
+}
+
+.ft-link-page-how {
+  margin: 0 0 14px;
+}
+
 /* A real submit button wearing .ft-button, which is otherwise a div. */
 button.ft-auth-submit {
   display: block;

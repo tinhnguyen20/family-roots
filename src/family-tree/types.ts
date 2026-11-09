@@ -2,7 +2,7 @@ import type { Role } from './permissions'
 import type { UnionKind } from './relations'
 import type { Sex } from './sex'
 
-export type Route = 'landing' | 'create' | 'login' | 'forgot' | 'dashboard' | 'editor'
+export type Route = 'landing' | 'create' | 'login' | 'forgot' | 'confirm' | 'reset' | 'dashboard' | 'editor'
 
 export type EdgeKind = 'union' | 'parent'
 
