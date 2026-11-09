@@ -330,6 +330,11 @@ account that exists today, mine among them, signs in by phone.
 - Sign-up creates the account unconfirmed, sets its confirm-by date to now plus the grace
   setting (default 30 days), signs it in, and sends a confirmation link. The email states the
   confirm-by date.
+- The confirm-by date is a whole day. The grace setting picks the UTC day it lands on, and the
+  deadline stored is the moment that day has ended everywhere (12:00 UTC the next day, its end
+  in UTC−12). The emails and the dashboard all name that day, so "confirm by December 8" is
+  true wherever it is read. Decided in the review on 2026-11-09: a deadline partway through a
+  day let the purge act before the end of the day the account was told.
 - A confirmation link lasts 7 days. Asking for a new one, correcting the address, and the
   reminder each issue a fresh link and void the earlier ones.
 - Asking for a new link is limited to one per minute per account.

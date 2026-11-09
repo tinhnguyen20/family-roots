@@ -32,9 +32,15 @@ const BAD_LINK = 'this link has expired or was already used'
 const CONFIRM_TO_INVITE = 'confirm your email to invite people'
 const CONFIRM_LINK = new RegExp(`^${process.env.CLIENT_ORIGIN}/#confirm=([A-Za-z0-9_-]+)$`, 'm')
 
-/** "december 8, 2026": how an email writes a date, worked out independently of the server's formatter. */
+/**
+ * "december 8, 2026": how an email names a whole-day deadline, worked out
+ * independently of the server's formatter. It is the day that has just ended in
+ * UTC−12 ("Etc/GMT+12": the sign is POSIX's, the other way round).
+ */
 const inMailWords = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).toLowerCase()
+  new Date(Date.parse(iso) - 1)
+    .toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Etc/GMT+12' })
+    .toLowerCase()
 
 /**
  * The confirmation link in the newest message to `to`, once there are more
@@ -89,9 +95,10 @@ const section: AuthSection = {
       const user = signup.body.user ?? {}
       const confirmBy = Date.parse(user.confirmBy)
       h.check(
-        'the account comes back unconfirmed, with a confirm-by date 30 days out',
+        'the account comes back unconfirmed, with a confirm-by date at the end of a whole day 30 days out',
         user.email === ada && user.emailConfirmed === false && user.phone === null &&
-          confirmBy >= before + 30 * DAY && confirmBy <= Date.now() + 30 * DAY,
+          confirmBy > before + 30 * DAY && confirmBy <= Date.now() + 31.5 * DAY &&
+          new Date(confirmBy).toISOString().endsWith('T12:00:00.000Z'),
         JSON.stringify(user),
       )
       const adaMail = await confirmTokenFor(a, ada)

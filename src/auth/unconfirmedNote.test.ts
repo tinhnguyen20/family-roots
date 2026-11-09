@@ -2,8 +2,8 @@
  * What the dashboard note and the share screen say to an account that has not
  * confirmed its email.
  *
- * Pure: the note's clock is passed in, so these tests pick their own today, and
- * every moment is built from local fields the way the viewer's clock reads.
+ * Pure: the note's clock is passed in, so these tests pick their own today,
+ * built from local fields the way the viewer's clock reads.
  *
  * Usage: npm test
  */
@@ -12,9 +12,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { checkCorrection, correctionFailure, isUnconfirmed, noteSentence, resendFailure } from './unconfirmedNote'
 
-/** A moment on the viewer's clock, as an ISO string the way the server sends it. */
-function at(year: number, month: number, day: number, hour = 12): string {
-  return new Date(year, month - 1, day, hour).toISOString()
+/**
+ * The deadline the server sets for a day, the moment it has ended everywhere,
+ * as an ISO string the way the server sends it (see ./confirmBy.test.ts).
+ */
+function deadline(year: number, month: number, day: number): string {
+  return new Date(Date.UTC(year, month - 1, day + 1, 12)).toISOString()
 }
 
 /** Mid-morning on November 8, 2026, the viewer's today in every test below. */
@@ -28,49 +31,47 @@ function read(confirmBy: string, now = NOW): string {
 
 // ── the sentence ──────────────────────────────────────────────────
 
-test('a month out, it says sharing waits and what goes on the day, with the date in words', () => {
+test('a month out, it says sharing waits and what goes after the day, with the date in words', () => {
+  // After, not on: the deletion waits until the day has ended everywhere, which
+  // for most readers is some way into their next day.
   assert.equal(
-    read(at(2026, 12, 8)),
+    read(deadline(2026, 12, 8)),
     "until your email is confirmed you can't share a tree. if it isn't confirmed by December 8, 2026, " +
-      'this account and the trees you started will be deleted on that day.',
+      'this account and the trees you started will be deleted after that day.',
   )
 })
 
 test('the date is its own part, so it can be set in type apart from the words', () => {
-  assert.equal(noteSentence(at(2026, 12, 8), NOW).date, 'December 8, 2026')
+  assert.equal(noteSentence(deadline(2026, 12, 8), NOW).date, 'December 8, 2026')
 })
 
 test('within the week it says how soon beside the date', () => {
   assert.equal(
-    read(at(2026, 11, 11)),
+    read(deadline(2026, 11, 11)),
     "until your email is confirmed you can't share a tree. if it isn't confirmed by November 11, 2026 (in 3 days), " +
-      'this account and the trees you started will be deleted on that day.',
+      'this account and the trees you started will be deleted after that day.',
   )
-  assert.match(read(at(2026, 11, 9)), /by November 9, 2026 \(tomorrow\), this account/)
+  assert.match(read(deadline(2026, 11, 9)), /by November 9, 2026 \(tomorrow\), this account/)
 })
 
 test('on the day itself it says today', () => {
-  assert.match(read(at(2026, 11, 8, 18)), /by November 8, 2026 \(today\), this account/)
+  assert.match(read(deadline(2026, 11, 8)), /by November 8, 2026 \(today\), this account/)
 })
 
 test('once the day has gone it says the deletion can come at any time, not that it is to come', () => {
   // The account outlives its date while the purge is off, in dry-run, or has
-  // not run yet this hour. "will be deleted on that day" would be a day past.
+  // not run yet this hour. "will be deleted after that day" would be a day past.
   assert.equal(
-    read(at(2026, 11, 6)),
+    read(deadline(2026, 11, 6)),
     "until your email is confirmed you can't share a tree. it was due by November 6, 2026, " +
       'so this account and the trees you started can be deleted at any time.',
   )
 })
 
-test('earlier today is not gone: the day is still today', () => {
-  assert.match(read(at(2026, 11, 8, 1)), /by November 8, 2026 \(today\), this account/)
-})
-
 // ── who is asked ──────────────────────────────────────────────────
 
 test('an account with a confirm-by date is unconfirmed', () => {
-  assert.equal(isUnconfirmed({ confirmBy: at(2026, 12, 8) }), true)
+  assert.equal(isUnconfirmed({ confirmBy: deadline(2026, 12, 8) }), true)
 })
 
 test('nothing else makes an account unconfirmed: a phone account whose added email is not confirmed yet risks nothing', () => {

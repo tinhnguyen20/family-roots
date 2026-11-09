@@ -33,6 +33,9 @@ export const passwordRouter = Router()
 const MINUTE = 60 * 1000
 
 const forgotLimiter = perIpLimiter(15 * MINUTE, 5)
+// A change that gets past the current password costs two hashes, and the pause
+// only counts wrong ones.
+const changePasswordLimiter = perIpLimiter(15 * MINUTE, 20)
 /** One reset email a minute per address typed, in memory per instance like the OTP cooldown. */
 const resetEmailCooldown = createCooldown(MINUTE)
 
@@ -107,7 +110,7 @@ passwordRouter.post('/password/reset', requireMethod('email'), linkLimiter, asyn
 // change it, and a wrong one counts towards the pause as it does at sign-in.
 // The session the change is made from stays signed in; every other one is
 // signed out.
-passwordRouter.post('/me/password', requireMethod('email'), requireAuth, async (req, res) => {
+passwordRouter.post('/me/password', requireMethod('email'), changePasswordLimiter, requireAuth, async (req, res) => {
   const { currentPassword, newPassword } = changePasswordSchema.parse(req.body)
   const account = await prisma.user.findUnique({ where: { id: req.user!.sub } })
   if (!account) throw new HttpError(404, 'User not found')
