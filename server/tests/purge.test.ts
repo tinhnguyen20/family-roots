@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { createPurge, startPurge, type PurgeOptions, type PurgeStore } from '../src/workers/purge.js'
+import { createPurge, parsePurgeMode, startPurge, type PurgeOptions, type PurgeStore } from '../src/workers/purge.js'
 import type { DrainLease } from '../src/workers/walDrain.js'
 import { createMemoryPurgeStore, type MemoryPurgeStore } from './fakes/memoryPurgeStore.js'
 import { deniedLease, failOpenLease } from './fakes/fakeLease.js'
@@ -560,5 +560,24 @@ describe('startPurge', () => {
     await settle()
     assert.equal(store.account('due'), undefined, 'the next cycle purges')
     await stop()
+  })
+})
+
+// PURGE_MODE. A throw here is the server refusing to start.
+describe('parsePurgeMode', () => {
+  it('is on when unset', () => {
+    assert.equal(parsePurgeMode(undefined), 'on')
+  })
+
+  it('takes each mode by name, with spaces around it allowed', () => {
+    assert.equal(parsePurgeMode('on'), 'on')
+    assert.equal(parsePurgeMode('dry-run'), 'dry-run')
+    assert.equal(parsePurgeMode(' off '), 'off')
+  })
+
+  it('refuses anything else, set but empty included, rather than falling back to on', () => {
+    for (const raw of ['', ' ', 'dryrun', 'ON', 'true', 'false', 'dry-run,off']) {
+      assert.throws(() => parsePurgeMode(raw), /PURGE_MODE/, JSON.stringify(raw))
+    }
   })
 })
