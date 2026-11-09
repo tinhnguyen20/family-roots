@@ -7,10 +7,10 @@ import { test, expect, type Page } from '@playwright/test'
  * The entry exists because the form it replaced did not fit: someone with two
  * partners and two children ran to more than twice the height of the sheet, so
  * opening a person showed their name and little else. What is pinned here is
- * that a person can be read without scrolling, that every relationship can
- * still be added from the entry now that the sheet's own "Define a
- * relationship" grid is gone, and that no field is small enough for a phone to
- * zoom the page into.
+ * that every relationship can still be added from the entry now that the
+ * sheet's own "Define a relationship" grid is gone, and that the entry keeps to
+ * under half the screen — scrolling under its name rather than covering the
+ * canvas the person is on — with the bin that removes them pinned beside it.
  *
  * Offline: this file never reaches the server, so it never touches a real tree.
  */
@@ -64,5 +64,33 @@ test.describe('a person’s entry on a phone', () => {
     await lead(page, 'siblings').tap()
     await panel(page).getByText('＋ Add sibling').tap()
     await expect(actions(page)).toContainText('addRelative sibling -')
+  })
+
+  test('the entry keeps to under half the screen, and its bin stays in reach', async ({ page }) => {
+    await select(page, 'Ann')
+
+    const sheet = page.locator('.ft-sheet')
+    const share = await sheet.evaluate((el) => el.getBoundingClientRect().height / window.innerHeight)
+    expect(share).toBeLessThan(0.5)
+
+    // Scrolled to its foot, the name and the bin beside it come along: whose
+    // entry this is, and the way to take them off the tree.
+    await sheet.locator('.ft-sheet-body').evaluate((el) => (el.scrollTop = el.scrollHeight))
+    await expect(openName(page)).toBeInViewport()
+    const bin = panel(page).getByRole('button', { name: 'Remove person' })
+    await expect(bin).toBeInViewport()
+
+    // A tap only asks. The box to answer in has the keyboard, and is where the
+    // keyboard will not cover it.
+    await bin.tap()
+    const dialog = page.getByRole('dialog', { name: 'Remove “Ann”?' })
+    const field = dialog.getByLabel('Type their full name to confirm')
+    await expect(field).toBeFocused()
+    await expect(field).toBeInViewport()
+    await expect(actions(page)).not.toContainText('removeNode')
+
+    await field.fill('Ann')
+    await dialog.getByText('Remove forever', { exact: true }).tap()
+    await expect(actions(page)).toContainText('removeNode ann')
   })
 })

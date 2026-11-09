@@ -131,7 +131,7 @@ async function startInstance(port: number): Promise<Instance> {
 // ── Test utilities (same shapes as collab.integration.ts) ─────────
 async function createUser(phone: string, name: string) {
   const user = await prisma.user.upsert({ where: { phone }, update: {}, create: { phone, name } })
-  return { user, token: signAccessToken({ sub: user.id, phone: user.phone }) }
+  return { user, token: signAccessToken({ sub: user.id }) }
 }
 
 async function apiCall(base: string, path: string, token: string, method = 'GET', body?: object) {

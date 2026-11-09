@@ -50,6 +50,39 @@ test('parseTestFixtures rejects duplicate phones', () => {
   assert.throws(() => parseTestFixtures(bad), /Duplicate test user phone/)
 })
 
+const WITH_EMAIL = { ...MINIMAL.users[0], email: ' Dev@Example.com ', password: 'family-roots-dev' }
+
+test('parseTestFixtures stores a test user email as the app does: trimmed and lower-cased', () => {
+  const fixtures = parseTestFixtures({ users: [WITH_EMAIL], trees: [] })
+  assert.equal(fixtures.users[0].email, 'dev@example.com')
+  assert.equal(fixtures.users[0].password, 'family-roots-dev')
+})
+
+test('parseTestFixtures rejects an email without a password, and the reverse', () => {
+  const { password: _password, ...emailOnly } = WITH_EMAIL
+  const { email: _email, ...passwordOnly } = WITH_EMAIL
+  assert.throws(() => parseTestFixtures({ users: [emailOnly], trees: [] }), /both an email and a password/)
+  assert.throws(() => parseTestFixtures({ users: [passwordOnly], trees: [] }), /both an email and a password/)
+})
+
+test('parseTestFixtures rejects a malformed email', () => {
+  const bad = { users: [{ ...WITH_EMAIL, email: 'dev-at-example' }], trees: [] }
+  assert.throws(() => parseTestFixtures(bad), /doesn't look like an email address/)
+})
+
+test('parseTestFixtures rejects a password the sign-up rules would refuse', () => {
+  const bad = { users: [{ ...WITH_EMAIL, password: 'short' }], trees: [] }
+  assert.throws(() => parseTestFixtures(bad), /Test user "a" password: use at least 12 characters/)
+})
+
+test('parseTestFixtures rejects duplicate emails, however they are cased', () => {
+  const bad = {
+    users: [WITH_EMAIL, { ...WITH_EMAIL, key: 'b', phone: '+15550000009', email: 'dev@example.com' }],
+    trees: [],
+  }
+  assert.throws(() => parseTestFixtures(bad), /Duplicate test user email "dev@example.com"/)
+})
+
 test('parseTestFixtures rejects a tree owned by an unknown user key', () => {
   const bad = {
     ...MINIMAL,
@@ -119,6 +152,7 @@ test('the repo fixture file parses', () => {
   assert.ok(fixtures.users.length >= 2, 'need at least two test users to exercise collaboration')
   for (const user of fixtures.users) {
     assert.doesNotThrow(() => phoneSchema.parse(user.phone), `${user.key} has a valid phone`)
+    assert.ok(user.email && user.password, `${user.key} can sign in by email as well`)
   }
 })
 

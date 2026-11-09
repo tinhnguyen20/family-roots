@@ -37,9 +37,9 @@ jobs:
       # The last of the guards in the README's "Why this can't leak into production".
       - name: Check test users are not in the production bundle
         run: |
-          phones=$(node -p "require('./test-users.json').users.map((u) => u.phone.slice(1)).join('|')")
-          if grep -qE "$phones" dist/assets/*.js; then
-            echo "::error::A phone number from test-users.json is in the production bundle"
+          fixtures=$(node -p "require('./test-users.json').users.flatMap((u) => [u.phone.slice(1), u.email].filter(Boolean)).join('|')")
+          if grep -qE "$fixtures" dist/assets/*.js; then
+            echo "::error::A phone number or email from test-users.json is in the production bundle"
             exit 1
           fi
 
@@ -58,6 +58,8 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      # Prisma 7 no longer generates the client on install.
+      - run: npx prisma generate
       - run: npm test
       - run: npm run build
 
@@ -123,14 +125,14 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: server
+      - run: npx prisma generate
+        working-directory: server
       - run: npx playwright install --with-deps chromium
       - run: cp server/.env.example server/.env
       - run: npx prisma migrate deploy
         working-directory: server
       # Not for the trees. Playwright's workers sign in as the same dev users at once,
       # and on an empty database they race to create them: the loser gets a 500.
-      # The CLI rather than `npm run seed`: the Prisma client was generated before
-      # .env existed, so only the CLI will load it.
       - run: npx prisma db seed
         working-directory: server
       - name: Start the API
@@ -147,6 +149,9 @@ jobs:
         working-directory: server
         timeout-minutes: 3
       - run: npm run test:tree-delete
+        working-directory: server
+        timeout-minutes: 3
+      - run: npm run test:auth
         working-directory: server
         timeout-minutes: 3
       - run: npm run test:access

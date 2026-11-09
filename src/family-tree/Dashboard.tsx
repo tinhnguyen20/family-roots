@@ -5,6 +5,8 @@ import { MAX_DISPLAY_NAME, validateDisplayName } from '../auth/displayName'
 import { deleteTree, listTrees, type TreeSummary } from './treeApi'
 import { can, labelOf } from './permissions'
 import { pressable } from './pressable'
+import { AccountArea } from './AccountArea'
+import { UnconfirmedNote } from './UnconfirmedNote'
 import {
   IDLE,
   armedTree,
@@ -236,8 +238,10 @@ export function Dashboard({ onCreate, onOpenTree, notice = null }: DashboardProp
             </p>
           )}
 
-          <p className="ft-sub">{auth.user?.phone}</p>
+          <AccountArea />
         </div>
+
+        <UnconfirmedNote />
 
         {notice && (
           <p className="ft-error" role="alert" data-testid="dashboard-notice" style={{ marginBottom: 20 }}>

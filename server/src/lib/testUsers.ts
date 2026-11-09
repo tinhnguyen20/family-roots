@@ -11,6 +11,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
+import { checkEmailAddress } from './emailAddress.js'
+import { checkPasswordRules } from './password.js'
 import { phoneSchema, roleSchema } from './validation.js'
 
 // src/lib/ -> repo root, and dist/lib/ -> repo root: same depth either way.
@@ -21,10 +23,27 @@ function fixturesPath(): string {
   return process.env.TEST_FIXTURES_PATH || DEFAULT_FIXTURES_PATH
 }
 
+/** Held as the app stores an address: trimmed and lower-cased. */
+const testEmailSchema = z.string().transform((raw, ctx) => {
+  const address = checkEmailAddress(raw)
+  if (!address.ok) {
+    ctx.addIssue({ code: 'custom', message: address.error })
+    return z.NEVER
+  }
+  return address.email
+})
+
 const testUserSchema = z.object({
   /** Stable handle used by the seed and `POST /auth/dev-login`. */
   key: z.string().trim().min(1),
   phone: phoneSchema,
+  /**
+   * Email sign-in on top of the phone, as on an account that added an email.
+   * Both or neither, like the email and passwordHash columns. The password is
+   * in the clear because this file never leaves a dev machine.
+   */
+  email: testEmailSchema.optional(),
+  password: z.string().optional(),
   /** Stored on the User row. */
   name: z.string().trim().min(1),
   /** Shown on the DEV-only login button. */
@@ -71,19 +90,32 @@ export type TestFixtures = z.infer<typeof testFixturesSchema>
 
 /**
  * Validates the fixture shape and the cross-references Zod cannot express:
- * duplicate keys/phones would make lookups ambiguous, and a dangling person or
- * user reference would only surface as a foreign-key error mid-seed.
+ * duplicate keys/phones/emails would make lookups ambiguous, and a dangling
+ * person or user reference would only surface as a foreign-key error mid-seed.
+ * A password is held to the sign-up rules, so a test user never has one the
+ * app itself would refuse.
  */
 export function parseTestFixtures(raw: unknown): TestFixtures {
   const fixtures = testFixturesSchema.parse(raw)
 
   const userKeys = new Set<string>()
   const phones = new Set<string>()
+  const emails = new Set<string>()
   for (const user of fixtures.users) {
     if (userKeys.has(user.key)) throw new Error(`Duplicate test user key "${user.key}"`)
     if (phones.has(user.phone)) throw new Error(`Duplicate test user phone "${user.phone}"`)
     userKeys.add(user.key)
     phones.add(user.phone)
+
+    if ((user.email === undefined) !== (user.password === undefined)) {
+      throw new Error(`Test user "${user.key}" needs both an email and a password, or neither`)
+    }
+    if (user.email !== undefined && user.password !== undefined) {
+      if (emails.has(user.email)) throw new Error(`Duplicate test user email "${user.email}"`)
+      emails.add(user.email)
+      const rules = checkPasswordRules(user.password, { email: user.email })
+      if (!rules.ok) throw new Error(`Test user "${user.key}" password: ${rules.message}`)
+    }
   }
 
   const treeIds = new Set<string>()

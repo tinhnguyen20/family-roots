@@ -35,7 +35,7 @@ export interface NodeView {
   selectedId: string | null
   /**
    * Whether this person may change the tree. The chips beside a selected node
-   * are its edit affordances — ＋ parent, ＋ child, ⌫ — so a reader selects a
+   * are its edit affordances — ＋ parent, ＋ child, the bin — so a reader selects a
    * person and gets the person, not the controls.
    */
   canEdit: boolean

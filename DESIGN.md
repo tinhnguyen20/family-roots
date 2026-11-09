@@ -1,5 +1,5 @@
 ---
-name: our family tree
+name: rootedbranches
 description: A shared family notebook — ink on paper, one highlighter, handwriting for people and typewriter for facts.
 colors:
   ink: "#2b2b2b"
@@ -192,7 +192,7 @@ Graphite ink and warm off-white paper, with one highlighter and one red pen.
 - **Gold Wash** (`gold-wash`): the paper of the hint note in the corner of the canvas, and nothing else.
 
 ### Secondary
-- **Red Pen** (`danger`): destruction and errors only. Delete a family tree, Remove person, the ⌫ chip, the frame of the tree lined up for deletion, error messages (among them the line under a person's dates when a date is refused, and the rule of the blank that holds it).
+- **Red Pen** (`danger`): destruction and errors only. Delete a family tree, the bin that removes a person (in their entry and beside their box), the remove dialog, the frame of the tree lined up for deletion, error messages (among them the line under a person's dates when a date is refused, and the rule of the blank that holds it).
 - **Red Pen Deep** (`danger-deep`): the border of a filled red button.
 - **Red Wash** (`danger-wash`): the ground of the delete confirmation box and the hover of the outlined delete button.
 - **Red Ink** (`danger-ink`): small text on the red wash.
@@ -208,7 +208,7 @@ Graphite ink and warm off-white paper, with one highlighter and one red pen.
 - **Field** (`field`): anything you can type in or press that is not the main action: inputs, person boxes, plain buttons, list rows.
 - **Field Locked** (`field-locked`): a field that can be read but not changed, and the hover wash on quiet controls.
 - **Rule** (`rule`): the canvas dots, dashed dividers, the command-bar divider.
-- **Rule Strong** (`rule-strong`): the border of a locked field, the sheet's grab handle, scrollbar thumbs.
+- **Rule Strong** (`rule-strong`): the border of a locked field, scrollbar thumbs.
 
 ### Named Rules
 **The One Highlighter Rule.** Gold means exactly two things: "this is the main thing to do here" and "this is the one that is on". A screen has one gold action. If a second thing wants gold, one of them is not the main action.
@@ -229,7 +229,7 @@ Graphite ink and warm off-white paper, with one highlighter and one red pen.
 
 ### Hierarchy
 - **Display** (400, 27px, 1.1): the product name beside the leaf mark on the way in. Used once.
-- **Headline** (700, 26px, 1.15): the title of a card screen — "Your family trees", "Log in", "New family tree".
+- **Headline** (700, 26px, 1.15): the title of a card screen — "Your family trees", "Sign in", "New family tree".
 - **Title** (400, 19–21px, 1.2): the words on a main button, a choice, a tree's name in a row or in the top bar, the delete confirmation's question, a month's heading in the Calendar view.
 - **Body** (400, 15–16px, 1.3): every other handwritten word — small buttons, chips, search results, hints, empty-state remarks. On a person box the name is set at 13px (given names) over 16px (surname) and shrinks to fit, never below 9px.
 - **Data** (mono 400, 13px): values the system holds exactly — dates, phone numbers, the options in a select, notes.
@@ -250,7 +250,7 @@ There are two layouts.
 
 **The editor** fills the window. A top bar carries the leaf (the way back to the list), the tree's name, the switch between the tree and the Calendar view, who else is here, and Share. Below it the canvas is a dotted sheet on a 20px grid. Things float over the canvas in fixed corners so they never fight: search top-left (260px), the hint or highlight note top-right (200px at most), the command bar bottom-centre with the parents note standing on it, zoom controls bottom-right. A details sidebar sits on the left: 320px open, 28px collapsed. It holds the open person's entry. Person boxes are a fixed 140 × 58px. Choosing Calendar lays the Calendar view over everything under the bar, sidebar and sheet included (see Calendar View); the canvas stays laid out beneath it, so nothing on it moves.
 
-**Below 780px** the editor changes shape rather than shrinking. The sidebar becomes a sheet rising from the bottom (at most 70% of the viewport height) and search moves into that sheet. The command bar stays on the canvas, at its bottom centre, slimmer than on a wide screen and holding the family arrows alone: ＋ Add member is in the sheet. The bar and the parents note keep clear of the zoom controls and of the canvas's 16px gutters. Heights use `dvh` so the sheet is not cut off by a phone's URL bar.
+**Below 780px** the editor changes shape rather than shrinking. The sidebar becomes a sheet rising from the bottom, and search moves into it as the sheet's first line, pinned there whatever else the sheet holds: its answers come in beneath it, and with nobody open and nothing typed the sheet is the box and nothing more. The sheet has no handle and is never put away; ✕ on an entry takes it back down to the box. Open on a person, the sheet stops at 45% of the viewport height, so the canvas showing them keeps the larger share; their entry scrolls inside it under a pinned header and fades out over its last 22px. The room comes from the sheet, never from smaller type. Anything else in the sheet may take up to 70%. The command bar stays on the canvas, at its bottom centre, slimmer than on a wide screen and holding the family arrows alone. The zoom controls lose + and −, since two fingers zoom, and keep Fit and the rest. The bar and the parents note keep clear of them and of the canvas's 16px gutters. Heights use `dvh` so the sheet is not cut off by a phone's URL bar.
 
 Spacing has no formal scale. The steps that recur are 6px (inside a control), 10px (between rows in a list), 14px (between fields in a form, between a button and the link beside it), 20px (between sections of a card) and 28px (a card's own padding). Forms are left-aligned with each label directly over the start of its field.
 
@@ -296,16 +296,16 @@ Components are quiet until needed: white or paper-coloured boxes with an ink out
 ### Buttons
 - **Shape:** uneven inked corners (`wobble-button`), 2.5px ink outline, a raised shadow.
 - **Primary:** Highlighter Gold fill, ink handwriting at 20px, 14px padding, full width in a card. One per screen.
-- **Plain:** white fill, 2px ink outline, 15px handwriting, plain 10px radius. The editor's own button: Remove person at the foot of an entry is one, with red words (see Danger), and ＋ Add member in the phone's sheet is the same button filled gold, as that sheet's main action.
+- **Plain:** white fill, 2px ink outline, 15px handwriting, plain 10px radius. Used for every secondary action in the editor.
 - **Quiet pair:** two text actions side by side with the current one marked: the view switch ("Tree", "Calendar") and the Calendar view's filter ("Living", "Everyone"). Handwriting at 16px. The current one is drawn the way a field is, a 2px ink outline on white with uneven corners and its words in Ink; the other is words in Ink Soft that take the Field Locked wash under a pointer. Neither is gold: Share stays the top bar's one gold control, and in the Calendar view today's rows are the one gold thing. Neither lifts or sinks. Locked, a pair takes the Locked treatment and its choices stay tab stops. Each choice tells a screen reader whether it is the current one.
-- **Danger:** outlined in Red Pen with red handwriting while it is only the way into deleting; filled Red Pen with paper-coloured text once a target is chosen. "Remove person" at the foot of a person's entry is a plain button with red text, as wide as its words.
+- **Danger:** outlined in Red Pen with red handwriting while it is only the way into deleting; filled Red Pen with paper-coloured text once a target is chosen. Removing a person starts at a bin, not a button: see Person Entry and Remove Dialog.
 - **Locked:** 45% opacity, no shadow, no movement, default cursor. It stays legible so it reads as the next step and not as something broken.
 - **Hover / Focus:** lifts one pixel and its shadow grows a pixel; pressed, it sinks and the shadow shrinks to 1px. Keyboard focus is a 2.5px dashed gold outline, 3px out.
 - **Text link:** handwriting at 15px with a wavy underline in grey ("log out", "cancel", "done"). The wavy underline is the mark of a clickable word.
 
 ### Chips
-- **Style:** white pills (18px radius) with a 2px ink outline and 13px handwriting. They appear around a selected person, one on each side: ＋ parent above, ＋ child below, ＋ partner right, ＋ sibling left, and a red-outlined ⌫ at the corner.
-- **New or existing:** ＋ parent and ＋ child ask a question before they add anyone. Pressed, the chip gives its place to two pills, "new" and "existing", side by side and together narrower than the person box, so the pair above a person stays clear of the ⌫. "existing" fills Highlighter Gold for as long as the canvas is waiting for someone to be picked, and takes the Locked treatment when nobody in the tree could be.
+- **Style:** white pills (18px radius) with a 2px ink outline and 13px handwriting. They appear around a selected person, one on each side: ＋ parent above, ＋ child below, ＋ partner right, ＋ sibling left, and a red-outlined bin at the corner, drawn slightly larger than the 13px words so its lid and ribs read.
+- **New or existing:** ＋ parent and ＋ child ask a question before they add anyone. Pressed, the chip gives its place to two pills, "new" and "existing", side by side and together narrower than the person box, so the pair above a person stays clear of the bin. "existing" fills Highlighter Gold for as long as the canvas is waiting for someone to be picked, and takes the Locked treatment when nobody in the tree could be.
 - **No third parent:** a person with two recorded parents has no ＋ parent chip at all. The other chips keep their sides.
 - **Tags:** the same pill at 14px radius, for a nickname or for a relative inside an open clause of a person's entry, each carrying the ✕ that unrecords it.
 
@@ -328,14 +328,14 @@ Components are quiet until needed: white or paper-coloured boxes with an ink out
 
 ### Navigation
 - **Top bar:** Bar-coloured strip with a 2px ink rule beneath. Left: the leaf (22px, fills gold on hover, goes back to the list of trees), the tree's name in handwriting, the tree id in small mono. Then the view switch, "Tree" and "Calendar", a quiet pair (see Buttons), locked while a relative is being picked. On a desktop it stands in the middle of the screen, sliding left of centre only when the bar runs out of room; on a phone it follows the name, which needs every bit of room it can get there. Right: overlapping circular avatars of who is present, then a small gold Share button. A long tree name trails off before the switch, the avatars or Share is pushed out of the bar. The bar stays whichever view is under it, and a tree always opens on the canvas.
-- **Phone:** the same bar without the tree id. The switch is set at 15px and drawn no taller than the bar, but each of its choices takes a press 44px tall: the part a thumb can hit is bigger than the part drawn, as with the sheet's grab handle.
-- **Sidebar:** Paper, 2.5px ink rule on its right edge, collapsed to a 28px strip by a small round toggle. Its header, the open person's photo, name and ✕, stays put while the entry scrolls.
+- **Phone:** the same bar without the tree id. The switch is set at 15px and drawn no taller than the bar, but each of its choices takes a press 44px tall: the part a thumb can hit is bigger than the part drawn.
+- **Sidebar:** Paper, 2.5px ink rule on its right edge, collapsed to a 28px strip by a small round toggle. Its header, the open person's photo, name and ✕, stays put while the entry scrolls. The phone sheet pins the same header, with a short paper fade under it so a line scrolling beneath dissolves rather than being cut through.
 
 ### Person Box
 The unit of the canvas. A fixed 140 × 58px white box with a 2px ink outline, uneven corners and the lowest shadow. Inside: a hatched 30px square holding the person's initial, then the name on two handwritten lines (given names in a softer ink above, surname in full ink below) and the years in small mono, "1952–2011" or "1952", however much of a date is recorded. A date written before dates had fields is shown as it was written. Selected, it gains a dashed gold ring 6px outside it and the chips appear. Outside an active highlight it fades to 22% opacity and stays clickable. Lines between people are 2px ink; a marriage is marked by a small outlined heart on the line.
 
 ### Person Entry
-The details panel, in the sidebar and in the phone sheet. It is a few sentences about one person rather than a form, and it is changed where it stands. From the top: a 44px photo, the name as its title (handwriting, 24px, 700) with the sex sign beside it and what they are also known as beneath; then one line per kind of fact (born and died, child of, sibling of, married to, parent of); then notes, and Remove person. The sentences are set in Ink Soft at 17px, and what is recorded in them (a name, a date) in Ink, so the facts are what the eye lands on. On a phone the sentences are 20px and every field at least 16px, the size below which a phone zooms the page into a field.
+The details panel, in the sidebar and in the phone sheet. It is a few sentences about one person rather than a form, and it is changed where it stands. From the top: a 44px photo, the name as its title (handwriting, 24px, 700) with the sex sign beside it and what they are also known as beneath; then one line per kind of fact (born and died, child of, sibling of, married to, parent of); then notes. The bin that removes them stands in the header between the name and ✕, frameless, in Red Pen, the size of the ✕ (44px to a finger); in the phone sheet it is pinned with the header, so it is in reach however far the entry has scrolled. The sentences are set in Ink Soft at 17px, and what is recorded in them (a name, a date) in Ink, so the facts are what the eye lands on. On a phone the sentences are 20px and every field at least 16px, the size below which a phone zooms the page into a field.
 
 - **Blank:** a typed value is a field inside the sentence, as wide as what is in it, with a 1.5px rule under it and no frame. Names are in handwriting, dates and notes in mono, and the hint an empty blank shows is in handwriting. It is always a field, never text that turns into one. Focused, its rule turns Gold Deep.
 - **Picked blank:** a value chosen from a list (a month, a day) is a blank too. Its words are drawn with the same rule, and a real select is laid over them unseen, as on the sex sign, so a phone brings up its own picker and nothing here draws a menu. Empty, it says what belongs in it ("month", "day") in handwriting in Ink Faint over a dashed rule, like a typed blank's hint. Focused from the keyboard, its rule turns Gold Deep.
@@ -347,21 +347,30 @@ The details panel, in the sidebar and in the phone sheet. It is a few sentences 
 - **Sex sign:** ♀ or ♂ in Ink Soft beside the name, with the platform's own picker laid over it unseen. Unrecorded, it is a small dashed ring for someone who may change it and nothing at all for a reader.
 - **Reader:** someone who may not edit gets the same sentences as plain text: no rules, hints, pickers or ✕, and nothing said about what is not recorded. Names still go to their person. Dates are said in words, as far as they are recorded ("Born March 14, 1952, died 2011.", "Born March 1952.", "Died 2011."), and a date written before the fields as it was written.
 
+### Remove Dialog
+The one dialog in the app, and every way of removing a person ends at it: the bin in the entry, the bin by the selected box, and the Delete key on a wide screen. A press only asks. It is the dashboard's type-the-name box lifted off the page: the same 2.5px Red Pen frame on Red Wash, the card's uneven corners, and the card's 5px shadow in red, over the page dimmed in ink at 32% and never blurred. It is a real modal (`showModal`): the page behind is inert, Tab stays inside, Escape or a press on the dimmed page cancels, and focus goes back to what opened it.
+
+- **Title:** the drawn bin and "Remove “Ann”?" in Red Pen handwriting, 23px, 700.
+- **Warning:** handwriting at 18px in Red Ink, large enough to be read rather than skipped. It says the person comes off the tree for everyone who shares it, how many relationships go with them (their parents, partners and children), that the people at the other end stay, and that nothing in the editor brings them back. Their name in it is in Ink.
+- **The name, typed back:** a mono-caps label ("TYPE THEIR FULL NAME TO CONFIRM") over a white handwriting field that has the focus as the dialog opens. It matches when trimmed and otherwise exact, capitals and accents included, with two allowances for differences nobody can see: a run of spaces is one space, and accents compare the same however the keyboard composed them. Someone unnamed is confirmed by typing "remove". A full-length answer that is still wrong gets one mono line in Red Pen, "not quite — capitals and accents count", in a line kept open for it so nothing jumps.
+- **Buttons:** "Remove forever", filled Red Pen and Locked until the name matches (Enter does nothing until then), with "cancel" as a wavy-underlined link beside it.
+- **On a phone:** it stands at the top of the screen, set a little tighter, leaving as much of it as can be above the keyboard; the keyboard's Enter is labelled "go".
+
 ### Hint Note
 A sticky note in the top-right of the canvas: Gold Wash ground, 2px dashed Gold Deep outline, Gold Ink handwriting. With nobody selected it says how to use the canvas. With someone selected it becomes the highlight control: a small mono title and a column of white options, of which the active one is filled gold. While a parent or child is being picked from the people already in the tree it says that instead: whose relative, how to answer (click a person, or search), why the last click recorded nothing, and a cancel. On a phone the same note leads the sheet, with the cancel as a dashed button beside it.
 
 ### Search
-A white field top-left with a mono ⌕, opening a paper panel of result rows beneath it. Each row is a small inked box with a hatched circle, the name in handwriting with the matched letters underlined in translucent gold, and a typed line beneath. While a relative is being picked the placeholder becomes the question ("who is Dan’s parent?") and only people who could be the answer are listed. The row under the cursor is filled gold, and its match mark switches to ink so it stays visible.
+A white field top-left with a mono ⌕, opening a paper panel of result rows beneath it. Each row is a small inked box with a hatched circle, the name in handwriting with the matched letters underlined in translucent gold, and a typed line beneath. While a relative is being picked the placeholder becomes the question ("who is Dan’s parent?") and only people who could be the answer are listed. The row under the cursor is filled gold, and its match mark switches to ink so it stays visible. Picking a row brings that person to the middle of the canvas at full size, or closer if the canvas was already closer: wherever the app moves the canvas to show a person or a layout, the names there can be read. Only a pinch, the zoom buttons, Fit and the family bar take it further out.
 
 ### Command Bar
 A paper pill at the bottom centre of the canvas with a raised shadow, in both layouts. On a wide screen it holds a small gold ＋ Person for someone who may edit, a short grey rule, and then the family bar. On a phone it holds the family bar alone.
 
-- **Family bar:** two arrows, ‹ and ›, with the position between them. They step through the families at the bottom of the tree, left to right: one or two parents and their children, where none of those children has children of their own. Each step moves and zooms the canvas until the whole family is on screen, lights its members and fades everyone else.
+- **Family bar:** two arrows, ‹ and ›, with the position between them. They step through the families at the bottom of the tree, left to right: one or two parents and their children, where none of those children has children of their own. Each step moves and zooms the canvas until the whole family is on screen, however far out that takes it, and never further in than full size: nobody in the family is left off the edge to be found by panning. A pinch or the wheel afterwards can go at least as far out as that, so the first touch never throws the family back off the edges. It lights the family's members and fades everyone else.
 - **Style:** quiet text actions in the bar's own hand, with the Field Locked wash on hover. Nothing in the family bar is gold, so ＋ Person is still the one main action beside it.
 - **Position:** a count, so it is typed: mono, 11px. It reads "5 families" before the first step, "2 of 5" once there is a place, and "above 2 of 5" while the canvas is on a family reached by going up. Once there is a place it can be pressed, to frame that family again. It keeps one width whatever it reads, so the arrows never move under a thumb.
 - **Locked:** previous before the first step and at the first family, next at the last. The Locked treatment: 45% opacity, no hover wash, no movement, still a tab stop.
 - **Nothing to step through:** with no family in the tree the arrows and the position are not drawn. The bar is then ＋ Person alone, and for a reader or on a phone there is no bar.
-- **On a phone:** the same bar drawn slimmer and nearer the edge: a 2px line, 2px of padding, 6px off the sheet, about 35px tall in all. With the sheet open on somebody the canvas is barely taller than their box, and the bar must leave what room it can to the chips round them. Each arrow still takes a press at least 44px tall and wide. An entry long enough to raise the sheet to its full height still puts the bar over the foot of the ＋ child chip; that is accepted.
+- **On a phone:** the same bar drawn slimmer and nearer the edge: a 2px line, 2px of padding, 6px off the sheet, about 35px tall in all. With the sheet open on somebody it stops short of half the screen, so the canvas keeps room for their box, the chips round it and the bar together. Each arrow still takes a press at least 44px tall and wide.
 - **What it does not hold:** fit and undo. The whole tree at once is the fit button in the zoom controls. Nothing in the app undoes an edit.
 
 ### Parents Note
@@ -387,7 +396,9 @@ The other view under the top bar: the birthdays and the anniversaries of deaths 
 - **On a phone:** the same sheet with 16px gutters. Each of Living and Everyone, and the folded heading, takes a press at least 44px tall.
 
 ### Icons
-Icons are Unicode glyphs set in the text itself: ＋ ⌫ ✕ ‹ › ⌕ ↪ ▾ ▴. ‹ and › are the sidebar's toggle and the family arrows; ▾ marks a list that opens, and ▴ one that is open. There is no icon library and no drawn icon set. The one exception is the Calendar view's two marks, 🎂 and 🕊️, which are colour emoji drawn by each platform in its own way (see The Two Marks Exception).
+Icons are Unicode glyphs set in the text itself: ＋ ⌫ ✕ ‹ › ⌕ ↪ ▾ ▴. ‹ and › are the sidebar's toggle and the family arrows; ▾ marks a list that opens, and ▴ one that is open. There is no icon library. The Calendar view's two marks, 🎂 and 🕊️, are the only colour emoji, drawn by each platform in its own way (see The Two Marks Exception).
+
+One icon is drawn: the bin that removes a person, because the only character for a bin is an emoji, which arrives in the platform's colours rather than in ink. It is a pen line (1.9 on a 24 grid, round ends) with a lid that does not quite sit level and a can a little narrower at the foot, stroked in `currentColor` and sized in em so it stands among the glyphs like one of them. ⌫ stays the dashboard's mark for deleting a tree.
 
 ## Do's and Don'ts
 

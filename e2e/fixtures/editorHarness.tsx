@@ -10,7 +10,6 @@ import type { ActiveUser } from '../../src/family-tree/activeUsers'
 import { can as roleCan, type Permission, type Role } from '../../src/family-tree/permissions'
 import type { UseFamilyTree } from '../../src/family-tree/useFamilyTree'
 import type { PersonNode, RelationEdge, TreeState } from '../../src/family-tree/types'
-import type { HighlightChoice } from '../../src/family-tree/highlight'
 import type { UnionKind } from '../../src/family-tree/relations'
 import type { Sex } from '../../src/family-tree/sex'
 
@@ -87,9 +86,8 @@ const PRESENT_USERS: ActiveUser[] = [
 const APPLY = new URLSearchParams(window.location.search).has('apply')
 
 /**
- * `?sides` seeds three generations either side of one child, with everyone's sex
- * recorded — which is what the highlight controls need and `?family` has none of:
- * no grandparents, so no side to light up.
+ * `?sides` seeds three generations either side of one child: two families at the
+ * bottom of the tree, each with grandparents above, which `?family` has none of.
  *
  * A flag of its own rather than a deeper `?family`: the panel and chip specs
  * assert against that seed's exact rows and counts.
@@ -101,9 +99,6 @@ const APPLY = new URLSearchParams(window.location.search).has('apply')
  *        │           │
  *      Cleo      ┌───┴───┐
  *                Kim    Sara
- *
- * Mona's side is everyone but Pia and Paul; Dave's side is Pia, Paul, Dave, Mona,
- * Kim and Sara. Kim's immediate family is Mona, Dave and Sara.
  */
 const SIDES = new URLSearchParams(window.location.search).has('sides')
 
@@ -153,27 +148,6 @@ const NAMES_PEOPLE: PersonNode[] = [
   person('long', 'Nguyễn Thị Minh Khai', 120, 120, 'female'),
   person('wide', 'Bartholomew Cunningham', 380, 120, 'male'),
   person('one', 'Cher', 640, 120),
-]
-
-/**
- * `?namedsides` seeds the one family whose sides cannot be called Mom's and
- * Dad's: neither parent's sex is recorded, so each side goes by its parent's
- * name — and both names are long. That is what the highlight toolbar has to cut
- * short. `?names` has names like these and nobody related to anybody, and the
- * node specs measure it too closely to hang a family off it.
- */
-const NAMED_SIDES = new URLSearchParams(window.location.search).has('namedsides')
-
-const NAMED_SIDES_PEOPLE: PersonNode[] = [
-  person('khai', 'Nguyễn Thị Minh Khai', 120, 120),
-  person('bart', 'Bartholomew Cunningham', 380, 120),
-  person('lan', 'Lan', 250, 300),
-]
-
-const NAMED_SIDES_EDGES: RelationEdge[] = [
-  { id: 'u-kb', from: 'khai', to: 'bart', kind: 'union', unionKind: 'marriage' },
-  { id: 'p-lan-khai', from: 'khai', to: 'lan', kind: 'parent' },
-  { id: 'p-lan-bart', from: 'bart', to: 'lan', kind: 'parent' },
 ]
 
 /**
@@ -388,7 +362,6 @@ const FAMILY_EDGES: RelationEdge[] = [
  */
 const SEEDS: Array<{ on: boolean; people: PersonNode[]; edges: RelationEdge[] }> = [
   { on: NAMES, people: NAMES_PEOPLE, edges: [] },
-  { on: NAMED_SIDES, people: NAMED_SIDES_PEOPLE, edges: NAMED_SIDES_EDGES },
   { on: SIDES, people: SIDES_PEOPLE, edges: SIDES_EDGES },
   { on: CROWD, people: CROWD_PEOPLE, edges: CROWD_EDGES },
   { on: CLAN, people: CLAN_PEOPLE, edges: CLAN_EDGES },
@@ -461,11 +434,6 @@ function Harness() {
   // on drop rather than on every drag frame
   const [commits, setCommits] = useState<string[]>([])
 
-  // The mobile shell's bottom sheet is real state here, not a constant: opening
-  // it shrinks the canvas, and what the canvas does when it is resized mid-gesture
-  // is the whole of what the touch specs are checking.
-  const [sheetOpen, setSheetOpen] = useState(false)
-
   // Every viewport the canvas publishes, so a spec can see a pan land — and see
   // anything that pulls the viewport back afterwards.
   const [viewports, setViewports] = useState<string[]>([])
@@ -485,16 +453,12 @@ function Harness() {
     },
     [note],
   )
-  // Which relatives the canvas is lighting up. Mirrors useFamilyTree: it belongs
-  // to whoever is selected, so moving the selection drops it.
-  const [highlight, setHighlight] = useState<HighlightChoice | null>(null)
-
-  // Mirrors useFamilyTree: selecting someone on a phone opens the sheet on them.
+  // Mirrors useFamilyTree. On a phone, selecting someone also grows the sheet
+  // round their entry, which shrinks the canvas — and what the canvas does when
+  // it is resized mid-gesture is the whole of what the touch specs are checking.
   const selectNode = useCallback((id: string | null) => {
     selectedRef.current = id
     setSelectedId(id)
-    setHighlight(null)
-    if (id && MOBILE) setSheetOpen(true)
   }, [])
 
   const addRelative = useCallback(
@@ -586,8 +550,6 @@ function Harness() {
     role: ROLE,
     inviteRole: 'editor',
     viewport: { x: 0, y: 0, zoom: 1 },
-    sheetOpen,
-    highlight,
     nodes,
     edges,
     loading: false,
@@ -604,10 +566,10 @@ function Harness() {
     activeUsers: PRESENT ? PRESENT_USERS : [],
     linkCopied: false,
     treeLink: '',
+    mustConfirmEmail: false,
     rootRef,
     moveNode,
     selectNode: selectNode,
-    setHighlight,
     go: GONE ? (route: string) => note(`go ${route}`) : noop,
     reset: noop,
     undo: noop,
@@ -629,8 +591,6 @@ function Harness() {
     copyLink: noop,
     cycleRole: noop,
     setTreeName: noop,
-    toggleSheet: () => setSheetOpen((o) => !o),
-    openSheetMenu: () => setSheetOpen(true),
     startCreate: async () => {},
     openTree: noop,
     joinAndOpen: noop,

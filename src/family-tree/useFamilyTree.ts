@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Route, TreeState, Viewport } from './types'
 import { FamilyGraph } from './familyGraph'
-import type { HighlightChoice } from './highlight'
 import { createInvite, createTree, joinTree, removeMember, revokeInvite } from './treeApi'
 import { TreeSession, type PersonPatch, type Position, type RelativeKind } from './TreeSession'
 import { DEFAULT_ROLE, can as roleCan, grantableBy, type Permission, type Role } from './permissions'
@@ -9,6 +8,7 @@ import type { UnionKind } from './relations'
 import { httpTreeTransport } from './treeTransport'
 import { useYjsSync } from './useYjsSync'
 import { ApiError } from '../auth/api'
+import { isUnconfirmed } from '../auth/unconfirmedNote'
 import { useAuth } from '../auth/useAuth'
 
 /**
@@ -23,34 +23,16 @@ interface UiState {
   inviteRole: Role
   selectedId: string | null
   viewport?: Viewport
-  sheetOpen: boolean
-  /**
-   * Which of the selected person's relatives the canvas is lighting up.
-   *
-   * Purely this viewer's way of reading the tree for a moment: it is never
-   * applied, never sent, and nobody sharing the tree sees it. It belongs to
-   * whoever is selected, so selecting someone else clears it.
-   */
-  highlight: HighlightChoice | null
 }
 
-function initialUi(): UiState {
+function initialUi(route: Route = 'landing'): UiState {
   return {
-    route: 'landing',
+    route,
     treeId: '',
     inviteRole: 'editor',
     selectedId: null,
-    sheetOpen: false,
-    highlight: null,
   }
 }
-
-/**
- * A highlight belongs to the person it was chosen for, so moving the selection
- * drops it. Opening or putting away the mobile sheet leaves the selection alone,
- * and should leave the reading over the canvas alone with it.
- */
-const UNLIT = { highlight: null } as const
 
 /** The link on the share screen, and which tree it lets people into. */
 interface SharedLink {
@@ -62,9 +44,10 @@ interface SharedLink {
   copied: boolean
 }
 
-export function useFamilyTree() {
+/** `startRoute` is the screen it opens on: the landing, or the page an emailed link opens. */
+export function useFamilyTree(startRoute: Route = 'landing') {
   const { user, status } = useAuth()
-  const [ui, setUi] = useState<UiState>(initialUi)
+  const [ui, setUi] = useState<UiState>(() => initialUi(startRoute))
   const [linkCopied, setLinkCopied] = useState(false)
   const [link, setLink] = useState<SharedLink | null>(null)
   // The same link, for callbacks that must see the latest one without being
@@ -151,13 +134,8 @@ export function useFamilyTree() {
 
   const selectNode = useCallback(
     (id: string | null) => {
-      setUi((s) => ({ ...s, ...UNLIT, selectedId: id, sheetOpen: id && isMobile ? true : s.sheetOpen }))
+      setUi((s) => ({ ...s, selectedId: id }))
     },
-    [isMobile],
-  )
-
-  const setHighlight = useCallback(
-    (highlight: HighlightChoice | null) => setUi((s) => ({ ...s, highlight })),
     [],
   )
 
@@ -167,7 +145,7 @@ export function useFamilyTree() {
       // here would have the next "new tree" invite people into the old one.
       const left = session.snapshot().gone ? { treeId: '' } : {}
       setJoinError(null)
-      setUi((s) => ({ ...s, ...UNLIT, ...left, route, selectedId: null, sheetOpen: false }))
+      setUi((s) => ({ ...s, ...left, route, selectedId: null }))
     },
     [session],
   )
@@ -180,23 +158,15 @@ export function useFamilyTree() {
   }, [])
 
   const setViewport = useCallback((viewport: Viewport) => setUi((s) => ({ ...s, viewport })), [])
-  const toggleSheet = useCallback(
-    () => setUi((s) => ({ ...s, sheetOpen: !s.sheetOpen })),
-    [],
-  )
-  const openSheetMenu = useCallback(
-    () => setUi((s) => ({ ...s, sheetOpen: true, selectedId: null })),
-    [],
-  )
 
   // ── Commands: every one of these is session.apply ───────────────
 
   const focusNew = useCallback(
     (id: string | null) => {
       if (!id) return
-      setUi((s) => ({ ...s, ...UNLIT, selectedId: id, sheetOpen: isMobile ? true : s.sheetOpen }))
+      setUi((s) => ({ ...s, selectedId: id }))
     },
-    [isMobile],
+    [],
   )
 
   const addPerson = useCallback(
@@ -231,7 +201,7 @@ export function useFamilyTree() {
   const removeNode = useCallback(
     (personId: string) => {
       setUi((s) =>
-        s.selectedId === personId ? { ...s, selectedId: null, sheetOpen: false } : s,
+        s.selectedId === personId ? { ...s, selectedId: null } : s,
       )
       return session.apply({ kind: 'removePerson', personId })
     },
@@ -332,21 +302,43 @@ export function useFamilyTree() {
     if (previous && !previous.copied) void revokeInvite(previous.treeId, previous.id).catch(() => {})
   }, [])
 
+  /**
+   * An account that has not confirmed its email is refused invite links (403),
+   * so none is asked for: the share screen asks it to confirm instead. Read off
+   * the signed-in account, so it lifts the moment that account reloads confirmed.
+   */
+  const mustConfirmEmail = isUnconfirmed(user)
+
+  /** The tree a link is being made for, so a second look meanwhile does not make another. */
+  const minting = useRef<string | null>(null)
+
+  // The share screen holds a link to the tree it shows whenever this account
+  // may invite: on arriving there, and on confirming while it is open. A link
+  // held for some other tree would invite people into that one.
+  useEffect(() => {
+    if (ui.route !== 'create' || !ui.treeId || mustConfirmEmail) return
+    const treeId = ui.treeId
+    if (linkRef.current?.treeId === treeId || minting.current === treeId) return
+    minting.current = treeId
+    ensureInvite(treeId, ui.inviteRole)
+      // The box stays empty, and tapping the role asks again.
+      .catch(() => {})
+      .finally(() => {
+        if (minting.current === treeId) minting.current = null
+      })
+  }, [ui.route, ui.treeId, ui.inviteRole, mustConfirmEmail, ensureInvite])
+
   const startCreate = useCallback(async () => {
     setUi((s) => ({ ...s, route: 'create' }))
     if (!ui.treeId) {
       const created = await createTree('New family tree')
       setUi((s) => ({ ...s, treeId: created.id }))
-      await ensureInvite(created.id, ui.inviteRole)
-    } else if (linkRef.current?.treeId !== ui.treeId) {
-      // A link held for some other tree would invite people into that one.
-      await ensureInvite(ui.treeId, ui.inviteRole)
     }
-  }, [ui.treeId, ui.inviteRole, ensureInvite])
+  }, [ui.treeId])
 
   const openTree = useCallback((treeId: string) => {
     setJoinError(null)
-    setUi((s) => ({ ...s, treeId, route: 'editor', selectedId: null, sheetOpen: false }))
+    setUi((s) => ({ ...s, treeId, route: 'editor', selectedId: null }))
   }, [])
 
   const joinAndOpen = useCallback(async (token: string) => {
@@ -360,7 +352,7 @@ export function useFamilyTree() {
           ? 'That invite link has expired or been used up. Ask whoever sent it for a new one.'
           : 'Could not join that tree. Try the link again.',
       )
-      setUi((s) => ({ ...s, route: 'dashboard', selectedId: null, sheetOpen: false }))
+      setUi((s) => ({ ...s, route: 'dashboard', selectedId: null }))
       return
     }
     setJoinError(null)
@@ -369,7 +361,6 @@ export function useFamilyTree() {
       treeId: tree.id,
       route: 'editor',
       selectedId: null,
-      sheetOpen: false,
     }))
   }, [])
 
@@ -392,12 +383,12 @@ export function useFamilyTree() {
   const cycleRole = useCallback(() => {
     const next = inviteRoles[(inviteRoles.indexOf(ui.inviteRole) + 1) % inviteRoles.length]
     setUi((s) => ({ ...s, inviteRole: next }))
-    if (!ui.treeId) return
+    if (!ui.treeId || mustConfirmEmail) return
     ensureInvite(ui.treeId, next).catch(() => {
       // The pill goes back to what the link on screen actually grants.
       setUi((s) => ({ ...s, inviteRole: linkRef.current?.role ?? s.inviteRole }))
     })
-  }, [inviteRoles, ui.inviteRole, ui.treeId, ensureInvite])
+  }, [inviteRoles, ui.inviteRole, ui.treeId, mustConfirmEmail, ensureInvite])
 
   /** Takes this person out of the tree. Afterwards it is gone for them, like a deleted one. */
   const myId = user?.id
@@ -416,12 +407,12 @@ export function useFamilyTree() {
     activeUsers,
     linkCopied,
     treeLink,
+    mustConfirmEmail,
     rootRef,
     go,
     reset,
     undo,
     selectNode,
-    setHighlight,
     addRelative,
     addPerson,
     removeNode,
@@ -444,8 +435,6 @@ export function useFamilyTree() {
     joinError,
     leaveTree,
     setTreeName,
-    toggleSheet,
-    openSheetMenu,
     startCreate,
     openTree,
     joinAndOpen,

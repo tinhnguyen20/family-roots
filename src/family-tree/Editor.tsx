@@ -4,6 +4,7 @@ import '@xyflow/react/dist/style.css'
 import { LeaveTreeButton } from './AccessPanel'
 import { CalendarView } from './CalendarView'
 import { EditPanel } from './EditPanel'
+import { RemovePersonDialog } from './RemovePersonDialog'
 import { partnerIn, type FamilyGraph } from './familyGraph'
 import type { ChildRow, CoParentOption, DescendantsEditorProps } from './DescendantsEditor'
 import type { ParentCandidate, ParentRow, ParentsEditorProps } from './ParentsEditor'
@@ -11,9 +12,7 @@ import type { Candidate, PartnerEditorProps, PartnerRow } from './PartnerEditor'
 import type { SiblingRow, SiblingsEditorProps } from './SiblingsEditor'
 import { FamilyBar } from './FamilyBar'
 import { GenerationGuideLines } from './GenerationGuideLines'
-import { HighlightToolbar } from './HighlightToolbar'
 import { SearchPanel, type SearchRow } from './SearchPanel'
-import { highlightOptionsFor, highlightedIds, optionIdOf } from './highlight'
 import { ParentsNote } from './ParentsNote'
 import { PersonNode, type ChipChoice } from './PersonNode'
 import { PickingNote } from './PickingNote'
@@ -48,7 +47,7 @@ import {
   type NodeHandlers,
   type NodeView,
 } from './flowNodes'
-import { viewportShowing, type Covered } from './framing'
+import { READABLE_ZOOM, viewportShowing, type Covered } from './framing'
 import { SNAP_THRESHOLD, generationsOf, guideLinesOf, snapY } from './generationGuides'
 import { localGuidesVisibilityStore } from './guidesVisibility'
 import { listYears } from './personDates'
@@ -70,16 +69,11 @@ const recentPeople = localRecentStore()
 /** One store for the session, the same reasoning as `recentPeople` above. */
 const guidesVisibility = localGuidesVisibilityStore()
 
-/**
- * How far in a searched-for person is brought when the canvas is further out
- * than this. At the minimum zoom of 0.4 a node is 56px wide and its name is
- * unreadable, so centring on it would answer where they are and not who they
- * are. Zooming *out* is never done: someone reading notes at 1.8 stays there.
- */
-const SEARCH_ZOOM = 0.8
-
 /** How long the canvas takes to travel to a family: long enough to see which way it went. */
 const FRAME_MS = 250
+
+/** How far out a pinch, the wheel and the zoom buttons go, until a family is framed further out. */
+const MIN_ZOOM = 0.4
 
 /**
  * How long the canvas has to hold one size before a family is framed in it
@@ -89,8 +83,8 @@ const FRAME_MS = 250
  */
 const RESIZE_SETTLE_MS = 120
 
-/** What stands along the top of the canvas; one of the three, or search and one other. */
-const TOP_LINE = '.ft-search-field, .ft-hint, .ft-highlight'
+/** What stands along the top of the canvas: search, the hint, or both. */
+const TOP_LINE = '.ft-search-field, .ft-hint'
 
 /**
  * How much of the canvas is under something floating over it, for ./framing.
@@ -146,13 +140,19 @@ type FlowCanvasProps = UseFamilyTree & {
 
 function FlowCanvas(ft: FlowCanvasProps) {
   const { state, isMobile, calendarShown, onShowTree, onPickingChange } = ft
-  const { nodes: personNodes, edges: relationEdges, selectedId, highlight } = state
+  const { nodes: personNodes, edges: relationEdges, selectedId } = state
   const instance = useReactFlow()
   const canvasRef = useRef<HTMLDivElement | null>(null)
   // Set once the user has moved the viewport by hand; see the ResizeObserver below.
   const userMovedViewport = useRef(false)
 
   const { addRelative, removeNode, can } = ft
+
+  // Whom the remove dialog is asking about, or nobody. Every way of removing a
+  // person — the bin by their box, the bin in their entry, the Delete key —
+  // sets this and nothing more; removeNode is called by the dialog alone, once
+  // their name has been typed back.
+  const [removingId, setRemovingId] = useState<string | null>(null)
 
   // Two questions, asked once per render and answered only by ./permissions:
   // may this person change who is in the tree, and may they change how those
@@ -201,27 +201,9 @@ function FlowCanvas(ft: FlowCanvasProps) {
         else void addRelative(kind)
       },
       onChoice: choose,
-      onRemove: (id) => removeNode(id),
+      onRemove: setRemovingId,
     }),
-    [addRelative, removeNode, openChoice, choose],
-  )
-
-  // What this person can be asked to highlight, and which of those is on.
-  //
-  // The active choice is matched back against the options rather than trusted:
-  // the parent it names can stop being a parent while the highlight is up — a
-  // collaborator unlinking them is enough — and a side of a family that is no
-  // longer one would dim the entire canvas.
-  const highlightOptions = useMemo(
-    () => (selectedId ? highlightOptionsFor(ft.graph, selectedId) : []),
-    [ft.graph, selectedId],
-  )
-  const activeHighlight = highlight && highlightOptions.find((o) => o.id === optionIdOf(highlight))
-
-  const highlighted = useMemo(
-    () =>
-      selectedId && activeHighlight ? highlightedIds(ft.graph, selectedId, activeHighlight.choice) : null,
-    [ft.graph, selectedId, activeHighlight],
+    [addRelative, openChoice, choose],
   )
 
   const offerParent = selectedId !== null && canAddParent(ft.graph, selectedId)
@@ -294,6 +276,13 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // move, and ended by the next thing that takes the canvas somewhere else.
   // See the second observer below.
   const [familyFollowsResize, setFamilyFollowsResize] = useState(false)
+  // How far out a gesture goes: MIN_ZOOM, or as far out as a family has been
+  // framed if that is further. A pinch or the wheel clamps the zoom to this
+  // before it moves it, so a family framed past it was thrown back in by the
+  // first touch, its outer children off the edges again. It only ever goes
+  // further out: put back when the family is let go, it would make the same
+  // jump from wherever the canvas had been left.
+  const [minZoom, setMinZoom] = useState(MIN_ZOOM)
 
   /**
    * The canvas has been taken somewhere other than the family in focus, so a
@@ -303,6 +292,18 @@ function FlowCanvas(ft: FlowCanvasProps) {
    * what the canvas is following.
    */
   const leaveFraming = useCallback(() => setFamilyFollowsResize(false), [])
+
+  /**
+   * The user has moved the canvas themselves: a pan, a pinch, or the zoom
+   * buttons. Neither thing that follows a resize may take that back — the
+   * phone's re-centring on whoever is selected, nor the framing of a family.
+   * The re-centring would undo a zoom out as well as a pan, since it brings
+   * the canvas back in to READABLE_ZOOM.
+   */
+  const movedByUser = useCallback(() => {
+    userMovedViewport.current = true
+    leaveFraming()
+  }, [leaveFraming])
 
   const bottomFamilies = useMemo(() => bottomFamiliesOf(ft.graph), [ft.graph])
   const focus = useMemo(() => (focusId ? familyById(ft.graph, focusId) : null), [ft.graph, focusId])
@@ -322,9 +323,8 @@ function FlowCanvas(ft: FlowCanvasProps) {
 
   // Who is left at full strength. One owner of the fade at a time, most
   // specific first: picking a relative (the people who can be picked, and the
-  // person they are being picked for), then the selected person's reading, then
-  // the family in focus. Each takes over without clearing the one beneath it,
-  // so that one is back the moment the one above ends.
+  // person they are being picked for), then the family in focus. Picking takes
+  // over without clearing the focus, so the family is back the moment it ends.
   //
   // Whoever is selected is never faded by the family: the person being read
   // about stays legible, from inside it or not.
@@ -336,8 +336,8 @@ function FlowCanvas(ft: FlowCanvasProps) {
   }, [focus, selectedId])
 
   const lit = useMemo(
-    () => (isPicking && pickable && openFor ? new Set([...pickable, openFor]) : (highlighted ?? familyLit)),
-    [isPicking, pickable, openFor, highlighted, familyLit],
+    () => (isPicking && pickable && openFor ? new Set([...pickable, openFor]) : familyLit),
+    [isPicking, pickable, openFor, familyLit],
   )
 
   const view = useMemo<NodeView>(
@@ -673,7 +673,14 @@ function FlowCanvas(ft: FlowCanvasProps) {
   }
 
   /**
-   * Bring a person to the middle of the canvas.
+   * Bring a person to the middle of the canvas, close enough to read: in to
+   * READABLE_ZOOM if the canvas is further out than that, and never out, so
+   * someone reading notes at 1.8 stays there.
+   *
+   * The floor is applied on every call, not only by whoever asked first. On a
+   * phone the sheet rising re-centres on the same person a frame into this
+   * glide, and the zoom it reads then is the one the glide started from — so a
+   * floor only the first call had would be undone by the second.
    *
    * Memoized on `instance` and nothing else, which is load-bearing: the
    * ResizeObserver below depends on it, and rebuilding that observer is what
@@ -681,7 +688,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
    * un-retire the auto-recentering the user retired by panning.
    */
   const centerOnPerson = useCallback(
-    (personId: string, minZoom = 0) => {
+    (personId: string) => {
       // React Flow's node list can be a render behind the tree — someone a
       // collaborator has just added, or just removed. The selection still lands;
       // only the move is skipped, which beats throwing the viewport away.
@@ -689,13 +696,14 @@ function FlowCanvas(ft: FlowCanvasProps) {
       if (!node) return
       const x = node.position.x + NODE_W / 2
       const y = node.position.y + NODE_H / 2
-      instance.setCenter(x, y, { zoom: Math.max(instance.getZoom(), minZoom), duration: 200 })
+      instance.setCenter(x, y, { zoom: Math.max(instance.getZoom(), READABLE_ZOOM), duration: 200 })
     },
     [instance],
   )
 
   /**
-   * Move and zoom the canvas so the family in focus is whole on screen.
+   * Move and zoom the canvas so the family in focus is whole on screen, however
+   * far out that takes it (see ./framing).
    *
    * An effect event, so it reads this render's focus and tree without either
    * being a reason to run: a change to the tree never moves the viewport. Only
@@ -711,8 +719,10 @@ function FlowCanvas(ft: FlowCanvasProps) {
       coveredOf(canvas),
     )
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    // setViewport and not fitView: fitView stops at the zoom a pinch stops at,
-    // and a family wider than that would be left cut off at both ends.
+    setMinZoom((floor) => Math.min(floor, viewport.zoom))
+    // setViewport and not fitView: fitView frames the box against the whole
+    // canvas, and does not know what is floating over it. It also stops at
+    // minZoom, which a family wider than a phone has to go past.
     void instance.setViewport(viewport, { duration: still ? 0 : FRAME_MS })
   })
 
@@ -729,8 +739,8 @@ function FlowCanvas(ft: FlowCanvasProps) {
    * the note, the Left and Right keys.
    *
    * It lets go of whoever is selected first, and their reading with them, so
-   * the entry on screen is never about someone who has just left the view. The
-   * phone's sheet is left as it was, open or put away.
+   * the entry on screen is never about someone who has just left the view. On a
+   * phone that takes the sheet back down to the search box.
    */
   const focusOn = (family: Family, where: string) => {
     if (selectedId) ft.selectNode(null)
@@ -814,7 +824,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
       if (!graph.person(personId)) return
       if (recordPick(personId)) return
       ft.selectNode(personId)
-      centerOnPerson(personId, SEARCH_ZOOM)
+      centerOnPerson(personId)
       // Whoever was looked for is where the canvas is now: the sidebar opening
       // on them must not frame the family in focus again and leave them behind.
       leaveFraming()
@@ -861,7 +871,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
     recentPeople.remember(state.treeId, selectedId)
   }, [state.treeId, selectedId, selectedIsNamed])
 
-  // Desktop only, and it is the one thing allowed to remove a person: React Flow's
+  // Desktop only, and it is the one key allowed to ask to remove a person: React Flow's
   // own delete key is off (see deleteKeyCode below), so in the narrow layout the
   // key does nothing rather than taking a person off the canvas the Tree still has.
   //
@@ -879,7 +889,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
       // editing a value, not asking for the person to be deleted.
       const target = e.target as HTMLElement | null
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
-      ft.removeNode(selectedId)
+      setRemovingId(selectedId)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -999,8 +1009,6 @@ function FlowCanvas(ft: FlowCanvasProps) {
     userMovedViewport.current = false
     const observer = new ResizeObserver(() => {
       if (!selectedId || userMovedViewport.current) return
-      // No zoom floor here: this is re-centering after the sheet reflowed, not
-      // revealing someone who was looked for, and it must not zoom the user in.
       centerOnPerson(selectedId)
     })
     observer.observe(el)
@@ -1008,9 +1016,10 @@ function FlowCanvas(ft: FlowCanvasProps) {
   }, [isMobile, selectedId, centerOnPerson])
 
   // Frame the family again when the visible canvas changes size: the sheet
-  // rising or being put away, the sidebar opening, the window resizing. Both
-  // shells, and it stops the moment the user takes the canvas somewhere else
-  // (see leaveFraming), for the reason given above — the canvas is theirs to move.
+  // rising round an entry or falling back to the box, the sidebar opening, the
+  // window resizing. Both shells, and it stops the moment the user takes the
+  // canvas somewhere else (see leaveFraming), for the reason given above — the
+  // canvas is theirs to move.
   //
   // On a phone with someone selected, the observer above governs: the canvas
   // follows the person, and the family is not framed over them.
@@ -1071,8 +1080,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
 
   /**
    * The sheet's two halves of "who is in this tree": the box you name somebody
-   * in, and the list that answers. Built once and placed twice — the menu leads
-   * with them, and a selected person can still reach them from the footer.
+   * in, and the list that answers.
    *
    * It carries the same ref the canvas's box does. Only one of the two shells is
    * ever mounted, and "existing" has to be able to put the keyboard in whichever
@@ -1131,14 +1139,28 @@ function FlowCanvas(ft: FlowCanvasProps) {
     </div>
   )
 
+  // A person's entry is the one thing in the sheet held to under half the
+  // screen (see .ft-sheet--entry): the canvas above it is where that person is.
+  const sheetHoldsEntry = !sheetMemberList && !!sel
+
+  // The person the remove dialog is asking about, as the tree has them now.
+  // Removed by somebody else while their name was being typed, or no longer this
+  // person's to remove, and the question goes with them.
+  const removing = canEditPeople ? (personNodes.find((n) => n.id === removingId) ?? null) : null
+  if (removingId && !removing) setRemovingId(null)
+  // Only ever the selected person (the bin by a box is drawn round the selected
+  // one alone), whose relatives the entry has already gathered.
+  const removingRelationships =
+    removing && sel?.id === removing.id ? parents.rows.length + partners.rows.length + descendants.rows.length : 0
+
   // The tree view stays mounted under the Calendar view, laid out at its full
   // size and only covered and made inert. Hiding it with display: none would
   // shrink the canvas to nothing and back: React Flow would measure its pane at
   // zero, and the two observers above would read the resize as the sheet moving
   // and pull the viewport onto the selected person or the family in focus. So
   // nothing about it changes while the list is up — viewport, selection,
-  // highlight, family focus and place, the sidebar or sheet — and it is all
-  // there again, as it was, the moment the list goes.
+  // family focus and place, the sidebar or sheet — and it is all there again,
+  // as it was, the moment the list goes.
   return (
     <div className="ft-views">
     <div className="ft-flow-layout" style={{ flexDirection: isMobile ? 'column' : 'row' }} inert={calendarShown}>
@@ -1163,7 +1185,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
                   partners={partners}
                   descendants={descendants}
                   onChange={handleSelChange}
-                  onRemove={() => ft.removeNode(sel.id)}
+                  onRemove={() => setRemovingId(sel.id)}
                   onClose={() => ft.selectNode(null)}
                 />
               ) : (
@@ -1207,12 +1229,10 @@ function FlowCanvas(ft: FlowCanvasProps) {
           else endFocus()
         }}
         // `event` is null when the app moved the viewport itself (setCenter,
-        // fitView, framing a family); only a gesture of the user's own retires
-        // the re-centering, and the re-framing with it.
+        // fitView, framing a family) — and when the zoom buttons did, which is
+        // why they say so for themselves below.
         onMoveStart={(event) => {
-          if (!event) return
-          userMovedViewport.current = true
-          leaveFraming()
+          if (event) movedByUser()
         }}
         onMoveEnd={(_, viewport) => ft.setViewport(viewport)}
         // React Flow deletes on Backspace by default, and it does it to its own
@@ -1233,17 +1253,20 @@ function FlowCanvas(ft: FlowCanvasProps) {
         disableKeyboardA11y
         nodesDraggable={canEditPeople}
         defaultViewport={state.viewport ?? { x: 60, y: 40, zoom: 1 }}
-        minZoom={0.4}
+        minZoom={minZoom}
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
         defaultEdgeOptions={{ style: { stroke: '#2b2b2b', strokeWidth: 2 } }}
       >
+        {/* + and − are a wide screen's. On a phone two fingers zoom, and the
+            room the buttons took is the canvas's. */}
         <Controls
           position="bottom-right"
+          showZoom={!isMobile}
           showInteractive={canEditPeople}
-          onZoomIn={leaveFraming}
-          onZoomOut={leaveFraming}
-          onFitView={leaveFraming}
+          onZoomIn={movedByUser}
+          onZoomOut={movedByUser}
+          onFitView={movedByUser}
         >
           {canEditPeople && (
           <ControlButton
@@ -1251,7 +1274,9 @@ function FlowCanvas(ft: FlowCanvasProps) {
             onClick={() => {
               void ft.layoutNodes()
               leaveFraming()
-              setTimeout(() => instance.fitView({ padding: 0.25, duration: 400 }), 50)
+              // Asked for a layout, not for the whole tree at once: a tree too big
+              // to read whole shows its middle. Fit, beside this, is the overview.
+              setTimeout(() => instance.fitView({ padding: 0.25, minZoom: READABLE_ZOOM, duration: 400 }), 50)
             }}
           >
             <svg viewBox="0 0 16 16" fill="currentColor">
@@ -1336,9 +1361,9 @@ function FlowCanvas(ft: FlowCanvasProps) {
         <span key={frameRequest}>{announcement}</span>
       </div>
 
-      {/* One corner, three tenants, one at a time: how to use the canvas while
-          nobody is selected, the readings of whoever is, and — above — what the
-          canvas is waiting for while a relative is picked. */}
+      {/* One corner, two tenants, one at a time: how to use the canvas while
+          nobody is selected, and — above — what the canvas is waiting for while
+          a relative is picked. */}
       {!isMobile && !sel && (
         <div className="ft-hint">
           {canEditPeople
@@ -1346,72 +1371,23 @@ function FlowCanvas(ft: FlowCanvasProps) {
             : 'read-only · click a person to see their details'}
         </div>
       )}
-
-      {/* Both shells, and on the canvas in both: a reading is a way of looking
-          at the canvas, so the control for it stands where the looking is done
-          and not in a sheet that covers it. */}
-      {sel && !isPicking && highlightOptions.length > 0 && (
-        // On a wide screen the search box stands at the other end of this line;
-        // the class is how the line knows to keep clear of it.
-        <div className={isMobile ? 'ft-canvas-top' : 'ft-canvas-top ft-canvas-top--beside-search'}>
-          <HighlightToolbar
-            personName={nameInSentence(sel.name)}
-            options={highlightOptions}
-            activeId={activeHighlight?.id ?? null}
-            onPick={ft.setHighlight}
-            onClear={() => ft.setHighlight(null)}
-          />
-        </div>
-      )}
       </div>
 
       {isMobile && (
-        <div className="ft-sheet" onPointerDown={stop}>
-          <div
-            className="ft-sheet-handle"
-            aria-label={state.sheetOpen ? 'Close the menu' : 'Open the menu'}
-            aria-expanded={state.sheetOpen}
-            {...pressable(ft.toggleSheet)}
-          />
-
-          {/* {!state.sheetOpen && (
-            <div className="ft-sheet-actions">
-              {canEditPeople && (
-                <div className="ft-sheet-add" onClick={handleAddPerson}>
-                  ＋ Add member
-                </div>
-              )}
-              <div className="ft-sheet-menu" onClick={ft.openSheetMenu}>
-                Menu ▴
-              </div>
-            </div>
-          )} */}
-          {/* A relative is being picked: the sheet is the question, the box to
-              answer it in, and the people who could be the answer — whether it
-              was open on the person or put away when "existing" was tapped. */}
-          {isPicking && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {pickingNote('sheet')}
-              {sheetSearch}
-              {sheetMemberList}
-            </div>
-          )}
-
-          {!isPicking && !state.sheetOpen && (<div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {sheetSearch}
-                  {sheetMemberList}
-                  {/* {canEditPeople && (
-                    <div className="ft-sheet-btn ft-sheet-btn--accent" onClick={handleAddPerson}>
-                      ＋ Add member
-                    </div>
-                  )} */}
-              
-    
-                </div>)}
-
-          {!isPicking && state.sheetOpen && (
-            <div>
-              {sel ? (
+        <div className={sheetHoldsEntry ? 'ft-sheet ft-sheet--entry' : 'ft-sheet'} onPointerDown={stop}>
+          {/* The box leads the sheet whatever else is in it, and stays put while
+              the rest scrolls. The sheet cannot be put away, so nothing ever
+              stands between a thumb and a name. While a relative is being
+              picked, the question stands above the box that answers it. */}
+          <div className="ft-sheet-head">
+            {pickingNote('sheet')}
+            {sheetSearch}
+          </div>
+          {/* Under the box, its answers while it has a question — a name typed,
+              or a relative to pick — and otherwise whoever is open. */}
+          <div className="ft-sheet-body">
+            {sheetMemberList ||
+              (sel && (
                 <EditPanel
                   sel={sel}
                   readOnly={!canEditPeople}
@@ -1420,26 +1396,25 @@ function FlowCanvas(ft: FlowCanvasProps) {
                   partners={partners}
                   descendants={descendants}
                   onChange={handleSelChange}
-                  onRemove={() => ft.removeNode(sel.id)}
+                  onRemove={() => setRemovingId(sel.id)}
                   onClose={() => ft.selectNode(null)}
                 />
-              ) : (
-                // With nobody selected the sheet is the way into the tree, and
-                // the way in is a name. Search leads, its answers come next, and
-                // the things you can do to the tree sit under both.
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {sheetSearch}
-                  {sheetMemberList}
-                  {canEditPeople && (
-                    <div className="ft-sheet-btn ft-sheet-btn--accent" {...pressable(handleAddPerson)}>
-                      ＋ Add member
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+              ))}
+          </div>
         </div>
+      )}
+
+      {removing && (
+        <RemovePersonDialog
+          key={removing.id}
+          name={removing.name}
+          relationships={removingRelationships}
+          onConfirm={() => {
+            setRemovingId(null)
+            void removeNode(removing.id)
+          }}
+          onCancel={() => setRemovingId(null)}
+        />
       )}
     </div>
 

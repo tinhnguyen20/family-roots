@@ -45,7 +45,7 @@ async function mockApi(page: Page): Promise<Sent> {
 
     if (path === '/auth/refresh') return json({ error: 'No refresh token' }, 401)
     if (path === '/auth/dev-login') {
-      return json({ accessToken: FAKE_TOKEN, user: { id: ME, phone: PRIMARY.phone, name: PRIMARY.name } })
+      return json({ accessToken: FAKE_TOKEN, user: { id: ME, phone: PRIMARY.phone, name: PRIMARY.name, email: null, emailConfirmed: false, confirmBy: null } })
     }
     if (path === '/trees' && method === 'GET') return json({ trees: [] })
     if (path === '/trees' && method === 'POST') {
@@ -82,7 +82,7 @@ async function mockApi(page: Page): Promise<Sent> {
 test('the share screen lists who has access, and takes it back', async ({ page }) => {
   const sent = await mockApi(page)
   await page.goto('/')
-  await page.getByText('Log in to a tree').click()
+  await page.getByText('Sign in to a tree').click()
   await page.getByTestId(`dev-login-btn-${PRIMARY.key}`).click()
   await page.getByText('＋ New family tree').click()
 

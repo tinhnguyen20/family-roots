@@ -1,4 +1,6 @@
 import 'dotenv/config'
+import { parseAuthMethods } from './lib/authMethods.js'
+import { parsePurgeMode } from './workers/purge.js'
 
 function required(name: string): string {
   const v = process.env[name]
@@ -17,6 +19,8 @@ function num(name: string, fallback: number): number {
   return parsed
 }
 
+const authMethods = parseAuthMethods(process.env.AUTH_METHODS)
+
 export const env = {
   port: Number(process.env.PORT ?? 4000),
   clientOrigin: required('CLIENT_ORIGIN'),
@@ -29,10 +33,41 @@ export const env = {
   jwtRefreshSecret: required('JWT_REFRESH_SECRET'),
   accessTokenTtlSeconds: 60 * 60,
   refreshTokenTtlDays: 30,
-  twilioAccountSid: required('TWILIO_ACCOUNT_SID'),
-  twilioAuthToken: required('TWILIO_AUTH_TOKEN'),
-  twilioVerifyServiceSid: required('TWILIO_VERIFY_SERVICE_SID'),
+  /**
+   * Which sign-in methods are on: AUTH_METHODS, a comma list of `phone` and
+   * `email`, default `phone`. An empty list or an unknown name stops the server
+   * here. A method that is off answers 404 on all of its routes.
+   */
+  authMethods,
+  /**
+   * Required only while phone sign-in is on, so an email-only deployment needs
+   * no Twilio account. Null when it is off; nothing then contacts Twilio.
+   */
+  twilio: authMethods.phone
+    ? {
+        accountSid: required('TWILIO_ACCOUNT_SID'),
+        authToken: required('TWILIO_AUTH_TOKEN'),
+        verifyServiceSid: required('TWILIO_VERIFY_SERVICE_SID'),
+      }
+    : null,
   isProduction: process.env.NODE_ENV === 'production',
+  /**
+   * Days an email sign-up has to confirm its address before the account and the
+   * trees it started are purged. Read once, at sign-up, into the account's
+   * confirmBy, so changing it moves no existing account's date.
+   */
+  confirmGraceDays: num('CONFIRM_GRACE_DAYS', 30),
+  /**
+   * The purge, which deletes accounts made with email that were never
+   * confirmed, once their confirm-by date has passed, with every tree they own.
+   * It cannot be undone. `on` (the default) deletes and sends the reminders;
+   * `dry-run` logs what `on` would delete and does nothing else; `off` stops
+   * it. Anything else stops the server here. Deploy with `dry-run` first, read
+   * a few days of its log, then switch it on.
+   */
+  purgeMode: parsePurgeMode(process.env.PURGE_MODE),
+  /** Pause between purge cycles. The first runs one interval after the server starts. */
+  purgeIntervalMs: num('PURGE_INTERVAL_MS', 60 * 60 * 1000),
 
   // ── Capacity knobs ──────────────────────────────────────────────
   // Every default below is the literal the code used before it was a knob, so
@@ -93,4 +128,19 @@ export const env = {
    * instead of N, and one Redis publish instead of N.
    */
   awarenessFlushMs: num('AWARENESS_FLUSH_MS', 50),
+
+  // ── Mail ────────────────────────────────────────────────────────
+  // Optional here; mail/mailer.ts selectMailer decides whether the server can
+  // start without them. An empty value counts as unset.
+
+  /**
+   * Where email is sent through, as one SMTP URL, e.g.
+   * `smtps://user:password@smtp.example.com:465`. Any provider that speaks SMTP
+   * works. Unset outside production, every email is printed to the server log
+   * instead, links included. Unset in production with email sign-in on, the
+   * server refuses to start.
+   */
+  smtpUrl: process.env.SMTP_URL || undefined,
+  /** The From of every email, e.g. `family tree <hello@example.com>`. Required with SMTP_URL. */
+  mailFrom: process.env.MAIL_FROM || undefined,
 }

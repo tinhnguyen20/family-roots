@@ -95,7 +95,6 @@
 .ft-share-copy,
 .ft-sheet-btn,
 .ft-kin-btn,
-.ft-highlight-option,
 .ft-sidebar-toggle,
 .ft-command-item {
   user-select: none;
@@ -117,7 +116,6 @@
   .ft-share-copy:hover,
   .ft-sheet-btn:hover,
   .ft-kin-btn:hover,
-  .ft-highlight-option--active:hover,
   .ft-sidebar-toggle:hover,
   .ft-command-item--primary:hover {
     translate: -1px -1px;
@@ -132,7 +130,6 @@
 .ft-share-copy:active,
 .ft-sheet-btn:active,
 .ft-kin-btn:active,
-.ft-highlight-option--active:active,
 .ft-sidebar-toggle:active,
 .ft-command-item--primary:active {
   translate: 1px 1px;
@@ -405,6 +402,119 @@ select.ft-input:disabled {
   letter-spacing: 0.04em;
 }
 
+/* ── the email form, and the forgot page ───────────────────────────────────
+   An address is a value the system records, so it is typed in mono like the
+   phone number. The password and its "show" share one frame, built like the
+   number field: the border is on the wrapper and turns gold as one. */
+.ft-auth-input {
+  display: block;
+  margin: 6px 0 14px;
+}
+
+.ft-password-field {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  margin: 6px 0 14px;
+  border: 2px solid #2b2b2b;
+  border-radius: 9px 7px 10px 8px / 7px 10px 8px 9px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.ft-password-field:focus-within {
+  border-color: #c9a227;
+}
+
+/* Inside the wrapper, so the frame and the block margin are the wrapper's. */
+.ft-password-field .ft-password-input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  padding: 11px 12px;
+}
+
+/* A word, not a lit control: Ink Soft until pressed, then Ink on the locked
+   wash, the way the other half of a quiet pair is marked. */
+.ft-password-show {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  color: var(--ft-ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ft-password-show[aria-pressed='true'] {
+  background: #f1efe8;
+  color: #2b2b2b;
+}
+
+/* The frame already turns gold; overflow would clip the dashed ring, so the
+   word says it has the keyboard the way the country chunk does. */
+.ft-password-show:focus-visible {
+  outline: none;
+  background: #f6ecc8;
+  color: #2b2b2b;
+}
+
+.ft-password-hint {
+  margin: -8px 0 14px;
+}
+
+.ft-auth-error {
+  margin: 0 0 14px;
+}
+
+/* "sign in" and "forgot password?" side by side under "already exists". */
+.ft-auth-offers {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin: -4px 0 14px;
+}
+
+.ft-auth-offers .ft-link-underline {
+  margin-top: 0;
+}
+
+/* The pages an emailed link opens: the answer under the headline, then how to
+   carry on, then the way on. */
+.ft-link-page-note,
+.ft-link-page-error {
+  margin: 14px 0 8px;
+}
+
+.ft-link-page-how {
+  margin: 0 0 14px;
+}
+
+/* A real submit button wearing .ft-button, which is otherwise a div. */
+button.ft-auth-submit {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  line-height: inherit;
+}
+
+/* A phone zooms the whole page into any field set under 16px. */
+@media (pointer: coarse) {
+  .ft-auth-input,
+  .ft-phone-input {
+    font-size: 16px;
+  }
+
+  .ft-password-show {
+    padding: 0 14px;
+    font-size: 17px;
+  }
+}
+
 /* A tag: one nickname, or one relative inside an open clause of a person's
    entry. The ✕ that unrecords it sits inside, on the right. */
 .ft-nickname-chip,
@@ -533,7 +643,8 @@ select.ft-input:disabled {
   gap: 14px;
 }
 
-/* Who is signed in: the name collaborators see, and the number it belongs to. */
+/* Who is signed in: the name collaborators see, and what the account signs in
+   with. */
 .ft-dash-who {
   margin: 5px 0 18px;
 }
@@ -548,6 +659,147 @@ select.ft-input:disabled {
   font-size: 19px;
   line-height: 1.25;
   color: var(--ft-ink);
+}
+
+/* ── the account area, under the name ──────────────────────────────────────
+   The phone number and the email are values the system records, so they are
+   typed (the Two Hands Rule); the ways to change them are text links. A form
+   opens in place under them, one at a time. */
+.ft-account-email {
+  overflow-wrap: anywhere;
+}
+
+.ft-account-offers,
+.ft-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 6px;
+}
+
+.ft-account-offers .ft-link-underline,
+.ft-account-actions .ft-link-underline {
+  margin-top: 0;
+  text-align: left;
+}
+
+.ft-account-form {
+  margin-top: 12px;
+}
+
+.ft-account-form .ft-phone-field {
+  margin-bottom: 14px;
+}
+
+.ft-account-sent {
+  margin: 2px 0 10px;
+}
+
+.ft-account-code {
+  margin-bottom: 10px;
+}
+
+.ft-account-answer {
+  margin-top: 8px;
+}
+
+/* The note to an account that has not confirmed its email. An inked box drawn
+   on the card, so no shadow. Ink rather than red: it warns of a deletion but
+   reports no failure and removes nothing (the Red Pen Rule). Not gold, which
+   the dashboard keeps for "New family tree". */
+.ft-unconfirmed {
+  margin: 0 0 20px;
+  border: 2px solid #2b2b2b;
+  border-radius: 11px 8px 12px 9px / 9px 12px 8px 11px;
+  padding: 13px 15px 14px;
+}
+
+.ft-unconfirmed-title {
+  margin: 0 0 6px;
+  font-family: var(--ft-script);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ft-ink);
+}
+
+.ft-unconfirmed-words {
+  margin: 0 0 6px;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--ft-ink-soft);
+}
+
+/* What the system holds exactly, the address and the date, is typed (the Two
+   Hands Rule), and in Ink, so it is what the eye lands on. */
+.ft-unconfirmed-value {
+  font-family: var(--ft-mono);
+  font-size: 13px;
+  color: var(--ft-ink);
+  overflow-wrap: anywhere;
+}
+
+.ft-unconfirmed-date {
+  white-space: nowrap;
+}
+
+.ft-unconfirmed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 10px;
+}
+
+.ft-unconfirmed-actions .ft-link-underline {
+  margin-top: 0;
+  text-align: left;
+}
+
+/* The share box takes the new-tree card's centring. */
+.ft-confirm-to-invite .ft-link-underline {
+  margin-top: 0;
+}
+
+.ft-unconfirmed-correct {
+  margin-top: 12px;
+}
+
+.ft-unconfirmed-correct .ft-auth-input {
+  margin-bottom: 10px;
+}
+
+.ft-unconfirmed-correct .ft-auth-error {
+  margin-bottom: 10px;
+}
+
+.ft-unconfirmed-correct .ft-unconfirmed-actions {
+  margin-top: 0;
+}
+
+/* A real submit button that reads as a text link. */
+button.ft-link-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  line-height: inherit;
+}
+
+.ft-unconfirmed-answer {
+  margin-top: 8px;
+}
+
+/* In the share box, where the invite link would be. */
+.ft-confirm-to-invite-words {
+  margin: 0 0 2px;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--ft-ink);
+}
+
+.ft-confirm-to-invite .ft-sub {
+  margin-bottom: 10px;
 }
 
 /* Scrolls on its own rather than growing the card, so the delete and new-tree
@@ -735,6 +987,143 @@ select.ft-input:disabled {
   opacity: 0.45;
   box-shadow: none;
   translate: none;
+}
+
+/* ── removing a person ──────────────────────────────────────────────────────
+   The one dialog in the app. It is the dashboard's "type the name" box lifted
+   off the page: the same red frame on the same red wash, now the highest sheet
+   there is, so it carries the card's 5px shadow — in red, like the tree lined
+   up for deletion. The page behind is dimmed in ink, never blurred.
+
+   The dialog element itself is only a frame for the sheet, with no padding of
+   its own: then a press that lands on the dialog and not on the sheet is a
+   press on the dimmed page, which is a cancel. */
+.ft-remove-dialog {
+  width: min(420px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  color: var(--ft-ink);
+}
+
+.ft-remove-dialog::backdrop {
+  background: rgba(43, 43, 43, 0.32);
+}
+
+/* A touch device brings a keyboard up from the bottom, so the question is asked
+   from the top of the screen and set a little tighter, leaving as much of it
+   as can be above the keyboard. Its Enter key is labelled "go", and confirms. */
+@media (pointer: coarse) {
+  .ft-remove-dialog {
+    margin-top: max(12px, 3dvh);
+  }
+
+  .ft-remove-dialog .ft-remove-sheet {
+    padding: 18px 18px 16px;
+  }
+}
+
+.ft-remove-dialog[open] {
+  animation: ft-remove-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ft-remove-dialog[open]::backdrop {
+  animation: ft-remove-dim 0.2s ease-out;
+}
+
+@keyframes ft-remove-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes ft-remove-dim {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-remove-dialog[open],
+  .ft-remove-dialog[open]::backdrop {
+    animation: none;
+  }
+}
+
+.ft-remove-sheet {
+  border: 2.5px solid #a23b3b;
+  border-radius: 18px 14px 20px 12px / 12px 20px 14px 18px;
+  background: #fdf4f4;
+  box-shadow: 5px 5px 0 rgba(162, 59, 59, 0.18);
+  padding: 22px 22px 20px;
+  max-height: inherit;
+  overflow-y: auto;
+  text-align: left;
+}
+
+/* The bin hangs from the first line, so a name that wraps grows downwards and
+   leaves it where it was. */
+.ft-remove-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 10px;
+  font-family: var(--ft-script);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ft-danger);
+  overflow-wrap: anywhere;
+}
+
+.ft-remove-title .ft-trash-icon {
+  flex: none;
+  margin-top: 2px;
+  font-size: 24px;
+}
+
+/* The warning is said, so it is handwritten, and large enough to be read rather
+   than skipped: it is the part of the dialog that matters. Tinted from the red
+   it sits on; the one name in it is in full ink, like a fact in an entry. */
+.ft-remove-warning {
+  margin: 0 0 16px;
+  font-family: var(--ft-script);
+  font-size: 18px;
+  line-height: 1.4;
+  color: #7a5454;
+}
+
+.ft-remove-who {
+  color: var(--ft-ink);
+}
+
+.ft-remove-dialog .ft-label {
+  display: block;
+  color: #7a5454;
+}
+
+.ft-remove-dialog .ft-input {
+  margin-top: 6px;
+}
+
+/* Kept as a line's height even when there is nothing to say, so the buttons do
+   not jump when there is. */
+.ft-remove-miss {
+  min-height: 1.4em;
+  margin-top: 6px;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: var(--ft-danger);
+}
+
+.ft-remove-dialog .ft-confirm-row {
+  margin-top: 8px;
 }
 
 .ft-share-box {
@@ -1086,7 +1475,7 @@ select.ft-input:disabled {
   user-select: none;
 }
 
-/* Outside the highlight someone has put over the canvas. Faded rather than
+/* Outside what the canvas is lighting up. Faded rather than
    hidden, and still clickable: on a canvas other people are editing live, a
    person who vanishes reads as a person who was deleted. The transition is what
    makes it read as attention moving rather than the canvas repainting. */
@@ -1217,6 +1606,13 @@ select.ft-input:disabled {
   color: #a23b3b;
   border-color: #a23b3b;
   transform: translate(calc(100% + 9px), calc(-100% - 9px));
+}
+
+/* The bin sits in the chip's line of text like the glyph it replaced, a touch
+   larger than the 13px words in the other chips so its lid and ribs read. */
+.ft-chip--remove .ft-trash-icon {
+  font-size: 15px;
+  vertical-align: -3px;
 }
 
 /* "new" and "existing", standing where ＋ parent or ＋ child stood. The pair is
@@ -1472,8 +1868,8 @@ select.ft-input:disabled {
 }
 
 /* A finger. The bar is drawn no taller than it was, and each arrow and the
-   position still take a press 44px tall and, for the arrows, as wide: the grab
-   handle's trick, where the part a thumb can hit is bigger than the part drawn. */
+   position still take a press 44px tall and, for the arrows, as wide: the part
+   a thumb can hit is bigger than the part drawn. */
 @media (pointer: coarse) {
   .ft-family-arrow {
     min-width: 44px;
@@ -1521,9 +1917,9 @@ select.ft-input:disabled {
     inset: -9px 0;
   }
 
-  /* Up more than down. The sheet's handle is directly beneath the position,
-     and a touch within a few pixels of it is given to the handle whatever is
-     drawn over the gap, so the room for a 44px press is found above. */
+  /* Up more than down. The canvas ends 6px beneath the bar, where the sheet
+     begins, and a press area cannot reach past it, so the room for a 44px
+     press is found above. */
   .ft-dock--phone .ft-command-item.ft-family-position::after {
     inset: -14px 0 -6px;
   }
@@ -1669,128 +2065,6 @@ select.ft-input:disabled {
 }
 
 /* ── The top of the canvas ────────────────────────────────────── */
-
-/* The line the highlight toolbar stands on. On a wide screen the search box is
-   on that line too, at its left end, and the ::before is its stand-in: the box's
-   width and its field's height. So the toolbar sits level with the field while
-   there is room beside it, and wraps to a line of its own directly underneath
-   the moment there is not — at any canvas width and for labels of any length,
-   with nothing measured in script.
-
-   The box itself is placed by .ft-search below and none of this moves it. Its
-   two sizes are written out there and here; highlight.spec.ts fails if they
-   drift apart.
-
-   The line lets clicks through, so the gap between the two is still paper. Its
-   z-index is React Flow's panels' own: level with them and later in the
-   document, so the toolbar is over the zoom controls where a short canvas pushes
-   the two together, and under the list of search results (6). */
-.ft-canvas-top {
-  position: absolute;
-  top: 14px;
-  left: 16px;
-  right: 16px;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px 12px;
-  pointer-events: none;
-}
-
-.ft-canvas-top--beside-search::before {
-  content: '';
-  flex: none;
-  width: 260px;
-  /* .ft-search's cap, measured from this line's ends rather than the canvas's. */
-  max-width: calc(100% - 200px);
-  height: 50px;
-  margin-right: auto;
-}
-
-/* The highlight toolbar: one option per reading, in a row. A control, so it is
-   inked and solid on paper like the search field beside it — the gold wash and
-   the dashes belong to the hint note, which says something and does nothing. */
-.ft-highlight {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 2px solid var(--ft-ink);
-  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
-  background: #fdfdfb;
-  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.12);
-  pointer-events: auto;
-  /* Not the canvas's grabbing hand: nothing here can be dragged. */
-  cursor: default;
-}
-
-/* Quiet words until one is on, the way the command bar's are. The border is
-   there from the start, clear, so turning a reading on moves nothing. */
-.ft-highlight-option {
-  position: relative;
-  flex: none;
-  cursor: pointer;
-  font-family: var(--ft-script);
-  font-size: 14px;
-  line-height: 1.2;
-  color: var(--ft-ink);
-  border: 1.5px solid transparent;
-  border-radius: 7px 5px 8px 6px / 5px 8px 6px 7px;
-  padding: 2px 9px;
-}
-
-/* A side is named off a parent, and a parent can be called anything. These are
-   the options that give way — to a width of their own first, so one long name
-   does not widen the row, and then to the canvas, so the row never wraps or
-   runs off it. "Immediate family" is always said in full. */
-.ft-highlight-option--side {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 10.5em;
-}
-
-/* The cut is made here and not on the option, which has to stay unclipped for
-   the focus ring and for the part of it a thumb can hit, below. */
-.ft-highlight-label {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (hover: hover) {
-  .ft-highlight-option:not(.ft-highlight-option--active):hover {
-    background: #f1efe8;
-  }
-}
-
-/* The gold the selection ring is drawn in: one colour for "this is what you
-   pointed at" across the canvas. */
-.ft-highlight-option--active {
-  background: var(--ft-gold);
-  border-color: var(--ft-gold-deep);
-}
-
-/* A finger. The row is drawn no taller than it has to be, and each option
-   still takes a press 44px tall: the grab handle's trick, where the part a
-   thumb can hit is bigger than the part that is drawn. */
-@media (pointer: coarse) {
-  .ft-highlight-option {
-    padding: 5px 10px;
-    font-size: 15px;
-  }
-
-  .ft-highlight-option::after {
-    content: '';
-    position: absolute;
-    inset: -7px -1px;
-  }
-}
 
 /* The hint note while a relative is being chosen: what the canvas is waiting
    for, why the last click recorded nothing, and the way out. It keeps the
@@ -1986,8 +2260,8 @@ select.ft-input:disabled {
   padding: 8px 10px;
 }
 
-/* The gold the selection ring and the highlight options are drawn in: one colour
-   for "this is the one" across the whole canvas. */
+/* The gold the selection ring is drawn in: one colour for "this is the one"
+   across the whole canvas. */
 .ft-search-row--active {
   background: #f2c14e;
   border-color: #c9a227;
@@ -2215,16 +2489,38 @@ select.ft-input:disabled {
   object-fit: cover;
 }
 
-/* Last in the entry and set a little apart from it: the one control here that
-   takes someone off the canvas. As wide as its words, not the panel: a red
-   bar across the foot of every person is louder than a way out should be. */
-.ft-edit-remove {
-  align-self: flex-start;
-  margin-top: 4px;
-  padding: 7px 12px;
+/* The bin beside ✕: the way into removing this person. Drawn in red pen and
+   given no frame, the size of the ✕ it stands next to — it only asks, so it
+   need not be louder than the way out. The negative margin hands its touch area
+   back to the row, so the header is no taller for it. */
+.ft-edit-trash {
+  cursor: pointer;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -2px 0 -6px;
+  border-radius: 8px;
+  font-size: 19px;
   color: var(--ft-danger);
+  transition: background-color var(--ft-press);
 }
 
+@media (hover: hover) {
+  .ft-edit-trash:hover {
+    background: #fdf4f4;
+  }
+}
+
+.ft-edit-trash:active {
+  background: #fdf4f4;
+}
+
+/* No overflow of its own: what scrolls is .ft-sheet-body, under the search
+   box, and the box stays where it is. There is no handle: the sheet is never
+   put away, so the room a handle took is the canvas's. */
 .ft-sheet {
   flex: none;
   display: flex;
@@ -2235,55 +2531,72 @@ select.ft-input:disabled {
   background: #fdfdfb;
   border-radius: 20px 20px 0 0;
   box-shadow: 0 -4px 0 rgba(43, 43, 43, 0.06);
-  padding: 10px 16px max(18px, env(safe-area-inset-bottom));
+  padding-top: 12px;
+}
+
+/* The search box, with the question above it while a relative is being picked.
+   Outside the scroller, so it is never scrolled away. */
+.ft-sheet-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 16px;
+}
+
+/* Open on somebody, the sheet stops short of half the screen, so the canvas
+   showing that person keeps the larger share of it. The entry scrolls inside
+   instead of pushing the sheet up, and its type stays the size it was: the
+   room comes from the sheet, not from the words. */
+.ft-sheet--entry {
+  max-height: 45vh;
+  max-height: 45dvh;
+}
+
+.ft-sheet-body {
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 0 16px max(18px, env(safe-area-inset-bottom));
 }
 
-.ft-sheet-handle {
-  position: relative;
-  flex: none;
-  cursor: pointer;
-  width: 44px;
-  height: 5px;
-  border-radius: 5px;
-  background: #b8b6ad;
-  margin: 2px auto 12px;
+/* The entry fades out over its last 22px, the way the dashboard's list does,
+   so a line cut off by the bottom edge reads as more to scroll to. The bottom
+   padding is that same 22px, so the last line comes to rest clear of it. The
+   top padding is the pinned header's height for a one-line name: whatever is
+   scrolled to — by focus, or by a clause opening — stops below it. */
+.ft-sheet--entry .ft-sheet-body {
+  padding-bottom: max(22px, env(safe-area-inset-bottom));
+  scroll-padding-top: 72px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
 }
 
-/* The bar is 5px tall; this is the part a thumb can actually hit. */
-.ft-sheet-handle::after {
+/* Pinned while the entry scrolls under it, as in the sidebar: whose entry it
+   is, the bin and ✕ stay in view however far down the facts have gone. The gap
+   under the search box is the header's own top padding rather than a margin,
+   so the touch areas of the bin and ✕, which reach above the row, land inside
+   the scroller instead of being clipped by its edge. */
+.ft-sheet .ft-edit-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -16px;
+  padding: 8px 16px 6px;
+  background: #fdfdfb;
+}
+
+/* A line going under the header fades as it goes rather than being sliced
+   through its letters. At rest this falls in the gap above the first line. */
+.ft-sheet .ft-edit-header::after {
   content: '';
   position: absolute;
-  inset: -12px -24px;
-}
-
-.ft-sheet-actions {
-  display: flex;
-  gap: 9px;
-}
-
-.ft-sheet-add {
-  cursor: pointer;
-  flex: 1;
-  border: 2.5px solid #2b2b2b;
-  border-radius: 11px;
-  background: #f2c14e;
-  padding: 12px;
-  text-align: center;
-  font-family: var(--ft-script);
-  font-size: 16px;
-  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.12);
-}
-
-.ft-sheet-menu {
-  cursor: pointer;
-  border: 2.5px solid #2b2b2b;
-  border-radius: 11px;
-  background: #fff;
-  padding: 12px 16px;
-  font-family: var(--ft-script);
-  font-size: 16px;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background: linear-gradient(#fdfdfb, rgba(253, 253, 251, 0));
+  pointer-events: none;
 }
 
 .ft-sel-card {
@@ -2328,10 +2641,6 @@ select.ft-input:disabled {
   .ft-kin-btn:hover {
     box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.1);
   }
-}
-
-.ft-sheet-btn--accent {
-  background: #f2c14e;
 }
 
 /* The sheet's answer list. Taller than it was: it used to be a list you went
@@ -3128,8 +3437,11 @@ select.ft-input:disabled {
     margin: -6px -14px -13px 0;
   }
 
-  .ft-edit-remove {
-    padding: 10px 14px;
+  .ft-edit-trash {
+    width: 44px;
+    height: 44px;
+    margin: -8px -4px -12px 0;
+    font-size: 21px;
   }
 }
 

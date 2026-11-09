@@ -43,7 +43,7 @@ export interface ParentsEditorProps {
  * children stayed unlisted.
  *
  * Removing here unrecords the parentage only. Neither person leaves the canvas,
- * which is what separates this ✕ from ⌫ Remove person.
+ * which is what separates this ✕ from the bin that removes a person.
  *
  * With nobody recorded and nothing open it draws nothing: the entry's line of
  * hints is where "add parents" is offered.

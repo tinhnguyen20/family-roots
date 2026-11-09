@@ -5,6 +5,7 @@ import { fittedFontSize } from './fitText'
 import { boxYears } from './personDates'
 import { nameLines } from './personName'
 import { pressable } from './pressable'
+import { TrashIcon } from './TrashIcon'
 import type { RelativeKind } from './TreeSession'
 import { NODE_H, NODE_W, type PersonNode as PersonNodeData } from './types'
 
@@ -226,7 +227,7 @@ export function PersonNode({ data }: NodeProps & { data: PersonNodeFlowData }) {
             ＋ sibling
           </div>
           <div className="ft-chip ft-chip--remove nodrag nopan" title="Remove person" aria-label="Remove person" {...chipPress(onRemove)}>
-            ⌫
+            <TrashIcon />
           </div>
         </>
       )}

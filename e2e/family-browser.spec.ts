@@ -132,6 +132,32 @@ test.describe('framing a family', () => {
   })
 })
 
+test.describe('framing a family on a phone', () => {
+  const MARKS = ['Mark', 'Mia', 'Abe', 'Bea', 'Cal', 'Dot', 'Eli', 'Fay', 'Gil']
+
+  test.beforeEach(async ({ page }) => {
+    // A phone's own width. The mobile project lays the page out 980px wide and
+    // scales it down, which is room enough for seven.
+    await page.setViewportSize({ width: 390, height: 664 })
+    await page.goto('/editor-harness.html?clan&mobile')
+  })
+
+  // Seven children are framed further out than a pinch or the wheel goes, and
+  // the first one used to jump the canvas back in to where they stop, past the
+  // edges of the family.
+  test('a family wider than the screen is shown whole, and stays whole when the wheel turns out', async ({ page }) => {
+    await next(page).click()
+    await next(page).click()
+    await expect(bar(page)).toContainText('2 of 3')
+    expectWhole(await settledLayout(page, MARKS), MARKS)
+
+    await page.locator('.ft-canvas').hover()
+    await page.mouse.wheel(0, 300)
+
+    expectWhole(await settledLayout(page, MARKS), MARKS)
+  })
+})
+
 test.describe('going up', () => {
   const HANAS = ['Hana', 'Hugo', 'Lena', 'Mark', 'Nora', 'Quinn']
   const lit = (page: Page) => page.locator('.ft-node:not(.ft-node--dimmed) .ft-node-name').allInnerTexts()
@@ -153,6 +179,8 @@ test.describe('going up', () => {
     await grandparent(page, 'Hana').click()
 
     await expectLit(page, HANAS)
+    // Lena to Quinn is 2000px of paper, wider than the canvas at full size:
+    // the canvas goes out until every one of them is on screen.
     const seen = await settledLayout(page, HANAS)
     expectWhole(seen, HANAS)
   })

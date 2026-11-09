@@ -1,9 +1,8 @@
-import type { HighlightChoice } from './highlight'
 import type { Role } from './permissions'
 import type { UnionKind } from './relations'
 import type { Sex } from './sex'
 
-export type Route = 'landing' | 'create' | 'login' | 'dashboard' | 'editor'
+export type Route = 'landing' | 'create' | 'login' | 'forgot' | 'confirm' | 'reset' | 'dashboard' | 'editor'
 
 export type EdgeKind = 'union' | 'parent'
 
@@ -61,9 +60,6 @@ export interface TreeState {
   inviteRole: Role
   selectedId: string | null
   viewport?: Viewport
-  sheetOpen: boolean
-  /** Which relatives of the selected person are lit; null dims nobody. */
-  highlight: HighlightChoice | null
   nodes: PersonNode[]
   edges: RelationEdge[]
   loading: boolean

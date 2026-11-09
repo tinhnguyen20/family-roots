@@ -17,7 +17,6 @@ import { test, expect, type Page } from '@playwright/test'
  * Offline: this file never reaches the server, so it never touches a real tree.
  */
 
-const handle = (page: Page) => page.locator('.ft-sheet-handle')
 const sheet = (page: Page) => page.locator('.ft-sheet')
 const box = (page: Page) => page.getByLabel('Search people in this tree')
 const rows = (page: Page) => page.locator('.ft-member-row')
@@ -29,25 +28,22 @@ test.describe('the phone sheet', () => {
     await expect(page.locator('.react-flow__node').first()).toBeVisible()
   })
 
-  test('has no members list button, open or with someone in it', async ({ page }) => {
-    await handle(page).click()
-    await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
-    await expect(sheet(page).getByText('Add member')).toBeVisible()
+  test('has no members list button, with nobody or someone in it', async ({ page }) => {
+    await expect(box(page)).toBeVisible()
     await expect(sheet(page).getByText(/All members|Hide members/)).toHaveCount(0)
 
     // Opened from the sheet's own search, the way a phone gets to someone.
     await box(page).fill('huong')
     await rows(page).first().click()
     await expect(sheet(page).locator('.ft-edit-panel [data-entry="name"]')).toHaveValue('Hương Trần')
-    // The entry is all the open sheet holds: nothing under it stands in for search.
+    // The box above the entry is the sheet's search: nothing under it stands in for one.
     await expect(sheet(page).getByText(/Members/)).toHaveCount(0)
     await expect(rows(page)).toHaveCount(0)
   })
 
   test('typing in its search box lists the answers under it', async ({ page }) => {
-    // Put away, nobody selected: the box waits in the sheet and lists nobody
-    // until it is asked something.
-    await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
+    // Nobody selected: the box waits in the sheet and lists nobody until it is
+    // asked something.
     await expect(rows(page)).toHaveCount(0)
 
     // Which comes first is search's own business, checked beside its code.

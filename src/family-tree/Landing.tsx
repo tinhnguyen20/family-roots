@@ -11,7 +11,7 @@ export function Landing({ onCreate, onLogin }: LandingProps) {
       <main className="ft-card" style={{ maxWidth: 420 }}>
         <div className="ft-brand">
           <div className="ft-mark" aria-hidden="true" />
-          <h1 className="ft-brand-name">our family tree</h1>
+          <h1 className="ft-brand-name">rooted branches</h1>
         </div>
         <p className="ft-sub" style={{ margin: '8px 0 30px' }}>
           build it together, in real time
@@ -25,9 +25,9 @@ export function Landing({ onCreate, onLogin }: LandingProps) {
           </div>
           <div className="ft-choice ft-choice--secondary" {...pressable(onLogin)}>
             <div className="ft-choice-title">
-              <span aria-hidden="true">↪ &nbsp;</span>Log in to a tree
+              <span aria-hidden="true">↪ &nbsp;</span>Sign in to a tree
             </div>
-            <div className="ft-choice-sub">you'll need a tree-id + password</div>
+            <div className="ft-choice-sub">back to the trees you're part of</div>
           </div>
         </div>
       </main>

@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { nanoid } from 'nanoid'
-import { Prisma, type TreeInvite } from '@prisma/client'
+import { Prisma, type TreeInvite } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { requireAuth } from '../middleware/auth.js'
 import { findMembership, requireTreeRole } from '../lib/roles.js'
@@ -16,6 +16,7 @@ import {
 } from '../lib/memberPolicy.js'
 import { mintWsTicket } from '../lib/wsTickets.js'
 import { HttpError } from '../middleware/errorHandler.js'
+import { CONFIRM_TO_INVITE } from '../lib/authCopy.js'
 import {
   createEdgeSchema,
   createInviteSchema,
@@ -250,6 +251,11 @@ function serializeInvite(invite: TreeInvite & { createdBy: { id: string; name: s
 
 treesRouter.post('/:id/invites', async (req, res) => {
   const membership = await requireTreeRole(req.params.id, req.user!.sub, 'EDITOR')
+  // On the caller, not the tree: an account the purge may delete cannot hand
+  // out links, so the purge never takes anyone else's work with it. Joining by
+  // a link needs no confirmation.
+  const caller = await prisma.user.findUnique({ where: { id: req.user!.sub }, select: { confirmBy: true } })
+  if (caller?.confirmBy) throw new HttpError(403, CONFIRM_TO_INVITE)
   const { role, expiresInDays, maxUses } = createInviteSchema.parse(req.body)
   assertCanGrant(membership.role, role)
   const invite = await prisma.treeInvite.create({
@@ -351,7 +357,8 @@ async function findMember(treeId: string, userId: string) {
 }
 
 // For the people-with-access panel, which only admins see. Four digits of the
-// phone are enough to tell two relatives with one name apart.
+// phone are enough to tell two relatives with one name apart. An account with
+// no phone gets null, and not its email in its place: members never see that.
 treesRouter.get('/:id/members', async (req, res) => {
   await requireTreeRole(req.params.id, req.user!.sub, 'ADMIN')
   const tree = await prisma.familyTree.findUniqueOrThrow({
@@ -365,7 +372,7 @@ treesRouter.get('/:id/members', async (req, res) => {
     members: tree.members.map((m) => ({
       userId: m.userId,
       name: m.user.name,
-      phoneLast4: m.user.phone.slice(-4),
+      phoneLast4: m.user.phone?.slice(-4) ?? null,
       role: effectiveRole(m.role, m.userId === tree.ownerId),
       joinedAt: m.joinedAt,
     })),

@@ -26,9 +26,9 @@ const listed = (page: Page) => page.locator('.ft-member-row .ft-member-name')
 async function select(page: Page, name: string) {
   await node(page, name).tap()
   await expectSelected(page, name)
-  // The sheet rises over the canvas and the canvas re-centres on whoever was
-  // tapped; the handle says so once it has.
-  await expect(sheet(page).locator('.ft-sheet-handle')).toHaveAttribute('aria-expanded', 'true')
+  // The sheet rises over the canvas with their entry, and the canvas
+  // re-centres on whoever was tapped.
+  await expect(sheet(page).locator('.ft-edit-panel')).toBeVisible()
 }
 
 const chip = (page: Page, label: string) => page.locator('.react-flow__node-person').getByText(label, { exact: true })

@@ -50,11 +50,20 @@ FamilySearch:
 
 The path through the product, read from the build:
 
-1. **Sign in** with a phone number and a one-time code sent by text.
+1. **Sign in** with a phone number and a one-time code sent by text, or with an
+   email address and a password: whichever the owner has switched on. Someone
+   new by email creates the account on the same screen, is signed in at once,
+   and is sent a link to confirm the address. "Forgot password?" emails a link
+   that sets a new one.
 2. **Dashboard:** the trees this person belongs to, each with their role on it.
    From here they open a tree, start a new one, change the name collaborators
-   see them by, or (as an admin) delete a tree.
+   see them by, or (as an admin) delete a tree. Their account shows the phone
+   number and email they sign in with; they can add the one they lack, or
+   change their password. Until an email is confirmed, a note says by what day
+   and what happens if it never is.
 3. **New tree:** name it, pick the role the invite link grants, copy the link.
+   An account whose email is not confirmed yet is asked to confirm it instead
+   of being given a link.
 4. **Editor:** a canvas of people joined by lines.
    - Add a person, or add a parent, child, partner or sibling around someone.
    - Edit a person: name, nicknames, date of birth, date of death, sex, notes.
@@ -89,8 +98,20 @@ and then straight into the tree.
 
 ### Fixed
 
-- **Sign-in is a phone number and a texted code.** No passwords, no email
-  accounts. This is not changing.
+- **Two ways to sign in, and the owner chooses.** A phone number and a texted
+  code, or an email address and a password. One server setting turns each on
+  or off, phone only by default, and the sign-in screen offers only what is on.
+  Either way in reaches the same account, trees and roles, and anyone can add
+  the other way from the dashboard, so switching one off locks out only the
+  people who never did. The owner asked for this on 2026-11-07, reversing the
+  earlier "a phone number and a texted code, no passwords, no email accounts".
+- **Confirm your email.** An account made with email can sign in and build
+  trees at once, but cannot create an invite link until it presses the link it
+  was emailed. It has 30 days, to the end of a day it is told by name. One that
+  never confirms is deleted once that day has ended everywhere, with every tree
+  it started; one reminder goes out the week before. Adding a phone number
+  confirms it just as well. The owner's rule, from 2026-11-07; the whole-day
+  deadline, from 2026-11-09.
 - **Phone-first.** Every surface has to work on a phone, not merely survive on
   one.
 
@@ -145,6 +166,10 @@ Added on 2026-11-07, with the Calendar the owner asked for: **Calendar** (the
 view beside the tree); **birthday**; **anniversary** (the day someone died, as
 it comes round each year). How much of a date each needs is under The
 Calendar's rules.
+
+Settled by the owner on 2026-11-08, with email sign-in: **sign in** (never "log
+in"; "log out" stays); **confirm** an email (never "verify"); **account**. The
+interface never says "user" or "credential".
 
 ### Open decisions
 

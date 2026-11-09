@@ -1,11 +1,21 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { AuthUser } from './api'
 import { setAuthChangeListener, refreshSession } from './api'
 import {
+  addEmail,
+  addPhone,
+  changePassword,
+  confirmEmail,
   confirmOtp,
+  correctEmail,
   devLogin as devLoginRequest,
   logout as logoutRequest,
   requestOtp,
+  requestPasswordReset,
+  resendConfirmation,
+  resetPassword,
+  signInWithEmail,
+  signUpWithEmail,
   updateDisplayName as updateDisplayNameRequest,
 } from './authApi'
 import { AuthContext, type AuthContextValue } from './context'
@@ -26,6 +36,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setAuthChangeListener(null)
   }, [])
 
+  const adopt = useCallback((u: AuthUser) => {
+    setUser(u)
+    setStatus('authenticated')
+  }, [])
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -33,10 +48,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       requestOtp,
       confirmOtp: async (phone, code) => {
         const u = await confirmOtp(phone, code)
-        setUser(u)
-        setStatus('authenticated')
+        adopt(u)
         return u
       },
+      signUpWithEmail: async (email, password) => {
+        const u = await signUpWithEmail(email, password)
+        adopt(u)
+        return u
+      },
+      signInWithEmail: async (email, password) => {
+        const u = await signInWithEmail(email, password)
+        adopt(u)
+        return u
+      },
+      requestPasswordReset,
+      confirmEmail,
+      resetPassword: async (token, password) => {
+        const u = await resetPassword(token, password)
+        adopt(u)
+        return u
+      },
+      resendConfirmation,
+      // The address on the note, and in the account area, is auth.user's.
+      correctEmail: async (email) => {
+        const u = await correctEmail(email)
+        adopt(u)
+        return u
+      },
+      // Neither issues a new session: the token in flight carries only { sub }.
+      addEmail: async (email, password) => {
+        const u = await addEmail(email, password)
+        adopt(u)
+        return u
+      },
+      addPhone: async (phone, code) => {
+        const u = await addPhone(phone, code)
+        adopt(u)
+        return u
+      },
+      changePassword,
+      adopt,
+      // refreshSession reports what it finds through the listener above, so the
+      // user (or its absence) lands in state on its own.
+      refreshUser: refreshSession,
       // setUser is private to this provider, so a rename has to land here to be
       // seen by anything reading auth.user — including the awareness publisher.
       updateDisplayName: async (name) => {
@@ -52,13 +106,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       devLogin: import.meta.env.DEV
         ? async (key: string) => {
             const u = await devLoginRequest(key)
-            setUser(u)
-            setStatus('authenticated')
+            adopt(u)
             return u
           }
         : undefined,
     }),
-    [status, user],
+    [status, user, adopt],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

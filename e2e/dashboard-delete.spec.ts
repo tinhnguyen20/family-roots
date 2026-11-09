@@ -48,6 +48,9 @@ async function signInWith(
 ): Promise<DeleteLog> {
   const deleted: DeleteLog = []
 
+  await page.route('**/api/auth/methods', (route) =>
+    route.fulfill({ status: 200, json: { phone: true, email: false } }),
+  )
   await page.route('**/api/auth/refresh', (route) =>
     route.fulfill({ status: 401, json: { error: 'No refresh token' } }),
   )
@@ -56,7 +59,7 @@ async function signInWith(
       status: 200,
       json: {
         accessToken: FAKE_TOKEN,
-        user: { id: 'user-1', phone: PRIMARY.phone, name: PRIMARY.name },
+        user: { id: 'user-1', phone: PRIMARY.phone, name: PRIMARY.name, email: null, emailConfirmed: false, confirmBy: null },
       },
     }),
   )
@@ -81,7 +84,7 @@ async function signInWith(
   })
 
   await page.goto('/')
-  await page.getByText('Log in to a tree').click()
+  await page.getByText('Sign in to a tree').click()
   await page.getByTestId(`dev-login-btn-${PRIMARY.key}`).click()
   await expect(page.getByText('Your family trees')).toBeVisible()
 

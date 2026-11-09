@@ -1,10 +1,13 @@
 generator client {
-  provider = "prisma-client-js"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
 }
 
+// The connection URL lives in prisma.config.ts (CLI) and src/prisma.ts (app).
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum TreeRole {
@@ -22,16 +25,58 @@ enum EdgeKind {
   UNION
 }
 
+/// An account. It signs in by phone, by email and password, or both; a CHECK
+/// constraint in the migration refuses a row with neither.
 model User {
-  id            String         @id @default(cuid())
-  phone         String         @unique
-  name          String?
-  createdAt     DateTime       @default(now())
-  ownedTrees    FamilyTree[]   @relation("TreeOwner")
-  memberships   TreeMember[]
-  refreshTokens RefreshToken[]
-  invitesMade   TreeInvite[]
-  wsTickets     WsTicket[]
+  id                     String         @id @default(cuid())
+  /// Null for an account that signs in only by email. Unique all the same:
+  /// Postgres lets any number of rows hold null.
+  phone                  String?        @unique
+  name                   String?
+  createdAt              DateTime       @default(now())
+  /// Stored trimmed and lower-cased.
+  email                  String?        @unique
+  /// Set if and only if email is (a CHECK constraint): the two are one method.
+  passwordHash           String?
+  emailConfirmedAt       DateTime?
+  /// When an unconfirmed account and the trees it started are purged. Set once,
+  /// at sign-up; cleared for good when the account becomes confirmed.
+  confirmBy              DateTime?
+  /// The one reminder before confirmBy, so it is sent once.
+  reminderSentAt         DateTime?
+  /// Consecutive wrong passwords, towards the per-account pause.
+  failedPasswordAttempts Int            @default(0)
+  passwordPausedUntil    DateTime?
+  ownedTrees             FamilyTree[]   @relation("TreeOwner")
+  memberships            TreeMember[]
+  refreshTokens          RefreshToken[]
+  invitesMade            TreeInvite[]
+  wsTickets              WsTicket[]
+  emailLinks             EmailLink[]
+
+  @@index([confirmBy])
+}
+
+enum EmailLinkPurpose {
+  CONFIRM_EMAIL
+  RESET_PASSWORD
+}
+
+/// A confirmation or reset link sent by email. Stored hashed, like RefreshToken.
+/// The address it went to is kept, so a confirmation link proves only that
+/// address: after a correction, a link sent to the old one confirms nothing.
+model EmailLink {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   EmailLinkPurpose
+  address   String
+  tokenHash String           @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId])
 }
 
 model RefreshToken {

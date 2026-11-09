@@ -4,6 +4,9 @@
     "Nothing here is hardcoded anywhere else: the dev-login route, the DEV-only",
     "login buttons and `npm run seed` (in server/) all read this file.",
     "Edit a phone or add a user here and every one of them follows.",
+    "An email and password are optional, but come as a pair: the seed gives",
+    "that user a confirmed email sign-in on top of the phone one. The password",
+    "must pass the same rules as a sign-up (12+ characters, not a common one).",
     "Not shipped to production: the file is outside the server image, the",
     "dev-login route 404s when NODE_ENV=production, and the client folds its",
     "export to [] outside DEV so the bundler drops it. See README."
@@ -13,12 +16,16 @@
     {
       "key": "primary",
       "phone": "+15550000000",
+      "email": "dev.user@example.com",
+      "password": "family-roots-dev",
       "name": "Dev User",
       "label": "Dev User"
     },
     {
       "key": "collaborator",
       "phone": "+15550000001",
+      "email": "collab.user@example.com",
+      "password": "family-roots-dev",
       "name": "Collab User",
       "label": "Collab User"
     }

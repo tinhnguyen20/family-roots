@@ -4,12 +4,19 @@ import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import { env } from './env.js'
 import { authRouter } from './routes/auth.js'
+import { emailAuthRouter } from './routes/emailAuth.js'
+import { passwordRouter } from './routes/passwordAuth.js'
 import { treesRouter } from './routes/trees.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { attachWsServer } from './ws/wsServer.js'
 import { startWalDrain } from './workers/walDrain.js'
 import { prismaWalStore } from './workers/prismaWalStore.js'
 import { createRedisDrainLease } from './workers/redisDrainLease.js'
+import { startPurge } from './workers/purge.js'
+import { createReminderSender, prismaPurgeStore } from './workers/prismaPurgeStore.js'
+import { closeDeletedTree } from './ws/yjsRooms.js'
+import { logMethodsOff } from './lib/methodsOff.js'
+import { mailer } from './mail/appMailer.js'
 
 const app = express()
 
@@ -19,6 +26,8 @@ app.use(cookieParser())
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
 app.use('/api/auth', authRouter)
+app.use('/api/auth', emailAuthRouter)
+app.use('/api/auth', passwordRouter)
 app.use('/api/trees', treesRouter)
 
 app.use(errorHandler)
@@ -36,6 +45,25 @@ startWalDrain({
   eventsPerTree: env.walDrainEventsPerTree,
 })
 
+// One instance purges at a time, under a lease of its own. Failing open is safe:
+// each account is purged under its row lock, so a second purge finds it gone.
+startPurge({
+  store: prismaPurgeStore,
+  lease: createRedisDrainLease({ ttlMs: env.walDrainLeaseTtlMs, key: 'purge:leader', name: 'purge' }),
+  mode: env.purgeMode,
+  intervalMs: env.purgeIntervalMs,
+  clock: () => new Date(),
+  sendReminder: createReminderSender({ mailer, clientOrigin: env.clientOrigin }),
+  // After the commit, as the tree-delete route does, and across instances through Redis.
+  onTreesDeleted: async (treeIds) => treeIds.forEach(closeDeletedTree),
+  log: (line) => console.log(line),
+})
+
 server.listen(env.port, () => {
   console.log(`family-roots server listening on :${env.port}`)
+  console.log(`[mail] sending with the ${mailer.kind} mailer`)
+})
+
+logMethodsOff(env.authMethods).catch((err) => {
+  console.warn('[auth] could not count the accounts a method that is off locks out:', err)
 })

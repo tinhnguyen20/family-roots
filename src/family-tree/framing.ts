@@ -5,8 +5,8 @@ import type { Viewport } from './types'
  * Where the canvas has to stand for a family to be whole on screen.
  *
  * Whole means inside the canvas and under nothing that floats over it: the line
- * along the top (search, the hint, the highlight toolbar), the bar and the note
- * along the bottom, and the zoom controls in the bottom-right corner.
+ * along the top (search, the hint), the bar and the note along the bottom, and
+ * the zoom controls in the bottom-right corner.
  *
  * Plain arithmetic. The editor measures what is covering the canvas, because
  * only the DOM knows; this file is told, and answers with a viewport.
@@ -30,6 +30,20 @@ interface Room {
 }
 
 /**
+ * How far out the canvas is left by a move the app makes on its own to show one
+ * person or a layout: a search answered, a person centred, a layout fitted. A
+ * pinch or the zoom buttons can go further out, but that was the user's choice;
+ * a move made for them has to land where the names can be read.
+ *
+ * Framing a family is the exception, and does not use this: see NATURAL.
+ *
+ * The node's text is designed at this size and no smaller. A long name is
+ * already shrunk toward 9px to fit its box, and the dates are 9px to begin
+ * with, so any zoom below this puts some of a node under 9px.
+ */
+export const READABLE_ZOOM = 1
+
+/**
  * Paper kept between a family and whatever bounds it. The ring round a selected
  * person stands 6px outside their box, and a box flush against the bar reads as
  * tucked under it.
@@ -38,8 +52,10 @@ const MARGIN = 14
 
 /**
  * Never in past the family's natural size: two boxes are not made to fill the
- * screen. There is no limit the other way, because a family cut off at the edge
- * is the thing this exists to prevent.
+ * screen. There is no limit the other way, not even READABLE_ZOOM, because a
+ * family cut off at the edge is the thing this exists to prevent: a couple over
+ * three children is already wider than a phone at natural size, and a family
+ * shown in part has to be panned round to find out who is in it.
  */
 const NATURAL = 1
 
