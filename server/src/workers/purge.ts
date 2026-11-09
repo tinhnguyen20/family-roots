@@ -63,6 +63,22 @@ export interface PurgeStore {
  */
 export type PurgeMode = 'on' | 'dry-run' | 'off'
 
+const MODES: readonly PurgeMode[] = ['on', 'dry-run', 'off']
+
+/**
+ * The PURGE_MODE setting. Unset is `on`. Anything that is not a mode, set but
+ * empty included, is refused rather than read as `on`: a typo meant to switch
+ * off a job that deletes trees must stop the server, not let it run.
+ */
+export function parsePurgeMode(raw: string | undefined): PurgeMode {
+  if (raw === undefined) return 'on'
+  const mode = raw.trim()
+  if (!MODES.includes(mode as PurgeMode)) {
+    throw new Error(`PURGE_MODE must be on, dry-run or off, got: "${raw}"`)
+  }
+  return mode as PurgeMode
+}
+
 export interface PurgeOptions {
   store: PurgeStore
   lease: DrainLease

@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { parseAuthMethods } from './lib/authMethods.js'
+import { parsePurgeMode } from './workers/purge.js'
 
 function required(name: string): string {
   const v = process.env[name]
@@ -56,6 +57,17 @@ export const env = {
    * confirmBy, so changing it moves no existing account's date.
    */
   confirmGraceDays: num('CONFIRM_GRACE_DAYS', 30),
+  /**
+   * The purge, which deletes accounts made with email that were never
+   * confirmed, once their confirm-by date has passed, with every tree they own.
+   * It cannot be undone. `on` (the default) deletes and sends the reminders;
+   * `dry-run` logs what `on` would delete and does nothing else; `off` stops
+   * it. Anything else stops the server here. Deploy with `dry-run` first, read
+   * a few days of its log, then switch it on.
+   */
+  purgeMode: parsePurgeMode(process.env.PURGE_MODE),
+  /** Pause between purge cycles. The first runs one interval after the server starts. */
+  purgeIntervalMs: num('PURGE_INTERVAL_MS', 60 * 60 * 1000),
 
   // ── Capacity knobs ──────────────────────────────────────────────
   // Every default below is the literal the code used before it was a knob, so

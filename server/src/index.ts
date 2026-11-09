@@ -12,6 +12,9 @@ import { attachWsServer } from './ws/wsServer.js'
 import { startWalDrain } from './workers/walDrain.js'
 import { prismaWalStore } from './workers/prismaWalStore.js'
 import { createRedisDrainLease } from './workers/redisDrainLease.js'
+import { startPurge } from './workers/purge.js'
+import { createReminderSender, prismaPurgeStore } from './workers/prismaPurgeStore.js'
+import { closeDeletedTree } from './ws/yjsRooms.js'
 import { logMethodsOff } from './lib/methodsOff.js'
 import { mailer } from './mail/appMailer.js'
 
@@ -40,6 +43,20 @@ startWalDrain({
   intervalMs: env.walDrainIntervalMs,
   treesPerCycle: env.walDrainTreesPerCycle,
   eventsPerTree: env.walDrainEventsPerTree,
+})
+
+// One instance purges at a time, under a lease of its own. Failing open is safe:
+// each account is purged under its row lock, so a second purge finds it gone.
+startPurge({
+  store: prismaPurgeStore,
+  lease: createRedisDrainLease({ ttlMs: env.walDrainLeaseTtlMs, key: 'purge:leader', name: 'purge' }),
+  mode: env.purgeMode,
+  intervalMs: env.purgeIntervalMs,
+  clock: () => new Date(),
+  sendReminder: createReminderSender({ mailer, clientOrigin: env.clientOrigin }),
+  // After the commit, as the tree-delete route does, and across instances through Redis.
+  onTreesDeleted: async (treeIds) => treeIds.forEach(closeDeletedTree),
+  log: (line) => console.log(line),
 })
 
 server.listen(env.port, () => {

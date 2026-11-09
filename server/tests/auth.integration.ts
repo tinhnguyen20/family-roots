@@ -25,6 +25,7 @@ const SECTIONS = [
   './auth/email.js',
   './auth/password.js',
   './auth/addMethod.js',
+  './auth/purge.js',
 ]
 
 async function run() {
@@ -52,6 +53,10 @@ async function run() {
   if (failed === 0) console.log(green(bold(`✅  PASS  ${passed} checks passed`)))
   else { console.log(red(bold(`❌  FAIL  ${failed} check(s) failed, ${passed} passed`))); process.exit(1) }
   console.log('────────────────────────────────────────\n')
+  // A section may load server modules that hold connections open for the life
+  // of a server (the purge section's Redis relay), so the run ends here rather
+  // than waiting on them.
+  process.exit(0)
 }
 
 run().catch((e) => {

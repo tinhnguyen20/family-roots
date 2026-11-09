@@ -2,8 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { createRedisClient } from '../ws/redisRelay.js'
 import type { DrainLease } from './walDrain.js'
 
-const KEY = 'walDrain:leader'
-
 /**
  * The production adapter at the drain's lease seam: one instance drains, the
  * rest stand by until its lease lapses.
@@ -26,9 +24,22 @@ const KEY = 'walDrain:leader'
  * ungracefully killed holder stalls every other instance's drain until it
  * lapses. With a timer keeping it alive independently of cycle length, the TTL
  * only has to answer the second question.
+ *
+ * The purge takes one too, under its own key. Failing open is safe there as
+ * well: each account is purged under its row lock, so two purges at once
+ * cannot both delete it.
  */
-export function createRedisDrainLease(opts: { ttlMs: number; instanceId?: string }): DrainLease {
+export function createRedisDrainLease(opts: {
+  ttlMs: number
+  instanceId?: string
+  /** One key per job: the WAL drain's is the default, the purge has its own. */
+  key?: string
+  /** What the job is called in the log. */
+  name?: string
+}): DrainLease {
   const instanceId = opts.instanceId ?? randomUUID()
+  const key = opts.key ?? 'walDrain:leader'
+  const name = opts.name ?? 'drain'
   const redis = createRedisClient('lease')
   let held = false
   let failedOpen = false
@@ -47,8 +58,8 @@ export function createRedisDrainLease(opts: { ttlMs: number; instanceId?: string
         try {
           // Only while it is still ours. A lease that lapsed and was taken by
           // somebody else must not be stolen back by a stale timer.
-          if ((await redis.get(KEY)) === instanceId) {
-            await redis.set(KEY, instanceId, 'PX', opts.ttlMs)
+          if ((await redis.get(key)) === instanceId) {
+            await redis.set(key, instanceId, 'PX', opts.ttlMs)
           } else {
             held = false
             stopRenewing()
@@ -66,28 +77,28 @@ export function createRedisDrainLease(opts: { ttlMs: number; instanceId?: string
   return {
     async acquire() {
       try {
-        const taken = await redis.set(KEY, instanceId, 'PX', opts.ttlMs, 'NX')
+        const taken = await redis.set(key, instanceId, 'PX', opts.ttlMs, 'NX')
         if (taken === 'OK') {
-          if (!held) console.log('[worker] drain lease acquired')
+          if (!held) console.log(`[worker] ${name} lease acquired`)
           held = true
           startRenewing()
-        } else if ((await redis.get(KEY)) === instanceId) {
-          await redis.set(KEY, instanceId, 'PX', opts.ttlMs)
+        } else if ((await redis.get(key)) === instanceId) {
+          await redis.set(key, instanceId, 'PX', opts.ttlMs)
           held = true
           startRenewing()
         } else {
-          if (held) console.log('[worker] drain lease lost')
+          if (held) console.log(`[worker] ${name} lease lost`)
           held = false
           stopRenewing()
         }
         if (failedOpen) {
-          console.log('[worker] drain lease reachable again')
+          console.log(`[worker] ${name} lease reachable again`)
           failedOpen = false
         }
         return held
       } catch (err) {
         if (!failedOpen) {
-          console.error('[worker] drain lease unreachable, draining anyway:', err)
+          console.error(`[worker] ${name} lease unreachable, going ahead anyway:`, err)
           failedOpen = true
         }
         held = true
@@ -98,7 +109,7 @@ export function createRedisDrainLease(opts: { ttlMs: number; instanceId?: string
     async release() {
       stopRenewing()
       try {
-        if ((await redis.get(KEY)) === instanceId) await redis.del(KEY)
+        if ((await redis.get(key)) === instanceId) await redis.del(key)
       } catch {
         // Nothing to do: the lease expires on its own.
       }
