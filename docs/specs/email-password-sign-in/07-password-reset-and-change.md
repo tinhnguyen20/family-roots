@@ -1,7 +1,7 @@
 ---
 title: "Password reset and change (server)"
 spec: docs/specs/email-password-sign-in.md
-status: open
+status: done
 blocked_by: ["06"]
 ---
 
