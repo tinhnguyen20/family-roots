@@ -22,6 +22,7 @@ import { bold, createAuthHarness, green, red, type AuthSection } from './support
 // One line per section, so tickets adding their own do not collide.
 const SECTIONS = [
   './auth/methods.js',
+  './auth/email.js',
 ]
 
 async function run() {

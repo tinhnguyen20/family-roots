@@ -187,3 +187,20 @@ export const updateMemberSchema = z.object({
 export const devLoginSchema = z.object({
   key: z.string().trim().min(1).max(64).optional(),
 })
+
+// Shapes only. What a person can get wrong (a malformed address, a password
+// that breaks a rule) is checked after parsing and answered in interface copy;
+// these catch a body no form would send. The caps are far past any real
+// address or password and only bound what one request can make the server hash.
+export const emailCredentialsSchema = z.object({
+  email: z.string().max(1000),
+  password: z.string().max(1000),
+})
+
+export const emailLinkSchema = z.object({
+  token: z.string().min(1).max(200),
+})
+
+export const correctEmailSchema = z.object({
+  email: z.string().max(1000),
+})

@@ -16,6 +16,7 @@ import {
 } from '../lib/memberPolicy.js'
 import { mintWsTicket } from '../lib/wsTickets.js'
 import { HttpError } from '../middleware/errorHandler.js'
+import { CONFIRM_TO_INVITE } from '../lib/authCopy.js'
 import {
   createEdgeSchema,
   createInviteSchema,
@@ -250,6 +251,11 @@ function serializeInvite(invite: TreeInvite & { createdBy: { id: string; name: s
 
 treesRouter.post('/:id/invites', async (req, res) => {
   const membership = await requireTreeRole(req.params.id, req.user!.sub, 'EDITOR')
+  // On the caller, not the tree: an account the purge may delete cannot hand
+  // out links, so the purge never takes anyone else's work with it. Joining by
+  // a link needs no confirmation.
+  const caller = await prisma.user.findUnique({ where: { id: req.user!.sub }, select: { confirmBy: true } })
+  if (caller?.confirmBy) throw new HttpError(403, CONFIRM_TO_INVITE)
   const { role, expiresInDays, maxUses } = createInviteSchema.parse(req.body)
   assertCanGrant(membership.role, role)
   const invite = await prisma.treeInvite.create({

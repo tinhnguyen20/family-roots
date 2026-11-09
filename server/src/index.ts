@@ -4,6 +4,7 @@ import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import { env } from './env.js'
 import { authRouter } from './routes/auth.js'
+import { emailAuthRouter } from './routes/emailAuth.js'
 import { treesRouter } from './routes/trees.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { attachWsServer } from './ws/wsServer.js'
@@ -11,6 +12,7 @@ import { startWalDrain } from './workers/walDrain.js'
 import { prismaWalStore } from './workers/prismaWalStore.js'
 import { createRedisDrainLease } from './workers/redisDrainLease.js'
 import { logMethodsOff } from './lib/methodsOff.js'
+import { mailer } from './mail/appMailer.js'
 
 const app = express()
 
@@ -20,6 +22,7 @@ app.use(cookieParser())
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
 app.use('/api/auth', authRouter)
+app.use('/api/auth', emailAuthRouter)
 app.use('/api/trees', treesRouter)
 
 app.use(errorHandler)
@@ -39,6 +42,7 @@ startWalDrain({
 
 server.listen(env.port, () => {
   console.log(`family-roots server listening on :${env.port}`)
+  console.log(`[mail] sending with the ${mailer.kind} mailer`)
 })
 
 logMethodsOff(env.authMethods).catch((err) => {
