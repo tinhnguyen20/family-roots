@@ -107,9 +107,11 @@ and then straight into the tree.
   earlier "a phone number and a texted code, no passwords, no email accounts".
 - **Confirm your email.** An account made with email can sign in and build
   trees at once, but cannot create an invite link until it presses the link it
-  was emailed. It has 30 days. One that never confirms is deleted on its date,
-  with every tree it started; one reminder goes out the week before. Adding a
-  phone number confirms it just as well. The owner's rule, from 2026-11-07.
+  was emailed. It has 30 days, to the end of a day it is told by name. One that
+  never confirms is deleted once that day has ended everywhere, with every tree
+  it started; one reminder goes out the week before. Adding a phone number
+  confirms it just as well. The owner's rule, from 2026-11-07; the whole-day
+  deadline, from 2026-11-09.
 - **Phone-first.** Every surface has to work on a phone, not merely survive on
   one.
 

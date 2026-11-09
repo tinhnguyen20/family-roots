@@ -99,8 +99,12 @@ const EMAIL = 'new.cousin@example.test'
 const PASSWORD = 'a long enough password'
 const CONFIRM_TOKEN = 'confirm-token-1'
 const NEW_TREE = 't-new'
-// Thirty days out: the server's default CONFIRM_GRACE_DAYS.
-const CONFIRM_BY = new Date(Date.now() + 30 * 86_400_000).toISOString()
+// The deadline the server sets thirty days out (its default CONFIRM_GRACE_DAYS):
+// the end of that day everywhere, 12:00 UTC the day after.
+const CONFIRM_DAY = new Date(Date.now() + 30 * 86_400_000)
+const CONFIRM_BY = new Date(
+  Date.UTC(CONFIRM_DAY.getUTCFullYear(), CONFIRM_DAY.getUTCMonth(), CONFIRM_DAY.getUTCDate() + 1, 12),
+).toISOString()
 
 /** The server's side of one email account, shared by every tab the test opens. */
 interface EmailAccount {
@@ -163,9 +167,6 @@ async function mockEmailAccount(page: Page, account: EmailAccount) {
 }
 
 test.describe('email sign-up', () => {
-  // The note names a day, and the day an instant falls on depends on the zone.
-  test.use({ timezoneId: 'UTC' })
-
   test('signs up by email, cannot invite until confirmed, and confirms from the emailed link', async ({ page, context }) => {
     const account: EmailAccount = { signedUp: false, confirmed: false, sent: [] }
     await mockEmailAccount(page, account)
@@ -178,11 +179,12 @@ test.describe('email sign-up', () => {
     await page.getByTestId('password-input').fill(PASSWORD)
     await page.getByRole('button', { name: 'Create account →' }).click()
 
-    // Signed in at once, and told the day the account goes unless it is confirmed.
+    // Signed in at once, and told the day to confirm by: the one the deadline
+    // was set for, whatever zone the browser is in.
     const note = page.getByTestId('unconfirmed-note')
     await expect(note.getByTestId('unconfirmed-email')).toHaveText(EMAIL)
     await expect(note.getByTestId('confirm-by-date')).toHaveText(
-      new Date(CONFIRM_BY).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+      CONFIRM_DAY.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
     )
 
     // No invite link until then: the share screen asks for the confirmation

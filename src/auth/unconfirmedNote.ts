@@ -47,7 +47,7 @@ export function noteSentence(confirmBy: string, now: Date): NoteSentence {
   return {
     before: `${SHARING_WAITS} if it isn't confirmed by `,
     date,
-    after: `${soon ? ` (${soon})` : ''}, this account and the trees you started will be deleted on that day.`,
+    after: `${soon ? ` (${soon})` : ''}, this account and the trees you started will be deleted after that day.`,
   }
 }
 

@@ -25,9 +25,11 @@ import type { DrainLease } from './walDrain.js'
  * lapses. With a timer keeping it alive independently of cycle length, the TTL
  * only has to answer the second question.
  *
- * The purge takes one too, under its own key. Failing open is safe there as
- * well: each account is purged under its row lock, so two purges at once
- * cannot both delete it.
+ * The purge takes one too, under its own key. Failing open is safe for its
+ * deletes: each account is purged under its row lock, so two purges at once
+ * cannot both delete it. Its reminders have no such lock: with several
+ * instances and Redis unreachable, an account can be sent two, and the second
+ * one's link voids the first's.
  */
 export function createRedisDrainLease(opts: {
   ttlMs: number

@@ -35,8 +35,11 @@ import { sleep, type AuthHarness, type AuthSection, type Instance } from '../sup
 const PAST = new Date('2000-01-01T00:00:00Z')
 /** The cycle's clock: just after PAST. */
 const NOW = new Date('2000-01-01T00:01:00Z')
-/** Inside the reminder week from NOW, and not yet reached. */
-const REMIND_BY = new Date('2000-01-05T00:00:00Z')
+/**
+ * Inside the reminder week from NOW, and not yet reached. A whole-day deadline,
+ * as sign-up writes them: the end of January 4 everywhere (lib/confirmByDay.ts).
+ */
+const REMIND_BY = new Date('2000-01-05T12:00:00Z')
 const BAD_LINK = 'this link has expired or was already used'
 const CLOSE_TREE_UNAVAILABLE = 4003
 const CONFIRM_LINK = new RegExp(`^${process.env.CLIENT_ORIGIN}/#confirm=([A-Za-z0-9_-]+)$`, 'm')
@@ -235,7 +238,7 @@ const section: AuthSection = {
       h.check('one reminder goes out, to that account alone', reminder !== null, JSON.stringify(sent.map((m) => [m.to, m.subject])))
       h.check(
         'it names the date and the tree at stake',
-        !!reminder && reminder.subject.includes('january 5, 2000') && reminder.text.includes('your account and the tree you started'),
+        !!reminder && reminder.subject.includes('january 4, 2000') && reminder.text.includes('your account and the tree you started'),
         reminder?.text,
       )
       await purgeIn('on').runCycle()

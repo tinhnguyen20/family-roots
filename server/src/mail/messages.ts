@@ -4,6 +4,8 @@
 // where there is one. The product has no confirmed name yet (PRODUCT.md), so
 // the copy says "your family tree account" and leaves naming to MAIL_FROM.
 
+import { confirmByDay } from '../lib/confirmByDay.js'
+
 export type MailContent = { subject: string; text: string; html: string }
 
 type Paragraph = string | { link: string }
@@ -14,12 +16,14 @@ const MONTHS = [
 ]
 
 /**
- * The one way an email writes a date, e.g. "december 8, 2026", so the
- * confirmation and the reminder always agree. In UTC, because the server
- * cannot know the reader's time zone and must not drift with its own.
+ * The one way an email writes a confirm-by date, e.g. "december 8, 2026", so
+ * the confirmation and the reminder always agree, with each other and with the
+ * dashboard. It names the day (lib/confirmByDay.ts), which is the same in
+ * every time zone: the server cannot know the reader's.
  */
-export function formatMailDate(date: Date): string {
-  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}, ${date.getUTCFullYear()}`
+export function formatMailDate(confirmBy: Date): string {
+  const { year, month, day } = confirmByDay(confirmBy)
+  return `${MONTHS[month - 1]} ${day}, ${year}`
 }
 
 function escapeHtml(s: string): string {

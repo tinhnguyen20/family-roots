@@ -42,7 +42,7 @@ const LINK = 'https://tree.example.test/#confirm=tok_A-1'
 
 describe('the confirmation message', () => {
   it('states the confirm-by date and carries the link', () => {
-    const msg = confirmEmailMessage({ link: LINK, confirmBy: new Date('2026-12-08T10:00:00Z') })
+    const msg = confirmEmailMessage({ link: LINK, confirmBy: new Date('2026-12-09T12:00:00Z') })
 
     assert.equal(msg.subject, 'confirm your email')
     for (const body of [msg.text, msg.html]) {
@@ -68,7 +68,7 @@ describe('the confirmation message', () => {
 })
 
 describe('the reminder', () => {
-  const confirmBy = new Date('2026-12-08T10:00:00Z')
+  const confirmBy = new Date('2026-12-09T12:00:00Z')
 
   it('states the same date the confirmation did, the trees at stake, and a fresh link', () => {
     const msg = reminderMessage({ link: LINK, confirmBy, treeCount: 2 })

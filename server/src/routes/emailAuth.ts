@@ -8,6 +8,7 @@ import { checkPasswordRules, hashPassword } from '../lib/password.js'
 import { checkEmailAddress, normalizeEmail } from '../lib/emailAddress.js'
 import { issueEmailLink, lastLinkAt, consumeEmailLink } from '../lib/emailLinks.js'
 import { lockAccount } from '../lib/accountLock.js'
+import { confirmByFrom } from '../lib/confirmByDay.js'
 import { ALREADY_HAS_EMAIL, BAD_LINK, EMAIL_TAKEN, PASSWORD_PAUSED, WRONG_EMAIL_OR_PASSWORD } from '../lib/authCopy.js'
 import { attemptPassword } from '../lib/passwordAttempt.js'
 import { correctEmailSchema, emailCredentialsSchema, emailLinkSchema } from '../lib/validation.js'
@@ -30,7 +31,6 @@ import { confirmLink } from '../mail/links.js'
 export const emailAuthRouter = Router()
 
 const MINUTE = 60 * 1000
-const DAY = 24 * 60 * MINUTE
 
 // Per IP and in memory, like the OTP limiters: they slow bulk probing from one
 // place. The per-account pause (lib/passwordPause.ts) is what holds across instances.
@@ -92,8 +92,10 @@ emailAuthRouter.post('/email/signup', requireMethod('email'), signUpLimiter, asy
   if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) throw new HttpError(409, EMAIL_TAKEN)
 
   const passwordHash = await hashPassword(password)
-  // CONFIRM_GRACE_DAYS is read here and nowhere else, so changing it moves no existing date.
-  const confirmBy = new Date(Date.now() + env.confirmGraceDays * DAY)
+  // CONFIRM_GRACE_DAYS is read here and nowhere else, so changing it moves no
+  // existing date. The deadline is the end of a whole day everywhere, so the
+  // day the account is told is true wherever it reads it (lib/confirmByDay.ts).
+  const confirmBy = confirmByFrom(new Date(), env.confirmGraceDays)
   let created: { user: User; token: string }
   try {
     created = await prisma.$transaction(async (tx) => {
