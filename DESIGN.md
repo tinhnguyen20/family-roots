@@ -229,7 +229,7 @@ Graphite ink and warm off-white paper, with one highlighter and one red pen.
 
 ### Hierarchy
 - **Display** (400, 27px, 1.1): the product name beside the leaf mark on the way in. Used once.
-- **Headline** (700, 26px, 1.15): the title of a card screen — "Your family trees", "Log in", "New family tree".
+- **Headline** (700, 26px, 1.15): the title of a card screen — "Your family trees", "Sign in", "New family tree".
 - **Title** (400, 19–21px, 1.2): the words on a main button, a choice, a tree's name in a row or in the top bar, the delete confirmation's question, a month's heading in the Calendar view.
 - **Body** (400, 15–16px, 1.3): every other handwritten word — small buttons, chips, search results, hints, empty-state remarks. On a person box the name is set at 13px (given names) over 16px (surname) and shrinks to fit, never below 9px.
 - **Data** (mono 400, 13px): values the system holds exactly — dates, phone numbers, the options in a select, notes.

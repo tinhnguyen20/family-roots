@@ -6,6 +6,9 @@ import {
   devLogin as devLoginRequest,
   logout as logoutRequest,
   requestOtp,
+  requestPasswordReset,
+  signInWithEmail,
+  signUpWithEmail,
   updateDisplayName as updateDisplayNameRequest,
 } from './authApi'
 import { AuthContext, type AuthContextValue } from './context'
@@ -41,6 +44,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         adopt(u)
         return u
       },
+      signUpWithEmail: async (email, password) => {
+        const u = await signUpWithEmail(email, password)
+        adopt(u)
+        return u
+      },
+      signInWithEmail: async (email, password) => {
+        const u = await signInWithEmail(email, password)
+        adopt(u)
+        return u
+      },
+      requestPasswordReset,
       adopt,
       // refreshSession reports what it finds through the listener above, so the
       // user (or its absence) lands in state on its own.
