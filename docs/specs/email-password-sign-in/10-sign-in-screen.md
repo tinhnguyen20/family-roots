@@ -1,7 +1,7 @@
 ---
 title: "Sign-in screen, email form, forgot page (client)"
 spec: docs/specs/email-password-sign-in.md
-status: open
+status: done
 blocked_by: ["01", "05"]
 ---
 
