@@ -1,7 +1,7 @@
 ---
 title: "Unconfirmed note and invite gating (client)"
 spec: docs/specs/email-password-sign-in.md
-status: open
+status: done
 blocked_by: ["01", "05"]
 ---
 
