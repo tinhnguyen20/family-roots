@@ -34,7 +34,7 @@ const DAY = 24 * 60 * MINUTE
 
 // Per IP and in memory, like the OTP limiters: they slow bulk probing from one
 // place. The per-account pause (lib/passwordPause.ts) is what holds across instances.
-function perIpLimiter(windowMs: number, limit: number) {
+export function perIpLimiter(windowMs: number, limit: number) {
   return rateLimit({
     windowMs,
     limit,

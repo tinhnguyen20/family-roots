@@ -204,3 +204,19 @@ export const emailLinkSchema = z.object({
 export const correctEmailSchema = z.object({
   email: z.string().max(1000),
 })
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().max(1000),
+})
+
+// The token is capped as loosely as the password: one that no link could have
+// is a bad link, and the route answers it as one.
+export const resetPasswordSchema = z.object({
+  token: z.string().max(1000),
+  password: z.string().max(1000),
+})
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().max(1000),
+  newPassword: z.string().max(1000),
+})

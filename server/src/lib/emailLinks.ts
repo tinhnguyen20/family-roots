@@ -89,6 +89,22 @@ export async function consumeEmailLink<T>(
   })
 }
 
+/**
+ * The address a link of `purpose` went to, if it could be spent now; null if
+ * consumeEmailLink would refuse it. Spends nothing and takes no lock, so it is
+ * a forecast and consumeEmailLink still decides. A reset uses it to check the
+ * new password against that address, which while the link is good is the
+ * account's own, before hashing anything.
+ */
+export async function usableLinkAddress(raw: string, purpose: EmailLinkPurpose): Promise<string | null> {
+  const link = await prisma.emailLink.findUnique({
+    where: { tokenHash: hashToken(raw) },
+    include: { user: { select: { email: true } } },
+  })
+  if (!link || link.purpose !== purpose || link.usedAt || link.expiresAt <= new Date()) return null
+  return link.user.email === link.address ? link.address : null
+}
+
 /** When the newest link of `purpose` was made for the account, for the one-a-minute limit on asking again. */
 export async function lastLinkAt(
   tx: Prisma.TransactionClient,

@@ -11,7 +11,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createConsoleMailer } from '../src/mail/consoleMailer.js'
-import { parseConsoleMail } from './support/consoleMail.js'
+import { outsideMail, parseConsoleMail } from './support/consoleMail.js'
 
 const LOG = [
   'family-roots server listening on :4020',
@@ -32,6 +32,13 @@ const LOG = [
   '[mail] ----- end -----',
   '',
 ].join('\n')
+
+test('what was printed outside the messages keeps every other line, and none of theirs', () => {
+  const rest = outsideMail(LOG)
+  assert.match(rest, /listening on :4020/)
+  assert.match(rest, /\[worker\] drained 3 events/)
+  assert.doesNotMatch(rest, /abc123|auth-it\.|subject:/)
+})
 
 test('each block becomes one message, in the order it was printed', () => {
   assert.deepEqual(parseConsoleMail(LOG), [

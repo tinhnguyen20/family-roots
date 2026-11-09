@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser'
 import { env } from './env.js'
 import { authRouter } from './routes/auth.js'
 import { emailAuthRouter } from './routes/emailAuth.js'
+import { passwordRouter } from './routes/passwordAuth.js'
 import { treesRouter } from './routes/trees.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { attachWsServer } from './ws/wsServer.js'
@@ -23,6 +24,7 @@ app.use(cookieParser())
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
 app.use('/api/auth', authRouter)
 app.use('/api/auth', emailAuthRouter)
+app.use('/api/auth', passwordRouter)
 app.use('/api/trees', treesRouter)
 
 app.use(errorHandler)

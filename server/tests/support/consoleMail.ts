@@ -24,3 +24,8 @@ const BLOCK = /^\[mail\] ----- message -----\nto: (.*)\nsubject: (.*)\n\n([\s\S]
 export function parseConsoleMail(output: string): MailMessage[] {
   return [...output.matchAll(BLOCK)].map(([, to, subject, text]) => ({ to, subject, text }))
 }
+
+/** A server's output with every message taken out, to check that nothing secret was printed anywhere else. */
+export function outsideMail(output: string): string {
+  return output.replace(BLOCK, '')
+}

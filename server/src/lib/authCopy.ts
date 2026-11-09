@@ -6,5 +6,7 @@ export const EMAIL_TAKEN = 'an account with this email already exists'
 export const WRONG_EMAIL_OR_PASSWORD = 'incorrect email or password'
 export const PASSWORD_PAUSED = 'too many wrong passwords. wait 15 minutes or reset your password'
 export const BAD_LINK = 'this link has expired or was already used'
+/** 403 rather than 401: the client's apiFetch takes any 401 as an expired access token and retries. */
+export const CURRENT_PASSWORD_WRONG = 'current password is incorrect'
 export const CONFIRM_TO_INVITE = 'confirm your email to invite people'
 export const PHONE_TAKEN = 'another account already uses this number'
