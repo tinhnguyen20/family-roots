@@ -1,7 +1,7 @@
 ---
 title: "Email sign-up, sign-in and confirmation (server)"
 spec: docs/specs/email-password-sign-in.md
-status: open
+status: done
 blocked_by: ["01", "02", "03"]
 ---
 
