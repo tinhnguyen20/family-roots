@@ -121,7 +121,7 @@ export function AccessPanel({ treeId, myRole, myUserId, sharedLinkId, onLeave }:
                 <div className="ft-access-who">
                   {m.name ?? 'Someone'}
                   {m.userId === myUserId ? ' (you)' : ''}
-                  <span className="ft-access-meta">•••• {m.phoneLast4}</span>
+                  {m.phoneLast4 && <span className="ft-access-meta">•••• {m.phoneLast4}</span>}
                 </div>
                 {fixed ? (
                   <span className="ft-access-fixed">{labelOf(m.role)}</span>

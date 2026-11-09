@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc -b && prisma generate",
+    "build": "tsc -b && cp src/lib/10k-most-common.txt src/lib/10k-most-common.LICENSE dist/lib/ && prisma generate",
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
@@ -14,10 +14,12 @@
     "test:collab-cluster": "tsx tests/collab-cluster.integration.ts",
     "test:tree-delete": "tsx tests/tree-delete.integration.ts",
     "test:access": "tsx tests/access.integration.ts",
+    "test:auth": "tsx tests/auth.integration.ts",
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
+    "argon2": "^0.45.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
@@ -27,6 +29,7 @@
     "jsonwebtoken": "^9.0.3",
     "lib0": "^0.2.117",
     "nanoid": "^5.1.16",
+    "nodemailer": "^10.2.1",
     "prisma": "6.19.3",
     "twilio": "^6.0.2",
     "ws": "^8.21.1",

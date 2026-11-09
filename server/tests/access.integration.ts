@@ -120,7 +120,7 @@ const CLEANUP_PHONES = Array.from({ length: 16 }, (_, i) => `+155599900${40 + i}
 
 async function createUser(phone: string, name: string) {
   const user = await prisma.user.upsert({ where: { phone }, update: {}, create: { phone, name } })
-  return { user, token: signAccessToken({ sub: user.id, phone: user.phone }) }
+  return { user, token: signAccessToken({ sub: user.id }) }
 }
 
 async function cleanup(treeIds: string[]) {
@@ -313,7 +313,7 @@ async function run() {
     expect('nor does an access token in the url', await upgradeStatus(`ws://localhost:${PORT_A}/yjs/${tree.id}?token=${olive.token}`), 401)
 
     console.log('\n[8] A socket ends with the access token that opened it…')
-    const shortLived = jwt.sign({ sub: olive.user.id, phone: olive.user.phone }, process.env.JWT_ACCESS_SECRET!, { expiresIn: 2 })
+    const shortLived = jwt.sign({ sub: olive.user.id }, process.env.JWT_ACCESS_SECRET!, { expiresIn: 2 })
     const expiring = open(await wsUrl(PORT_A, shortLived, tree.id))
     await expiring.admitted
     expect('it is closed as expired', await closeCodeWithin(expiring, 4000), CLOSE_SESSION_EXPIRED)
