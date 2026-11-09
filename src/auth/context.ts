@@ -19,6 +19,12 @@ export interface AuthContextValue {
   resendConfirmation: () => Promise<void>
   /** Corrects an unconfirmed address, mails a link there, and takes on the account it returns. */
   correctEmail: (email: string) => Promise<AuthUser>
+  /** Adds an email and password to an account without one, and takes on the account it returns. */
+  addEmail: (email: string, password: string) => Promise<AuthUser>
+  /** Adds the number a code was sent to, to an account without one, and takes on the account it returns. */
+  addPhone: (phone: string, code: string) => Promise<AuthUser>
+  /** Changes the password. Every other device is signed out; this one stays. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   /**
    * The one way into "signed in", with the user a session route answered
    * (authApi's startSession hands it back). Every method ends here.

@@ -110,6 +110,47 @@ export async function correctEmail(email: string): Promise<AuthUser> {
   return data.user
 }
 
+/**
+ * Gives an account with no email, a phone account, an email and a password.
+ * Password sign-in works at once; a confirmation link goes to the address, but
+ * no confirm-by date is set, since the phone already proves the account.
+ * Resolves with the account as it now is. 409 if another account has the
+ * address; 400 with the rule's words for a refused password.
+ */
+export async function addEmail(email: string, password: string): Promise<AuthUser> {
+  const data = await apiFetch<{ user: AuthUser }>('/auth/me/email', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  })
+  return data.user
+}
+
+/**
+ * Gives an account with no phone, an email account, the number a code from
+ * requestOtp was sent to. Clears the confirm-by date: a proved number is enough
+ * to keep the account. Resolves with the account as it now is. 409 if another
+ * account uses the number; 400 for a wrong or expired code.
+ */
+export async function addPhone(phone: string, code: string): Promise<AuthUser> {
+  const data = await apiFetch<{ user: AuthUser }>('/auth/me/phone', {
+    method: 'POST',
+    body: JSON.stringify({ phone, code }),
+  })
+  return data.user
+}
+
+/**
+ * Changes the password, given the current one. This device stays signed in
+ * (its refresh cookie goes with the request) and every other one is signed out.
+ * 403 for a wrong current password, 429 while paused, 400 with the rule's words.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await apiFetch('/auth/me/password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })
+}
+
 export async function devLogin(key?: string): Promise<AuthUser> {
   return startSession(
     await apiFetch<SessionResponse>('/auth/dev-login', {
