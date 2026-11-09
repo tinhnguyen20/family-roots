@@ -15,6 +15,10 @@ export interface AuthContextValue {
   confirmEmail: (token: string) => Promise<void>
   /** Spends a reset link on a new password and signs in to that account. */
   resetPassword: (token: string, password: string) => Promise<AuthUser>
+  /** Mails the unconfirmed account a fresh confirmation link. */
+  resendConfirmation: () => Promise<void>
+  /** Corrects an unconfirmed address, mails a link there, and takes on the account it returns. */
+  correctEmail: (email: string) => Promise<AuthUser>
   /**
    * The one way into "signed in", with the user a session route answered
    * (authApi's startSession hands it back). Every method ends here.

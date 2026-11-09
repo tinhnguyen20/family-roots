@@ -4,10 +4,12 @@ import { setAuthChangeListener, refreshSession } from './api'
 import {
   confirmEmail,
   confirmOtp,
+  correctEmail,
   devLogin as devLoginRequest,
   logout as logoutRequest,
   requestOtp,
   requestPasswordReset,
+  resendConfirmation,
   resetPassword,
   signInWithEmail,
   signUpWithEmail,
@@ -60,6 +62,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       confirmEmail,
       resetPassword: async (token, password) => {
         const u = await resetPassword(token, password)
+        adopt(u)
+        return u
+      },
+      resendConfirmation,
+      // The address on the note, and in the account area, is auth.user's.
+      correctEmail: async (email) => {
+        const u = await correctEmail(email)
         adopt(u)
         return u
       },
