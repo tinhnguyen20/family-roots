@@ -154,6 +154,7 @@ export function FamilyTreeApp() {
           inviteRoles={ft.inviteRoles}
           shareLink={ft.treeLink}
           linkCopied={ft.linkCopied}
+          mustConfirmEmail={ft.mustConfirmEmail}
           onBack={() => ft.go('dashboard')}
           onTreeNameChange={ft.setTreeName}
           onCycleRole={ft.cycleRole}

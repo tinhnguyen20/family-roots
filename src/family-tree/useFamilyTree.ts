@@ -8,6 +8,7 @@ import type { UnionKind } from './relations'
 import { httpTreeTransport } from './treeTransport'
 import { useYjsSync } from './useYjsSync'
 import { ApiError } from '../auth/api'
+import { isUnconfirmed } from '../auth/unconfirmedNote'
 import { useAuth } from '../auth/useAuth'
 
 /**
@@ -301,17 +302,39 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     if (previous && !previous.copied) void revokeInvite(previous.treeId, previous.id).catch(() => {})
   }, [])
 
+  /**
+   * An account that has not confirmed its email is refused invite links (403),
+   * so none is asked for: the share screen asks it to confirm instead. Read off
+   * the signed-in account, so it lifts the moment that account reloads confirmed.
+   */
+  const mustConfirmEmail = isUnconfirmed(user)
+
+  /** The tree a link is being made for, so a second look meanwhile does not make another. */
+  const minting = useRef<string | null>(null)
+
+  // The share screen holds a link to the tree it shows whenever this account
+  // may invite: on arriving there, and on confirming while it is open. A link
+  // held for some other tree would invite people into that one.
+  useEffect(() => {
+    if (ui.route !== 'create' || !ui.treeId || mustConfirmEmail) return
+    const treeId = ui.treeId
+    if (linkRef.current?.treeId === treeId || minting.current === treeId) return
+    minting.current = treeId
+    ensureInvite(treeId, ui.inviteRole)
+      // The box stays empty, and tapping the role asks again.
+      .catch(() => {})
+      .finally(() => {
+        if (minting.current === treeId) minting.current = null
+      })
+  }, [ui.route, ui.treeId, ui.inviteRole, mustConfirmEmail, ensureInvite])
+
   const startCreate = useCallback(async () => {
     setUi((s) => ({ ...s, route: 'create' }))
     if (!ui.treeId) {
       const created = await createTree('New family tree')
       setUi((s) => ({ ...s, treeId: created.id }))
-      await ensureInvite(created.id, ui.inviteRole)
-    } else if (linkRef.current?.treeId !== ui.treeId) {
-      // A link held for some other tree would invite people into that one.
-      await ensureInvite(ui.treeId, ui.inviteRole)
     }
-  }, [ui.treeId, ui.inviteRole, ensureInvite])
+  }, [ui.treeId])
 
   const openTree = useCallback((treeId: string) => {
     setJoinError(null)
@@ -360,12 +383,12 @@ export function useFamilyTree(startRoute: Route = 'landing') {
   const cycleRole = useCallback(() => {
     const next = inviteRoles[(inviteRoles.indexOf(ui.inviteRole) + 1) % inviteRoles.length]
     setUi((s) => ({ ...s, inviteRole: next }))
-    if (!ui.treeId) return
+    if (!ui.treeId || mustConfirmEmail) return
     ensureInvite(ui.treeId, next).catch(() => {
       // The pill goes back to what the link on screen actually grants.
       setUi((s) => ({ ...s, inviteRole: linkRef.current?.role ?? s.inviteRole }))
     })
-  }, [inviteRoles, ui.inviteRole, ui.treeId, ensureInvite])
+  }, [inviteRoles, ui.inviteRole, ui.treeId, mustConfirmEmail, ensureInvite])
 
   /** Takes this person out of the tree. Afterwards it is gone for them, like a deleted one. */
   const myId = user?.id
@@ -384,6 +407,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     activeUsers,
     linkCopied,
     treeLink,
+    mustConfirmEmail,
     rootRef,
     go,
     reset,

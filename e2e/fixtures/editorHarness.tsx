@@ -566,6 +566,7 @@ function Harness() {
     activeUsers: PRESENT ? PRESENT_USERS : [],
     linkCopied: false,
     treeLink: '',
+    mustConfirmEmail: false,
     rootRef,
     moveNode,
     selectNode: selectNode,

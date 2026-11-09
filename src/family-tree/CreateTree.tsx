@@ -1,5 +1,6 @@
 import { AccessPanel } from './AccessPanel'
 import { labelOf, type Role } from './permissions'
+import { ConfirmToInvite } from './UnconfirmedNote'
 
 interface CreateTreeProps {
   treeId: string
@@ -15,6 +16,8 @@ interface CreateTreeProps {
   inviteRoles: Role[]
   shareLink: string
   linkCopied: boolean
+  /** No invite link while the account is unconfirmed: the box asks it to confirm instead. */
+  mustConfirmEmail: boolean
   onBack: () => void
   onTreeNameChange: (name: string) => void
   onCycleRole: () => void
@@ -33,6 +36,7 @@ export function CreateTree({
   inviteRoles,
   shareLink,
   linkCopied,
+  mustConfirmEmail,
   onBack,
   onTreeNameChange,
   onCycleRole,
@@ -61,26 +65,32 @@ export function CreateTree({
 
         <div className="ft-share-box">
           <div style={{ fontFamily: 'var(--ft-script)', fontSize: 18, color: '#2b2b2b', marginBottom: 4 }}>Invite by link</div>
-          <div style={{ fontFamily: 'var(--ft-mono)', fontSize: 10, color: 'var(--ft-ink-soft)', marginBottom: 11 }}>
-            anyone with the link joins with this role, for a week or ten joins
-          </div>
-          <div className="ft-share-row">
-            <div className="ft-share-link">{shareLink}</div>
-            <div className="ft-share-pill" onClick={onCycleRole}>
-              {labelOf(inviteRole)} ▾
-            </div>
-            <div className="ft-share-copy" onClick={onCopyLink}>
-              copy
-            </div>
-          </div>
-          {linkCopied && (
-            <div style={{ marginTop: 9, fontFamily: 'var(--ft-script)', fontSize: 14, color: '#3f7a4f' }}>
-              ✓ link copied to clipboard
-            </div>
+          {mustConfirmEmail ? (
+            <ConfirmToInvite />
+          ) : (
+            <>
+              <div style={{ fontFamily: 'var(--ft-mono)', fontSize: 10, color: 'var(--ft-ink-soft)', marginBottom: 11 }}>
+                anyone with the link joins with this role, for a week or ten joins
+              </div>
+              <div className="ft-share-row">
+                <div className="ft-share-link">{shareLink}</div>
+                <div className="ft-share-pill" onClick={onCycleRole}>
+                  {labelOf(inviteRole)} ▾
+                </div>
+                <div className="ft-share-copy" onClick={onCopyLink}>
+                  copy
+                </div>
+              </div>
+              {linkCopied && (
+                <div style={{ marginTop: 9, fontFamily: 'var(--ft-script)', fontSize: 14, color: '#3f7a4f' }}>
+                  ✓ link copied to clipboard
+                </div>
+              )}
+              <div style={{ marginTop: 9, fontFamily: 'var(--ft-mono)', fontSize: 10, color: 'var(--ft-ink-soft)' }}>
+                tap the role to cycle: {inviteRoles.map((r) => labelOf(r).toLowerCase()).join(' · ')}
+              </div>
+            </>
           )}
-          <div style={{ marginTop: 9, fontFamily: 'var(--ft-mono)', fontSize: 10, color: 'var(--ft-ink-soft)' }}>
-            tap the role to cycle: {inviteRoles.map((r) => labelOf(r).toLowerCase()).join(' · ')}
-          </div>
         </div>
 
         {treeId && (

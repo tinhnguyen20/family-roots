@@ -88,6 +88,28 @@ export async function resetPassword(token: string, password: string): Promise<Au
   )
 }
 
+/**
+ * Mails a fresh confirmation link to the signed-in account's address and voids
+ * the earlier ones. 429 within a minute of the last link; 409 once the email is
+ * confirmed.
+ */
+export async function resendConfirmation(): Promise<void> {
+  await apiFetch('/auth/me/email/resend', { method: 'POST' })
+}
+
+/**
+ * Corrects the address of an unconfirmed email and mails a link to the new one.
+ * The confirm-by date does not move. Resolves with the account as it now is.
+ * 409 if another account has the address or this one is confirmed already.
+ */
+export async function correctEmail(email: string): Promise<AuthUser> {
+  const data = await apiFetch<{ user: AuthUser }>('/auth/me/email', {
+    method: 'PATCH',
+    body: JSON.stringify({ email }),
+  })
+  return data.user
+}
+
 export async function devLogin(key?: string): Promise<AuthUser> {
   return startSession(
     await apiFetch<SessionResponse>('/auth/dev-login', {
