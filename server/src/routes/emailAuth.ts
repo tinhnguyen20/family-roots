@@ -8,7 +8,7 @@ import { checkPasswordRules, hashPassword } from '../lib/password.js'
 import { checkEmailAddress, normalizeEmail } from '../lib/emailAddress.js'
 import { issueEmailLink, lastLinkAt, consumeEmailLink } from '../lib/emailLinks.js'
 import { lockAccount } from '../lib/accountLock.js'
-import { BAD_LINK, EMAIL_TAKEN, PASSWORD_PAUSED, WRONG_EMAIL_OR_PASSWORD } from '../lib/authCopy.js'
+import { ALREADY_HAS_EMAIL, BAD_LINK, EMAIL_TAKEN, PASSWORD_PAUSED, WRONG_EMAIL_OR_PASSWORD } from '../lib/authCopy.js'
 import { attemptPassword } from '../lib/passwordAttempt.js'
 import { correctEmailSchema, emailCredentialsSchema, emailLinkSchema } from '../lib/validation.js'
 import { requireMethod } from '../middleware/requireMethod.js'
@@ -51,6 +51,8 @@ export const linkLimiter = perIpLimiter(15 * MINUTE, 20)
 // Each correction mails whatever address it is given, so without a cap one
 // signed-in account could send any number of emails to anyone.
 const correctionLimiter = perIpLimiter(60 * MINUTE, 10)
+// Adding an email mails the address too, and hashes the password.
+const addEmailLimiter = perIpLimiter(60 * MINUTE, 10)
 
 /** Asking for a new confirmation link: once a minute per account, counted in Postgres so it holds across instances. */
 const RESEND_AFTER_MS = MINUTE
@@ -65,7 +67,7 @@ function newCredentials(body: unknown): { email: string; password: string } {
   return { email: address.email, password }
 }
 
-function isUniqueViolation(err: unknown): boolean {
+export function isUniqueViolation(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
 }
 
@@ -183,4 +185,40 @@ emailAuthRouter.patch('/me/email', requireMethod('email'), correctionLimiter, re
 
   if (corrected.token) sendConfirmation(res, { ...corrected.user, email }, corrected.token)
   res.json({ user: serializeUser(corrected.user) })
+})
+
+// An email and a password together, on an account that has no email: a phone
+// account. Password sign-in works at once. It sets no confirm-by date, since a
+// phone account is confirmed already, so the email it sends states none.
+emailAuthRouter.post('/me/email', requireMethod('email'), addEmailLimiter, requireAuth, async (req, res) => {
+  const { email, password } = newCredentials(req.body)
+
+  // Spares the hashing when the answer is plainly no. The lock and the unique
+  // index below are what decide, when two requests race.
+  const [account, holder] = await Promise.all([
+    prisma.user.findUnique({ where: { id: req.user!.sub }, select: { email: true } }),
+    prisma.user.findUnique({ where: { email }, select: { id: true } }),
+  ])
+  if (!account) throw new HttpError(404, 'User not found')
+  if (account.email) throw new HttpError(409, ALREADY_HAS_EMAIL)
+  if (holder) throw new HttpError(409, EMAIL_TAKEN)
+
+  const passwordHash = await hashPassword(password)
+  let added: { user: User; token: string }
+  try {
+    added = await prisma.$transaction(async (tx) => {
+      const account = await lockAccount(tx, req.user!.sub)
+      if (!account) throw new HttpError(404, 'User not found')
+      if (account.email) throw new HttpError(409, ALREADY_HAS_EMAIL)
+      const user = await tx.user.update({ where: { id: account.id }, data: { email, passwordHash } })
+      const token = await issueEmailLink({ userId: account.id, purpose: 'CONFIRM_EMAIL', address: email }, tx)
+      return { user, token }
+    })
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new HttpError(409, EMAIL_TAKEN)
+    throw err
+  }
+
+  sendConfirmation(res, { ...added.user, email }, added.token)
+  res.json({ user: serializeUser(added.user) })
 })
