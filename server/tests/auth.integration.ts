@@ -23,6 +23,7 @@ import { bold, createAuthHarness, green, red, type AuthSection } from './support
 const SECTIONS = [
   './auth/methods.js',
   './auth/email.js',
+  './auth/password.js',
 ]
 
 async function run() {

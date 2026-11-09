@@ -1,5 +1,5 @@
 import type { Response } from 'express'
-import type { User } from '@prisma/client'
+import type { Prisma, User } from '@prisma/client'
 import { prisma } from '../prisma.js'
 import { generateRefreshToken, signAccessToken } from './jwt.js'
 import { randomDisplayName } from './displayName.js'
@@ -77,4 +77,27 @@ export async function startSession(res: Response, user: User, opts: { rotating?:
   }
   setRefreshCookie(res, refresh.raw, refresh.expiresAt)
   res.json({ accessToken: signAccessToken({ sub: named.id }), user: serializeUser(named) })
+}
+
+/**
+ * Signs the account out everywhere, by revoking every refresh token it still
+ * has, except the one whose hash is `exceptTokenHash` when one is given: a
+ * password change keeps the session it was made from. Access tokens already
+ * issued run out on their own, within the hour.
+ *
+ * Pass `tx` to make it part of a larger transaction.
+ */
+export async function revokeSessions(
+  userId: string,
+  opts: { exceptTokenHash?: string } = {},
+  tx: Prisma.TransactionClient = prisma,
+): Promise<void> {
+  await tx.refreshToken.updateMany({
+    where: {
+      userId,
+      revokedAt: null,
+      ...(opts.exceptTokenHash ? { tokenHash: { not: opts.exceptTokenHash } } : {}),
+    },
+    data: { revokedAt: new Date() },
+  })
 }

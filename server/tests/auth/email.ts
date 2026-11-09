@@ -21,6 +21,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { prisma } from '../../src/prisma.js'
 import { TWILIO_ENV, type AuthSection, type Instance } from '../support/authHarness.js'
+import { outsideMail } from '../support/consoleMail.js'
 
 const DAY = 24 * 60 * 60 * 1000
 // The copy, as docs/specs/email-password-sign-in/README.md fixes it.
@@ -34,9 +35,6 @@ const CONFIRM_LINK = new RegExp(`^${process.env.CLIENT_ORIGIN}/#confirm=([A-Za-z
 /** "december 8, 2026": how an email writes a date, worked out independently of the server's formatter. */
 const inMailWords = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).toLowerCase()
-
-/** An instance's output with the console mailer's messages taken out. */
-const outsideMail = (log: string) => log.replace(/^\[mail\] ----- message -----\n[\s\S]*?\n\[mail\] ----- end -----$/gm, '')
 
 /**
  * The confirmation link in the newest message to `to`, once there are more
