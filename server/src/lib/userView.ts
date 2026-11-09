@@ -1,4 +1,4 @@
-import type { User } from '@prisma/client'
+import type { User } from '../generated/prisma/client.js'
 
 /**
  * The `user` every session route, GET /me and PATCH /me answer with. The

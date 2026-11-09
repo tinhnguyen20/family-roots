@@ -1,6 +1,6 @@
 import { Router, type Response } from 'express'
 import rateLimit from 'express-rate-limit'
-import { Prisma, type User } from '@prisma/client'
+import { Prisma, type User } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { env } from '../env.js'
 import { serializeUser, startSession } from '../lib/session.js'

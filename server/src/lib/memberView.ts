@@ -1,4 +1,4 @@
-import type { TreeRole } from '@prisma/client'
+import type { TreeRole } from '../generated/prisma/client.js'
 
 interface MemberRow {
   userId: string

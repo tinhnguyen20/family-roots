@@ -1,5 +1,5 @@
 import type * as Y from 'yjs'
-import type { Prisma } from '@prisma/client'
+import type { Prisma } from '../generated/prisma/client.js'
 import type { EdgePatch, PersonNode, RelationEdge } from '../ws/types.js'
 
 /**

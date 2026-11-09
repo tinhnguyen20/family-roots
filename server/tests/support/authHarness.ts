@@ -18,7 +18,7 @@
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import path from 'node:path'
-import type { Prisma, User } from '@prisma/client'
+import type { Prisma, User } from '../../src/generated/prisma/client.js'
 import { prisma } from '../../src/prisma.js'
 import { generateRefreshToken, signAccessToken } from '../../src/lib/jwt.js'
 import { parseConsoleMail, type MailMessage } from './consoleMail.js'

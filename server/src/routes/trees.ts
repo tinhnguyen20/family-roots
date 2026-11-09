@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { nanoid } from 'nanoid'
-import { Prisma, type TreeInvite } from '@prisma/client'
+import { Prisma, type TreeInvite } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { requireAuth } from '../middleware/auth.js'
 import { findMembership, requireTreeRole } from '../lib/roles.js'

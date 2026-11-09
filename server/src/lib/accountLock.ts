@@ -1,4 +1,4 @@
-import type { Prisma, User } from '@prisma/client'
+import type { Prisma, User } from '../generated/prisma/client.js'
 
 /**
  * Takes the account's row lock for the rest of `tx` and reads the row as it

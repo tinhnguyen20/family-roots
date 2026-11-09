@@ -1,4 +1,4 @@
-import type { User } from '@prisma/client'
+import type { User } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { lockAccount } from './accountLock.js'
 import { hashPassword, needsRehash, verifyAgainstDummy, verifyPassword } from './password.js'
