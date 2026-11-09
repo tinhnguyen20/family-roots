@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { Prisma } from '@prisma/client'
+import { Prisma } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { env } from '../env.js'
 import { hashToken } from './jwt.js'

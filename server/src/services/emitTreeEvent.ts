@@ -1,4 +1,4 @@
-import type { EventKind } from '@prisma/client'
+import type { EventKind } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { applyTreeEvent } from '../ws/yjsRooms.js'
 import type { TreeEvent } from './treeEvent.js'

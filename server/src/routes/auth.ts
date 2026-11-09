@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import type { User } from '@prisma/client'
+import type { User } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { checkVerification, startVerification } from '../lib/twilio.js'
 import { hashRefreshToken } from '../lib/jwt.js'

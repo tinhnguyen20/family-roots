@@ -9,10 +9,8 @@
  * Usage: npm run seed   (from server/)
  */
 
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '../src/prisma.js'
 import { loadTestFixtures } from '../src/lib/testUsers.js'
-
-const prisma = new PrismaClient()
 
 async function seed() {
   if (process.env.NODE_ENV === 'production') {

@@ -10,7 +10,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { User } from '@prisma/client'
+import type { User } from '../src/generated/prisma/client.js'
 import { serializeUser } from '../src/lib/userView.js'
 
 /** A row as an account that exists today has it: a phone and nothing else. */

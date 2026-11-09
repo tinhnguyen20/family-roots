@@ -1,5 +1,5 @@
 import type { Response } from 'express'
-import type { Prisma, User } from '@prisma/client'
+import type { Prisma, User } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { generateRefreshToken, signAccessToken } from './jwt.js'
 import { randomDisplayName } from './displayName.js'

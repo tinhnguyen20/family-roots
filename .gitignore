@@ -22,6 +22,8 @@ dist/
 dist-ssr/
 build/
 *.tsbuildinfo
+# Prisma client, written by `prisma generate`
+server/src/generated/
 
 # Caches
 .cache/

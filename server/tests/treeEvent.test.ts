@@ -10,7 +10,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as Y from 'yjs'
-import type { Prisma } from '@prisma/client'
+import type { Prisma } from '../src/generated/prisma/client.js'
 import { applyToDb, applyToDoc, parseStoredEvent, type TreeEvent } from '../src/services/treeEvent.js'
 import type { PersonNode, RelationEdge } from '../src/ws/types.js'
 

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import type { EmailLinkPurpose, Prisma, User } from '@prisma/client'
+import type { EmailLinkPurpose, Prisma, User } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { hashToken } from './jwt.js'
 import { lockAccount } from './accountLock.js'
