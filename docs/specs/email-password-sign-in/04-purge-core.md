@@ -1,7 +1,7 @@
 ---
 title: "Purge core"
 spec: docs/specs/email-password-sign-in.md
-status: open
+status: done
 blocked_by: []
 ---
 
