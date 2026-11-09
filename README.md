@@ -93,7 +93,22 @@ cd server && npm run dev   # API + Yjs websocket on :4000
 npm run dev                # vite on :5173 (repo root, second terminal); proxies /api and /yjs
 ```
 
-Open <http://localhost:5173> and use a `Dev login (…)` button — no OTP needed.
+Open <http://localhost:5173> and use a `Dev sign-in (…)` button — no OTP needed.
+
+### Sign-in methods, email and the purge
+
+These live in `server/.env`; `server/.env.example` explains each one.
+
+| Setting | What it does |
+| --- | --- |
+| `AUTH_METHODS` | `phone`, `email`, or `phone,email`. Unset means phone only. The sign-in screen shows only what is on, and a method that is off answers 404. |
+| `SMTP_URL`, `MAIL_FROM` | Where email goes. Leave both unset locally: every email is printed to the server log, links included. Required in production with email on. |
+| `CONFIRM_GRACE_DAYS` | Days a new email account has to confirm its address (30). |
+| `PURGE_MODE` | `on` (default), `dry-run` or `off`. On deletes unconfirmed email accounts past their confirm-by date, **with every tree they own**, and sends each a reminder the week before. Deploy with `dry-run` first and read its log. |
+| `PURGE_INTERVAL_MS` | How often the purge runs (an hour). |
+
+To try email sign-in locally, set `AUTH_METHODS="phone,email"`, create an
+account, and open the confirmation link the server prints.
 
 ## Run the tests
 
@@ -103,6 +118,7 @@ Open <http://localhost:5173> and use a `Dev login (…)` button — no OTP neede
 | Type check (tests) | `npm run test:types` | no |
 | Lint | `npm run lint` | no |
 | Server unit tests | `cd server && npm test` | no |
+| Sign-in integration | `cd server && npm run test:auth` | postgres and redis; starts its own servers on 4020-4029 |
 | Playwright e2e | `npm run test:e2e` (`npm run test:e2e:ui` for the UI runner) | only 1 spec, see below |
 | Collab integration | `cd server && npm run test:collab` | yes: server on :4000, postgres |
 | Multi-instance collab | `cd server && npm run test:collab-cluster` | yes: see the file header |
@@ -169,7 +185,7 @@ whatever I just did to the test data". Rows outside the fixture are untouched.
 To test collaboration, run `npm run dev` in both `server/` and the repo root,
 then open the login screen in two browser profiles (or one normal and one
 incognito window — they need separate cookie jars) and click a different
-`Dev login (…)` button in each. Both seeded users are members of the same
+`Dev sign-in (…)` button in each. Both seeded users are members of the same
 tree, with different roles, so opening it in both windows exercises the live
 Yjs sync.
 
