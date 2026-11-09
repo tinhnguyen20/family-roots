@@ -17,6 +17,11 @@ const FAKE_TOKEN =
 // The app calls POST /api/auth/refresh on mount to restore a session.
 // Default every test to no active session so the landing page is shown.
 test.beforeEach(async ({ page }) => {
+  // Anything a test does not mock answers 500 here rather than reaching vite's
+  // proxy to :4000, which is the real API. Registered first, so every route
+  // below and in the tests takes precedence over it.
+  await page.route('**/api/**', (route) => route.fulfill({ status: 500, json: { error: 'not mocked' } }))
+  await page.route('/api/auth/methods', (route) => route.fulfill({ status: 200, json: { phone: true, email: true } }))
   await page.route('/api/auth/refresh', (route) =>
     route.fulfill({ status: 401, json: { error: 'No refresh token' } })
   )
@@ -42,7 +47,7 @@ test.describe('login', () => {
   //   )
 
   //   await page.goto('/')
-  //   await page.getByText('Log in to a tree').click()
+  //   await page.getByText('Sign in to a tree').click()
 
   //   // Enter phone and request OTP
   //   await page.locator('input[type="tel"]').fill('+15551234567')
@@ -78,7 +83,7 @@ test.describe('login', () => {
       )
 
       await page.goto('/')
-      await page.getByText('Log in to a tree').click()
+      await page.getByText('Sign in to a tree').click()
 
       // Click the dev/test-user login button (only visible in DEV mode)
       await page.getByTestId(`dev-login-btn-${testUser.key}`).click()

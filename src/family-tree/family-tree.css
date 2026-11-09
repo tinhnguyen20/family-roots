@@ -402,6 +402,107 @@ select.ft-input:disabled {
   letter-spacing: 0.04em;
 }
 
+/* ── the email form, and the forgot page ───────────────────────────────────
+   An address is a value the system records, so it is typed in mono like the
+   phone number. The password and its "show" share one frame, built like the
+   number field: the border is on the wrapper and turns gold as one. */
+.ft-auth-input {
+  display: block;
+  margin: 6px 0 14px;
+}
+
+.ft-password-field {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  margin: 6px 0 14px;
+  border: 2px solid #2b2b2b;
+  border-radius: 9px 7px 10px 8px / 7px 10px 8px 9px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.ft-password-field:focus-within {
+  border-color: #c9a227;
+}
+
+/* Inside the wrapper, so the frame and the block margin are the wrapper's. */
+.ft-password-field .ft-password-input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  padding: 11px 12px;
+}
+
+/* A word, not a lit control: Ink Soft until pressed, then Ink on the locked
+   wash, the way the other half of a quiet pair is marked. */
+.ft-password-show {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  color: var(--ft-ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ft-password-show[aria-pressed='true'] {
+  background: #f1efe8;
+  color: #2b2b2b;
+}
+
+/* The frame already turns gold; overflow would clip the dashed ring, so the
+   word says it has the keyboard the way the country chunk does. */
+.ft-password-show:focus-visible {
+  outline: none;
+  background: #f6ecc8;
+  color: #2b2b2b;
+}
+
+.ft-password-hint {
+  margin: -8px 0 14px;
+}
+
+.ft-auth-error {
+  margin: 0 0 14px;
+}
+
+/* "sign in" and "forgot password?" side by side under "already exists". */
+.ft-auth-offers {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin: -4px 0 14px;
+}
+
+.ft-auth-offers .ft-link-underline {
+  margin-top: 0;
+}
+
+/* A real submit button wearing .ft-button, which is otherwise a div. */
+button.ft-auth-submit {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  line-height: inherit;
+}
+
+/* A phone zooms the whole page into any field set under 16px. */
+@media (pointer: coarse) {
+  .ft-auth-input {
+    font-size: 16px;
+  }
+
+  .ft-password-show {
+    padding: 0 14px;
+    font-size: 17px;
+  }
+}
+
 /* A tag: one nickname, or one relative inside an open clause of a person's
    entry. The ✕ that unrecords it sits inside, on the right. */
 .ft-nickname-chip,

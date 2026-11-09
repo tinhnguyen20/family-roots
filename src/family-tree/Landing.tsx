@@ -25,9 +25,9 @@ export function Landing({ onCreate, onLogin }: LandingProps) {
           </div>
           <div className="ft-choice ft-choice--secondary" {...pressable(onLogin)}>
             <div className="ft-choice-title">
-              <span aria-hidden="true">↪ &nbsp;</span>Log in to a tree
+              <span aria-hidden="true">↪ &nbsp;</span>Sign in to a tree
             </div>
-            <div className="ft-choice-sub">you'll need a tree-id + password</div>
+            <div className="ft-choice-sub">back to the trees you're part of</div>
           </div>
         </div>
       </main>

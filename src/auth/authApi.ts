@@ -32,6 +32,38 @@ export async function confirmOtp(phone: string, code: string): Promise<AuthUser>
   )
 }
 
+/**
+ * Creates an unconfirmed account and signs in to it at once, so a tree can be
+ * started before the confirmation email is opened. 409 if the address already
+ * has an account; 400 with the rule's words for a refused password.
+ */
+export async function signUpWithEmail(email: string, password: string): Promise<AuthUser> {
+  return startSession(
+    await apiFetch<SessionResponse>('/auth/email/signup', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  )
+}
+
+/** 401 with one generic message for any miss; 429 while the account is paused. */
+export async function signInWithEmail(email: string, password: string): Promise<AuthUser> {
+  return startSession(
+    await apiFetch<SessionResponse>('/auth/email/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  )
+}
+
+/**
+ * Asks for a reset link. The server answers the same whether or not the address
+ * has an account, so resolving says nothing about who is on the app.
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await apiFetch('/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email }) })
+}
+
 export async function devLogin(key?: string): Promise<AuthUser> {
   return startSession(
     await apiFetch<SessionResponse>('/auth/dev-login', {

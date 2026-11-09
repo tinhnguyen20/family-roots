@@ -25,6 +25,7 @@ const FAKE_TOKEN =
 const userWith = (name: string) => ({ id: 'user-primary', phone: PRIMARY.phone, name, email: null, emailConfirmed: false, confirmBy: null })
 
 async function signIn(page: Page) {
+  await page.route('/api/auth/methods', (route) => route.fulfill({ status: 200, json: { phone: true, email: false } }))
   await page.route('/api/auth/refresh', (route) =>
     route.fulfill({ status: 401, json: { error: 'No refresh token' } })
   )
@@ -34,7 +35,7 @@ async function signIn(page: Page) {
   await page.route('/api/trees', (route) => route.fulfill({ status: 200, json: { trees: [] } }))
 
   await page.goto('/')
-  await page.getByText('Log in to a tree').click()
+  await page.getByText('Sign in to a tree').click()
   await page.getByTestId(`dev-login-btn-${PRIMARY.key}`).click()
   await expect(page.getByText('Your family trees')).toBeVisible()
 }

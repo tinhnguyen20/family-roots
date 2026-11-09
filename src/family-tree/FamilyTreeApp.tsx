@@ -1,12 +1,17 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './family-tree.css'
 import { useAuth } from '../auth/useAuth'
 import { CreateTree } from './CreateTree'
 import { Dashboard } from './Dashboard'
 import { Editor } from './Editor'
+import { ForgotPassword } from './ForgotPassword'
 import { Landing } from './Landing'
 import { Login } from './Login'
 import { useFamilyTree } from './useFamilyTree'
+import type { Route } from './types'
+
+/** The screens someone signed out may stand on; any other sends them back to the landing. */
+const SIGNED_OUT_ROUTES: readonly Route[] = ['landing', 'login', 'forgot']
 
 function readJoinToken(): string | null {
   if (typeof window === 'undefined') return null
@@ -44,14 +49,21 @@ export function FamilyTreeApp() {
   }, [auth.status])
 
   useEffect(() => {
-    if (auth.status === 'unauthenticated' && state.route !== 'landing' && state.route !== 'login') {
+    if (auth.status === 'unauthenticated' && !SIGNED_OUT_ROUTES.includes(state.route)) {
       ft.reset()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.status])
 
+  // The address carried between the email form and the forgot page, both ways,
+  // so it is typed once. Null means the sign-in screen opens as usual. The
+  // intent and any join token stay put meanwhile, so signing in after a detour
+  // to "forgot password?" still lands where it would have.
+  const [emailDraft, setEmailDraft] = useState<string | null>(null)
+
   const goLogin = (nextIntent: 'dashboard' | 'create') => {
     intent.current = nextIntent
+    setEmailDraft(null)
     ft.go('login')
   }
 
@@ -72,7 +84,26 @@ export function FamilyTreeApp() {
   return (
     <div ref={rootRef} className="ft-root">
       {state.route === 'landing' && <Landing onCreate={() => goLogin('create')} onLogin={() => goLogin('dashboard')} />}
-      {state.route === 'login' && <Login onBack={() => ft.go('landing')} onLoggedIn={handleLoggedIn} />}
+      {state.route === 'login' && (
+        <Login
+          onBack={() => ft.go('landing')}
+          onLoggedIn={handleLoggedIn}
+          returningEmail={emailDraft}
+          onForgot={(email) => {
+            setEmailDraft(email)
+            ft.go('forgot')
+          }}
+        />
+      )}
+      {state.route === 'forgot' && (
+        <ForgotPassword
+          initialEmail={emailDraft ?? ''}
+          onBack={(email) => {
+            setEmailDraft(email)
+            ft.go('login')
+          }}
+        />
+      )}
       {state.route === 'dashboard' && (
         <Dashboard onCreate={() => void ft.startCreate()} onOpenTree={ft.openTree} notice={ft.joinError} />
       )}

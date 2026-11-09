@@ -4,6 +4,10 @@ import 'react-otp-kit/dist/index.css'
 import { useAuth } from '../auth/useAuth'
 import { ApiError } from '../auth/api'
 import { testUsers } from '../auth/testUsers'
+import { useAuthMethods } from '../auth/useAuthMethods'
+import { signInView, type SignInMethod } from '../auth/signInView'
+import { EmailSignIn } from './EmailSignIn'
+import { pressable } from './pressable'
 import {
   COUNTRIES,
   US,
@@ -19,12 +23,21 @@ import {
 interface LoginProps {
   onBack: () => void
   onLoggedIn: () => void
+  /**
+   * Set when coming back from the forgot page: the email form opens again with
+   * this address in it. Null opens on the first method, as usual.
+   */
+  returningEmail: string | null
+  /** Opens the forgot page with the address typed so far. */
+  onForgot: (email: string) => void
 }
 
-export function Login({ onBack, onLoggedIn }: LoginProps) {
+export function Login({ onBack, onLoggedIn, returningEmail, onForgot }: LoginProps) {
   const auth = useAuth()
+  // Draws only what the server has on; the choice counts only when both are.
+  const [chosen, setChosen] = useState<SignInMethod>(returningEmail === null ? 'phone' : 'email')
+  const view = signInView(useAuthMethods(), chosen)
   const [step, setStep] = useState<'phone' | 'otp'>('phone')
-  const [devPendingKey, setDevPendingKey] = useState<string | null>(null)
 
   // The number is held as the country plus its bare national digits, never as
   // the string on screen: what is displayed carries brackets and dashes, and
@@ -92,22 +105,6 @@ export function Login({ onBack, onLoggedIn }: LoginProps) {
     setDigits(digits.slice(0, cut) + digits.slice(cut + 1))
   }
 
-  const devLoginClick = async (key: string) => {
-    if (!auth.devLogin) return
-    setError(null)
-    setDevPendingKey(key)
-    try {
-      await auth.devLogin(key)
-      onLoggedIn()
-    } catch (err) {
-      // Usually an unseeded database or a missing test-users.json; say so
-      // rather than just resetting the button.
-      setError(err instanceof ApiError ? err.message : 'Dev login failed. Is the server running and seeded?')
-    } finally {
-      setDevPendingKey(null)
-    }
-  }
-
   const sendCode = async () => {
     const number = validatePhone(digits, country)
     if (!number.ok) {
@@ -143,17 +140,50 @@ export function Login({ onBack, onLoggedIn }: LoginProps) {
     }
   }
 
+  const coding = view.show === 'phone' && step === 'otp'
+
+  // One press to the other method, under the button of the one drawn.
+  const switchLink = (to: SignInMethod) => (
+    <div
+      className="ft-link-underline"
+      data-testid={`use-${to}`}
+      {...pressable(() => {
+        setError(null)
+        setChosen(to)
+      })}
+    >
+      {to === 'email' ? 'use email and password instead' : 'use a phone number instead'}
+    </div>
+  )
+
   return (
     <div className="ft-screen">
       <div className="ft-card" style={{ maxWidth: 400 }}>
-        <div className="ft-back" onClick={step === 'phone' ? onBack : () => setStep('phone')}>
+        <div className="ft-back" {...pressable(coding ? () => setStep('phone') : onBack)}>
           ← back
         </div>
 
-        {step === 'phone' ? (
+        {/* Only the heading until the server says which methods are on, so a
+            method that is off never flashes up and vanishes. */}
+        {view.show === null && (
+          <h3 className="ft-title" style={{ margin: '0 0 24px' }}>
+            Sign in
+          </h3>
+        )}
+
+        {view.show === 'email' && (
           <>
-            <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--ft-script)', fontSize: 26, color: '#2b2b2b' }}>Log in</h3>
-            <p style={{ margin: '0 0 24px', fontFamily: 'var(--ft-mono)', fontSize: 11, color: 'var(--ft-ink-soft)' }}>
+            <EmailSignIn initialEmail={returningEmail ?? ''} onSignedIn={onLoggedIn} onForgot={onForgot} />
+            {view.other && switchLink(view.other)}
+          </>
+        )}
+
+        {view.show === 'phone' && step === 'phone' && (
+          <>
+            <h3 className="ft-title" style={{ margin: '0 0 4px' }}>
+              Sign in
+            </h3>
+            <p className="ft-sub" style={{ margin: '0 0 24px' }}>
               we'll text you a one-time code
             </p>
             <label className="ft-label" htmlFor="ft-phone-input">
@@ -216,20 +246,11 @@ export function Login({ onBack, onLoggedIn }: LoginProps) {
             <div className="ft-button" onClick={sendCode} style={{ opacity: pending ? 0.6 : 1 }}>
               {pending ? 'Sending…' : 'Send code →'}
             </div>
-            {import.meta.env.DEV &&
-              testUsers.map((testUser) => (
-                <div
-                  key={testUser.key}
-                  className="ft-button"
-                  data-testid={`dev-login-btn-${testUser.key}`}
-                  onClick={() => devLoginClick(testUser.key)}
-                  style={{ opacity: devPendingKey === testUser.key ? 0.6 : 1, marginTop: 10, background: '#5a5a5a' }}
-                >
-                  {devPendingKey === testUser.key ? 'Logging in…' : `Dev login (${testUser.label})`}
-                </div>
-              ))}
+            {view.other && switchLink(view.other)}
           </>
-        ) : (
+        )}
+
+        {coding && (
           <>
             <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--ft-script)', fontSize: 26, color: '#2b2b2b' }}>Enter the code</h3>
             <p style={{ margin: '0 0 24px', fontFamily: 'var(--ft-mono)', fontSize: 11, color: 'var(--ft-ink-soft)' }}>
@@ -258,7 +279,55 @@ export function Login({ onBack, onLoggedIn }: LoginProps) {
             </div>
           </>
         )}
+
+        {/* DEV only, and there whatever methods are on, so local testing never
+            waits on a text or an inbox. */}
+        {import.meta.env.DEV && !coding && <DevSignIn onSignedIn={onLoggedIn} />}
       </div>
     </div>
+  )
+}
+
+/** The test-user buttons, one per entry in test-users.json. */
+function DevSignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const auth = useAuth()
+  const [pendingKey, setPendingKey] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const signIn = async (key: string) => {
+    if (!auth.devLogin) return
+    setError(null)
+    setPendingKey(key)
+    try {
+      await auth.devLogin(key)
+      onSignedIn()
+    } catch (err) {
+      // Usually an unseeded database or a missing test-users.json; say so
+      // rather than just resetting the button.
+      setError(err instanceof ApiError ? err.message : 'Dev sign-in failed. Is the server running and seeded?')
+    } finally {
+      setPendingKey(null)
+    }
+  }
+
+  return (
+    <>
+      {error && (
+        <p className="ft-error" style={{ marginTop: 10 }}>
+          {error}
+        </p>
+      )}
+      {testUsers.map((testUser) => (
+        <div
+          key={testUser.key}
+          className="ft-button"
+          data-testid={`dev-login-btn-${testUser.key}`}
+          onClick={() => signIn(testUser.key)}
+          style={{ opacity: pendingKey === testUser.key ? 0.6 : 1, marginTop: 10, background: '#5a5a5a' }}
+        >
+          {pendingKey === testUser.key ? 'Signing in…' : `Dev sign-in (${testUser.label})`}
+        </div>
+      ))}
+    </>
   )
 }

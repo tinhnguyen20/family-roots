@@ -6,6 +6,11 @@ export interface AuthContextValue {
   user: AuthUser | null
   requestOtp: (phone: string) => Promise<void>
   confirmOtp: (phone: string, code: string) => Promise<AuthUser>
+  /** Creates an email account and signs in to it, unconfirmed. */
+  signUpWithEmail: (email: string, password: string) => Promise<AuthUser>
+  signInWithEmail: (email: string, password: string) => Promise<AuthUser>
+  /** Resolves the same whether or not the address has an account. */
+  requestPasswordReset: (email: string) => Promise<void>
   /**
    * The one way into "signed in", with the user a session route answered
    * (authApi's startSession hands it back). Every method ends here.
