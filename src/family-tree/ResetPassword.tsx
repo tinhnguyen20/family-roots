@@ -3,6 +3,7 @@ import { useAuth } from '../auth/useAuth'
 import { passwordHint } from '../auth/emailForm'
 import { linkPageFailure, type LinkPageFailure } from '../auth/linkPages'
 import { checkPasswordLength } from '../auth/password'
+import { PasswordField } from './PasswordField'
 import { pressable } from './pressable'
 
 interface ResetPasswordProps {
@@ -23,7 +24,6 @@ interface ResetPasswordProps {
 export function ResetPassword({ token, onSignedIn, onForgot, onBack }: ResetPasswordProps) {
   const auth = useAuth()
   const [password, setPassword] = useState('')
-  const [shown, setShown] = useState(false)
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<LinkPageFailure | null>(null)
 
@@ -78,32 +78,16 @@ export function ResetPassword({ token, onSignedIn, onForgot, onBack }: ResetPass
             <label className="ft-label" htmlFor="ft-new-password-input">
               NEW PASSWORD
             </label>
-            {/* The frame is on the wrapper, as on the sign-in form, so "show"
-                sits inside the box it belongs to. */}
-            <div className="ft-password-field">
-              <input
-                id="ft-new-password-input"
-                className="ft-password-input ft-input--mono ft-auth-input"
-                data-testid="new-password-input"
-                name="new-password"
-                type={shown ? 'text' : 'password'}
-                autoComplete="new-password"
-                autoCapitalize="none"
-                spellCheck={false}
-                autoFocus
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                aria-describedby={hint ? 'ft-new-password-hint' : undefined}
-              />
-              <div className="ft-password-show" aria-pressed={shown} aria-label="show password" {...pressable(() => setShown(!shown))}>
-                show
-              </div>
-            </div>
-            {hint && (
-              <p id="ft-new-password-hint" className="ft-sub ft-password-hint">
-                {hint}
-              </p>
-            )}
+            <PasswordField
+              id="ft-new-password-input"
+              testId="new-password-input"
+              name="new-password"
+              autoComplete="new-password"
+              autoFocus
+              value={password}
+              onChange={setPassword}
+              hint={hint}
+            />
             {failure && (
               <p className="ft-error ft-auth-error" role="alert" data-testid="link-page-error">
                 {failure.message}

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { AuthUser } from './api'
 import { setAuthChangeListener, refreshSession } from './api'
 import {
+  addEmail,
+  addPhone,
+  changePassword,
   confirmEmail,
   confirmOtp,
   correctEmail,
@@ -72,6 +75,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         adopt(u)
         return u
       },
+      // Neither issues a new session: the token in flight carries only { sub }.
+      addEmail: async (email, password) => {
+        const u = await addEmail(email, password)
+        adopt(u)
+        return u
+      },
+      addPhone: async (phone, code) => {
+        const u = await addPhone(phone, code)
+        adopt(u)
+        return u
+      },
+      changePassword,
       adopt,
       // refreshSession reports what it finds through the listener above, so the
       // user (or its absence) lands in state on its own.

@@ -504,7 +504,8 @@ button.ft-auth-submit {
 
 /* A phone zooms the whole page into any field set under 16px. */
 @media (pointer: coarse) {
-  .ft-auth-input {
+  .ft-auth-input,
+  .ft-phone-input {
     font-size: 16px;
   }
 
@@ -642,7 +643,8 @@ button.ft-auth-submit {
   gap: 14px;
 }
 
-/* Who is signed in: the name collaborators see, and the number it belongs to. */
+/* Who is signed in: the name collaborators see, and what the account signs in
+   with. */
 .ft-dash-who {
   margin: 5px 0 18px;
 }
@@ -657,6 +659,48 @@ button.ft-auth-submit {
   font-size: 19px;
   line-height: 1.25;
   color: var(--ft-ink);
+}
+
+/* ── the account area, under the name ──────────────────────────────────────
+   The phone number and the email are values the system records, so they are
+   typed (the Two Hands Rule); the ways to change them are text links. A form
+   opens in place under them, one at a time. */
+.ft-account-email {
+  overflow-wrap: anywhere;
+}
+
+.ft-account-offers,
+.ft-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 6px;
+}
+
+.ft-account-offers .ft-link-underline,
+.ft-account-actions .ft-link-underline {
+  margin-top: 0;
+  text-align: left;
+}
+
+.ft-account-form {
+  margin-top: 12px;
+}
+
+.ft-account-form .ft-phone-field {
+  margin-bottom: 14px;
+}
+
+.ft-account-sent {
+  margin: 2px 0 10px;
+}
+
+.ft-account-code {
+  margin-bottom: 10px;
+}
+
+.ft-account-answer {
+  margin-top: 8px;
 }
 
 /* The note to an account that has not confirmed its email. An inked box drawn

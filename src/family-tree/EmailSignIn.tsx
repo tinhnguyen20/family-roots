@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/useAuth'
 import { checkEmailForm, emailFormFailure, passwordHint, type EmailFormFailure, type EmailFormMode } from '../auth/emailForm'
+import { PasswordField } from './PasswordField'
 import { pressable } from './pressable'
 
 interface EmailSignInProps {
@@ -22,7 +23,6 @@ export function EmailSignIn({ initialEmail, onSignedIn, onForgot }: EmailSignInP
   const [mode, setMode] = useState<EmailFormMode>('sign-in')
   const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
-  const [shown, setShown] = useState(false)
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<EmailFormFailure | null>(null)
 
@@ -85,32 +85,15 @@ export function EmailSignIn({ initialEmail, onSignedIn, onForgot }: EmailSignInP
       <label className="ft-label" htmlFor="ft-password-input">
         PASSWORD
       </label>
-      {/* The frame is on the wrapper, like the phone number's, so "show" sits
-          inside the box it belongs to and the two turn gold together. */}
-      <div className="ft-password-field">
-        <input
-          id="ft-password-input"
-          className="ft-password-input ft-input--mono ft-auth-input"
-          data-testid="password-input"
-          name="password"
-          type={shown ? 'text' : 'password'}
-          autoComplete={creating ? 'new-password' : 'current-password'}
-          autoCapitalize="none"
-          spellCheck={false}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          aria-describedby={hint ? 'ft-password-hint' : undefined}
-        />
-        {/* A toggle, so its name stays put and aria-pressed says which way it is. */}
-        <div className="ft-password-show" aria-pressed={shown} aria-label="show password" {...pressable(() => setShown(!shown))}>
-          show
-        </div>
-      </div>
-      {hint && (
-        <p id="ft-password-hint" className="ft-sub ft-password-hint">
-          {hint}
-        </p>
-      )}
+      <PasswordField
+        id="ft-password-input"
+        testId="password-input"
+        name="password"
+        autoComplete={creating ? 'new-password' : 'current-password'}
+        value={password}
+        onChange={setPassword}
+        hint={hint}
+      />
 
       {failure && (
         <p className="ft-error ft-auth-error" role="alert" data-testid="email-form-error">
