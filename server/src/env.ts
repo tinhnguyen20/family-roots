@@ -50,6 +50,12 @@ export const env = {
       }
     : null,
   isProduction: process.env.NODE_ENV === 'production',
+  /**
+   * Days an email sign-up has to confirm its address before the account and the
+   * trees it started are purged. Read once, at sign-up, into the account's
+   * confirmBy, so changing it moves no existing account's date.
+   */
+  confirmGraceDays: num('CONFIRM_GRACE_DAYS', 30),
 
   // ── Capacity knobs ──────────────────────────────────────────────
   // Every default below is the literal the code used before it was a knob, so
