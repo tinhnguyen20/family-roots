@@ -10,3 +10,7 @@ export const BAD_LINK = 'this link has expired or was already used'
 export const CURRENT_PASSWORD_WRONG = 'current password is incorrect'
 export const CONFIRM_TO_INVITE = 'confirm your email to invite people'
 export const PHONE_TAKEN = 'another account already uses this number'
+export const ALREADY_HAS_EMAIL = 'this account already has an email address'
+export const ALREADY_HAS_PHONE = 'this account already has a phone number'
+/** The phone screen's wording, but a 400: the client's apiFetch takes any 401 as an expired access token. */
+export const CODE_WRONG = 'incorrect or expired code'

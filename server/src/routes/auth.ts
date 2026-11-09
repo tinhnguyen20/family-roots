@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
+import type { User } from '@prisma/client'
 import { prisma } from '../prisma.js'
 import { checkVerification, startVerification } from '../lib/twilio.js'
 import { hashRefreshToken } from '../lib/jwt.js'
@@ -8,7 +9,12 @@ import { devLoginSchema, otpCheckSchema, otpStartSchema, updateMeSchema } from '
 import { findTestUserByKey, tryLoadTestFixtures } from '../lib/testUsers.js'
 import { requireAuth } from '../middleware/auth.js'
 import { requireMethod } from '../middleware/requireMethod.js'
+import { HttpError } from '../middleware/errorHandler.js'
+import { lockAccount } from '../lib/accountLock.js'
+import { isCodeRefusal } from '../lib/twilioErrors.js'
+import { ALREADY_HAS_PHONE, CODE_WRONG, PHONE_TAKEN } from '../lib/authCopy.js'
 import { env } from '../env.js'
+import { isUniqueViolation, perIpLimiter } from './emailAuth.js'
 
 export const authRouter = Router()
 
@@ -25,6 +31,8 @@ const OTP_COOLDOWN_MS = 30_000
 
 const otpStartLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false })
 const otpCheckLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false })
+// Each attempt that gets past the refusals costs a Twilio code check, as at /otp/check.
+const addPhoneLimiter = perIpLimiter(15 * 60 * 1000, 20)
 
 authRouter.post('/otp/start', requireMethod('phone'), otpStartLimiter, async (req, res) => {
   const { phone } = otpStartSchema.parse(req.body)
@@ -101,6 +109,47 @@ authRouter.post('/dev-login', async (req, res) => {
     create: { phone: testUser.phone, name: testUser.name },
   })
   await startSession(res, user)
+})
+
+// A phone number on an account that has none: an email account. The code comes
+// from /otp/start as at sign-in. Attaching a number counts as confirming: it
+// clears the confirm-by date, so the purge never takes the account, while the
+// email itself stays unconfirmed.
+authRouter.post('/me/phone', requireMethod('phone'), addPhoneLimiter, requireAuth, async (req, res) => {
+  const { phone, code } = otpCheckSchema.parse(req.body)
+
+  // Both before Twilio, so a refusal spends no code check and needs no Twilio
+  // to test. The lock and the unique index below are what decide a race.
+  const [account, holder] = await Promise.all([
+    prisma.user.findUnique({ where: { id: req.user!.sub }, select: { phone: true } }),
+    prisma.user.findUnique({ where: { phone }, select: { id: true } }),
+  ])
+  if (!account) throw new HttpError(404, 'User not found')
+  if (account.phone) throw new HttpError(409, ALREADY_HAS_PHONE)
+  if (holder) throw new HttpError(409, PHONE_TAKEN)
+
+  const approved = await checkVerification(phone, code).then(
+    (check) => check.status === 'approved',
+    (err: unknown) => {
+      if (isCodeRefusal(err)) return false
+      throw err
+    },
+  )
+  if (!approved) throw new HttpError(400, CODE_WRONG)
+
+  let user: User
+  try {
+    user = await prisma.$transaction(async (tx) => {
+      const account = await lockAccount(tx, req.user!.sub)
+      if (!account) throw new HttpError(404, 'User not found')
+      if (account.phone) throw new HttpError(409, ALREADY_HAS_PHONE)
+      return tx.user.update({ where: { id: account.id }, data: { phone, confirmBy: null } })
+    })
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new HttpError(409, PHONE_TAKEN)
+    throw err
+  }
+  res.json({ user: serializeUser(user) })
 })
 
 authRouter.get('/me', requireAuth, async (req, res) => {

@@ -24,6 +24,7 @@ const SECTIONS = [
   './auth/methods.js',
   './auth/email.js',
   './auth/password.js',
+  './auth/addMethod.js',
 ]
 
 async function run() {
