@@ -1,7 +1,7 @@
 ---
 title: "Client: photo control, crop, \"This is me\", access panel marks"
 spec: docs/specs/person-photos.md
-status: open
+status: done
 blocked_by: [05, 06]
 ---
 

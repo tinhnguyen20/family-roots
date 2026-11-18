@@ -16,3 +16,11 @@ Spec sections: "Documents to bring up to date as part of this work" and "Running
 - Run the full unit suites on both sides, the type checks, lint, and the chromium + mobile
   Playwright projects. Compare against the baseline taken before ticket 01 (the merge
   commit message records it) and report any new failure.
+
+## Found while building ticket 07
+
+- Not covered by a browser test: the 409 "someone else has just said this is them" sentence (the
+  harness cannot make a 409 on a person it still offers), and the crop closing when its person is
+  removed (it closes because the entry unmounts). Story 3, the iPhone picker handing over a JPEG
+  rather than HEIC, needs checking on a device. Record all three under the spec's "Not checked".
+- The full chromium + mobile run after ticket 07 merged: 55 passed, 2 skipped, 0 failed.
