@@ -10,7 +10,7 @@
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mayWritePerson } from '../src/lib/personWritePolicy.js'
+import { mayUploadPhoto, mayWritePerson } from '../src/lib/personWritePolicy.js'
 import type { AccessRole } from '../src/lib/memberPolicy.js'
 
 const PATCHES = {
@@ -54,5 +54,22 @@ describe('the person-write policy', () => {
         assert.equal(mayWritePerson({ role, ownPerson, fields: [...PATCHES[patch]] }), allowed)
       })
     }
+  }
+})
+
+// The upload is not tied to a person yet, so it only asks whether the caller could
+// put a photo on anyone at all; the attach step above is where "only your own" holds.
+describe('who may upload a photo', () => {
+  for (const role of MAY_EDIT_PEOPLE) {
+    it(`lets ${role} upload, with or without a person`, () => {
+      assert.equal(mayUploadPhoto({ role, hasPerson: true }), true)
+      assert.equal(mayUploadPhoto({ role, hasPerson: false }), true)
+    })
+  }
+  for (const role of MAY_NOT) {
+    it(`lets ${role} upload only once they have said which person they are`, () => {
+      assert.equal(mayUploadPhoto({ role, hasPerson: true }), true)
+      assert.equal(mayUploadPhoto({ role, hasPerson: false }), false)
+    })
   }
 })

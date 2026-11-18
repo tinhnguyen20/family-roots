@@ -14,3 +14,13 @@ export function mayWritePerson(input: { role: AccessRole; ownPerson: boolean; fi
   if (atLeast(input.role, 'EDITOR')) return true
   return input.ownPerson && input.fields.length === 1 && input.fields[0] === 'photoUrl'
 }
+
+/**
+ * Who may upload a photo to a tree. An upload is not tied to a person yet, so this
+ * only asks whether the caller could put a photo on anyone; attaching it, through
+ * mayWritePerson, is where "only your own" holds. Editors and above may; below that,
+ * only a member who has said which person they are.
+ */
+export function mayUploadPhoto(input: { role: AccessRole; hasPerson: boolean }): boolean {
+  return atLeast(input.role, 'EDITOR') || input.hasPerson
+}
