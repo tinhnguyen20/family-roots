@@ -46,6 +46,10 @@ export const PERMISSIONS = [
   'leaveTree',
   /** Destroy the whole tree — everyone in it, every relationship, for every member. */
   'deleteTree',
+  /** Say which person in the tree is you ("This is me"), move that mark, or take it back. */
+  'markSelf',
+  /** Add, change and remove the photo on your own person, and nothing else on them. */
+  'editOwnPhoto',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]
@@ -64,7 +68,7 @@ export interface RoleDefinition {
 
 // Written as a ladder because today's roles are one: each rung names what it
 // adds. A role that is not on the ladder just spells its own array instead.
-const VIEWER = ['viewTree', 'leaveTree'] as const
+const VIEWER = ['viewTree', 'leaveTree', 'markSelf', 'editOwnPhoto'] as const
 const COMMENTER = [...VIEWER, 'comment'] as const
 const EDITOR = [...COMMENTER, 'editPerson', 'editRelationships', 'renameTree', 'invite'] as const
 const ADMIN = [...EDITOR, 'manageMembers'] as const
@@ -103,6 +107,17 @@ export const DEFAULT_ROLE: Role = 'viewer'
 
 export function can(role: Role, permission: Permission): boolean {
   return (ROLES[role].permissions as readonly string[]).includes(permission)
+}
+
+/**
+ * May this member change this person's photo? Yes if they may edit people at
+ * all, or if they may edit their own photo and this is the person they marked
+ * as themselves (`myPersonId`, null when they have marked nobody). The entry
+ * asks it before offering the photo control, and the session before it writes.
+ */
+export function mayChangePhoto(role: Role, personId: string, myPersonId: string | null): boolean {
+  if (can(role, 'editPerson')) return true
+  return can(role, 'editOwnPhoto') && myPersonId !== null && personId === myPersonId
 }
 
 /**
