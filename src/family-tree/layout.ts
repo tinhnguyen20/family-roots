@@ -58,8 +58,11 @@ import { NODE_H, NODE_W } from './types'
 /** Exported so ./generationGuides can match its grid to the gap this actually produces. */
 export const RANK_SEP = 55
 
-/** Between two people in one household. Wide enough for their marker and a visible line either side. */
-const PARTNER_GAP = 50
+/**
+ * Between two people in one household. Wide enough for their marker and a visible line either side.
+ * Exported so ./familyView draws grandparents it brings into view a couple apart the way this does.
+ */
+export const PARTNER_GAP = 50
 /** Between two siblings who have no children of their own. */
 const SIBLING_GAP = 40
 /** Between two strips when either holds a family, so cousins read as two groups rather than one row. */
