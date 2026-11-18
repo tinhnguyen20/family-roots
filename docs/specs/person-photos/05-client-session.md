@@ -39,3 +39,11 @@ upload and mark, each able to fail).
   any update that carries the field. Add a test for it.
 - `PUT /me` checks Postgres, so marking a person added moments ago can get a 400 until the WAL
   drain has written them (about 100 ms). Report it as the generic failure; there is no need to retry.
+
+## Found while building ticket 04
+
+- `src/family-tree/photoCheck.ts` words every failure through `photoFailureSentence(err, attempt)`.
+  For that to work, `ApiError` must carry `code` (from a 400 body) *and* `retryAfterSeconds` (from
+  a 429 or 503 body). Read both from the JSON body, never from headers.
+- `permissions.ts` has `mayChangePhoto(role, personId, myPersonId)`, and `photoAddress.ts` has
+  `photoAddressFor(value, treeId)`. Use these and nothing else to decide.

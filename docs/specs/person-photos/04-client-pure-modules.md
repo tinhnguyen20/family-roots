@@ -1,7 +1,7 @@
 ---
 title: "Client pure modules: permissions, file check, address"
 spec: docs/specs/person-photos.md
-status: open
+status: done
 blocked_by: []
 ---
 
