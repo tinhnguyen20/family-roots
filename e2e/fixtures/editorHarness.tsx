@@ -640,8 +640,7 @@ function Harness() {
     loading: false,
     error,
     treeGone: GONE ? 'deleted' : null,
-    myPersonId,
-    takenPersonIds: TAKEN,
+    marks: { mine: myPersonId, taken: TAKEN },
   }
 
   const noop = () => {}

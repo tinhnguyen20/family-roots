@@ -1518,7 +1518,7 @@ button.ft-link-button {
   pointer-events: none;
 }
 
-.ft-node-avatar {
+.ft-node-portrait {
   width: 30px;
   height: 30px;
   flex: none;
@@ -2718,7 +2718,7 @@ button.ft-link-button {
   color: var(--ft-ink-soft);
 }
 
-.ft-member-avatar {
+.ft-member-portrait {
   width: 24px;
   height: 24px;
   flex: none;

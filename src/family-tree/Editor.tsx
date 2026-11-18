@@ -477,7 +477,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // person: an editor on anyone, anyone else on themselves alone.
   const { setPhotoFromPicture, removePhoto, markSelf } = ft
   const entryPhoto: EntryPhoto | null = sel && {
-    mayChange: !state.treeGone && state.role !== null && mayChangePhoto(state.role, sel.id, state.myPersonId),
+    mayChange: !state.treeGone && state.role !== null && mayChangePhoto(state.role, sel.id, state.marks.mine),
     onSet: (picture) => setPhotoFromPicture(sel.id, picture),
     onRemove: () => removePhoto(sel.id),
     onCropChange: setCropOpen,
@@ -485,8 +485,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
   const entrySelfMark = sel && {
     offer: selfMarkOffer({
       personId: sel.id,
-      myPersonId: state.myPersonId,
-      takenPersonIds: state.takenPersonIds,
+      marks: state.marks,
       mayMark: can('markSelf'),
     }),
     onMark: (mine: boolean) => markSelf(mine ? sel.id : null),
@@ -1199,7 +1198,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
           }}
         >
           <PortraitSlot
-            className="ft-member-avatar"
+            className="ft-member-portrait"
             photoUrl={m.photoUrl}
             treeId={state.treeId}
             name={m.name}

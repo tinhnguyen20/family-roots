@@ -18,7 +18,7 @@ import { GIF, lastPhotoMiddle, pictureBytes } from './fixtures/pictures'
  */
 
 const node = (page: Page, name: string) => page.locator('.react-flow__node', { hasText: name }).first()
-const boxSlot = (page: Page, name: string) => node(page, name).locator('.ft-node-avatar')
+const boxSlot = (page: Page, name: string) => node(page, name).locator('.ft-node-portrait')
 const entrySlot = (page: Page) => page.locator('.ft-edit-panel .ft-edit-photo')
 
 /** An 8×8 JPEG, made by the browser itself so nothing is read from disk. */

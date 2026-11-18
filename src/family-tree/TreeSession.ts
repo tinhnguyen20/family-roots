@@ -11,7 +11,7 @@ import {
   type UnionKind,
   type UnionPatch,
 } from './relations'
-import { NODE_H, NODE_W, type EdgeKind, type PersonNode, type RelationEdge } from './types'
+import { NODE_H, NODE_W, NO_MARKS, type EdgeKind, type Marks, type PersonNode, type RelationEdge } from './types'
 
 /**
  * TreeSession owns the Tree graph and is the only thing that writes it.
@@ -94,10 +94,8 @@ export interface TreeSnapshot {
   gone: boolean
   /** Why: the tree was deleted, or this person was removed from it. Null while it is still here. */
   goneReason: GoneReason | null
-  /** The person this member has marked as themselves ("This is me"), or null. */
-  myPersonId: string | null
-  /** People other members have marked. Who marked them is never known here. */
-  takenPersonIds: string[]
+  /** Who is marked as whom, as far as this member may know. */
+  marks: Marks
 }
 
 export type GoneReason = 'deleted' | 'removed'
@@ -108,10 +106,7 @@ export interface TreeTransport {
     nodes: PersonNode[]
     edges: RelationEdge[]
     role: Role
-    /** The person this member has marked as themselves, or null. */
-    myPersonId: string | null
-    /** People other members have marked, without saying who marked them. */
-    takenPersonIds: string[]
+    marks: Marks
   }>
   createPerson(patch: PersonPatch): Promise<PersonNode>
   updatePerson(personId: string, patch: PersonPatch): Promise<void>
@@ -198,8 +193,7 @@ const EMPTY_SNAPSHOT: TreeSnapshot = {
   canUndo: false,
   gone: false,
   goneReason: null,
-  myPersonId: null,
-  takenPersonIds: [],
+  marks: NO_MARKS,
 }
 
 export class TreeSession {
@@ -218,8 +212,7 @@ export class TreeSession {
     // against, and the server stays the only enforcement until it does.
     role: null as Role | null,
     // Membership data read with the role, never tree content: no event, no undo.
-    myPersonId: null as string | null,
-    takenPersonIds: [] as string[],
+    marks: NO_MARKS as Marks,
   }
 
   private pending = new Map<number, PendingOp>()
@@ -279,8 +272,7 @@ export class TreeSession {
         edges: new Map(detail.edges.map((e) => [e.id, e])),
         name: detail.name,
         role: detail.role,
-        myPersonId: detail.myPersonId,
-        takenPersonIds: detail.takenPersonIds,
+        marks: detail.marks,
       }
       this.status = 'ready'
     } catch {
@@ -309,9 +301,13 @@ export class TreeSession {
    */
   private forgetMarksOfRemoved(): void {
     const persons = this.remote.persons
-    if (this.remote.myPersonId !== null && !persons.has(this.remote.myPersonId)) this.remote.myPersonId = null
-    if (this.remote.takenPersonIds.some((id) => !persons.has(id))) {
-      this.remote.takenPersonIds = this.remote.takenPersonIds.filter((id) => persons.has(id))
+    const { mine, taken } = this.remote.marks
+    const mineGone = mine !== null && !persons.has(mine)
+    const takenGone = taken.some((id) => !persons.has(id))
+    if (!mineGone && !takenGone) return
+    this.remote.marks = {
+      mine: mineGone ? null : mine,
+      taken: takenGone ? taken.filter((id) => persons.has(id)) : taken,
     }
   }
 
@@ -368,7 +364,7 @@ export class TreeSession {
     try {
       const marked = await this.transport.markSelf(personId)
       if (this.disposed) return 'failed'
-      this.remote.myPersonId = marked
+      this.remote.marks = { ...this.remote.marks, mine: marked }
       this.changed()
       return 'ok'
     } catch (err) {
@@ -465,7 +461,7 @@ export class TreeSession {
     const role = this.remote.role
     // A photo is decided by who this member is as well as by their role, and
     // neither is known before the load: nothing offers one until then.
-    if (command.kind === 'setPhoto') return role !== null && mayChangePhoto(role, command.personId, this.remote.myPersonId)
+    if (command.kind === 'setPhoto') return role !== null && mayChangePhoto(role, command.personId, this.remote.marks.mine)
     return role === null || can(role, PERMISSION_FOR[command.kind])
   }
 
@@ -1127,8 +1123,7 @@ export class TreeSession {
       canUndo: this.history.length > 0,
       gone: this.gone,
       goneReason: this.goneReason,
-      myPersonId: this.remote.myPersonId,
-      takenPersonIds: this.remote.takenPersonIds,
+      marks: this.remote.marks,
     }
   }
 

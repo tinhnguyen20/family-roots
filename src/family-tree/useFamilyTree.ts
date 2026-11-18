@@ -112,8 +112,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       loading: snap.status === 'loading',
       error: snap.error,
       treeGone: snap.goneReason,
-      myPersonId: snap.myPersonId,
-      takenPersonIds: snap.takenPersonIds,
+      marks: snap.marks,
     }),
     [ui, snap],
   )

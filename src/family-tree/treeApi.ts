@@ -2,7 +2,7 @@ import { apiFetch } from '../auth/api'
 import { roleFromWire, wireOf, type Role, type WireRole } from './permissions'
 import { normalizePerson, type RawPerson } from './person'
 import { normalizeEdge, type NewEdge, type UnionPatch } from './relations'
-import type { EdgeKind, PersonNode, RelationEdge } from './types'
+import type { EdgeKind, Marks, PersonNode, RelationEdge } from './types'
 
 /** SPOUSE is what rows written before unions existed say; the server still sends it. */
 type BackendEdgeKind = 'UNION' | 'PARENT' | 'SPOUSE'
@@ -52,10 +52,7 @@ export interface TreeDetail {
   nodes: PersonNode[]
   edges: RelationEdge[]
   myRole: Role
-  /** The person this member has marked as themselves, or null. */
-  myPersonId: string | null
-  /** People other members have marked, with no accounts attached. */
-  takenPersonIds: string[]
+  marks: Marks
   members: TreeMemberDTO[]
 }
 
@@ -105,9 +102,9 @@ export async function getTree(treeId: string): Promise<TreeDetail> {
     nodes: t.persons.map(toPersonNode),
     edges: t.edges.map(toRelationEdge),
     myRole: roleFromWire(t.myRole),
-    // Absent from a server older than marks: nobody has marked anybody there.
-    myPersonId: t.myPersonId ?? null,
-    takenPersonIds: t.takenPersonIds ?? [],
+    // The wire's myPersonId and takenPersonIds, absent from a server older than
+    // marks: nobody has marked anybody there.
+    marks: { mine: t.myPersonId ?? null, taken: t.takenPersonIds ?? [] },
     members: t.members,
   }
 }

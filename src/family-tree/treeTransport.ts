@@ -23,8 +23,7 @@ export function httpTreeTransport(treeId: string): TreeTransport {
         nodes: detail.nodes,
         edges: detail.edges,
         role: detail.myRole,
-        myPersonId: detail.myPersonId,
-        takenPersonIds: detail.takenPersonIds,
+        marks: detail.marks,
       }
     },
     createPerson: (patch) => createPerson(treeId, patch),

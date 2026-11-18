@@ -181,7 +181,7 @@ export function PersonNode({ data }: NodeProps & { data: PersonNodeFlowData }) {
 
       {selected && <div className="ft-node-selected-ring" />}
       {/* Display only: a press on the photo is a press on the person. */}
-      <Portrait className="ft-node-avatar" src={photo} name={node.name} />
+      <Portrait className="ft-node-portrait" src={photo} name={node.name} />
       <div className="ft-node-text">
         {/* Two lines, so a full name fits where one line would have trailed off
             into an ellipsis. The title carries the whole thing for the rare name

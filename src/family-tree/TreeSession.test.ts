@@ -99,8 +99,7 @@ function fakeTransport(
         nodes: tree.nodes.map((n) => ({ ...n })),
         edges: tree.edges.map((e) => ({ ...e })),
         role: tree.role,
-        myPersonId: tree.me,
-        takenPersonIds: [...tree.taken],
+        marks: { mine: tree.me, taken: [...tree.taken] },
       })
     },
     createPerson: (patch) => {
@@ -1765,8 +1764,8 @@ test('the member’s person and the people others have marked come off the load'
   const fake = fakeTransport({ nodes: [person('ann'), person('bob'), person('cara')], me: 'ann', taken: ['bob'] })
   const session = await loadedSession(fake)
 
-  assert.equal(session.snapshot().myPersonId, 'ann')
-  assert.deepEqual(session.snapshot().takenPersonIds, ['bob'])
+  assert.equal(session.snapshot().marks.mine, 'ann')
+  assert.deepEqual(session.snapshot().marks.taken, ['bob'])
 })
 
 test('a mark is moved, then cleared, and neither is a step undo takes back', async () => {
@@ -1774,10 +1773,10 @@ test('a mark is moved, then cleared, and neither is a step undo takes back', asy
   const session = await loadedSession(fake)
 
   assert.equal(await session.markSelf('bob'), 'ok')
-  assert.equal(session.snapshot().myPersonId, 'bob')
+  assert.equal(session.snapshot().marks.mine, 'bob')
 
   assert.equal(await session.markSelf(null), 'ok')
-  assert.equal(session.snapshot().myPersonId, null)
+  assert.equal(session.snapshot().marks.mine, null)
 
   assert.deepEqual(
     fake.calls.filter((c) => c.method === 'markSelf').map((c) => c.args[0]),
@@ -1804,7 +1803,7 @@ test('a person someone else has just marked is reported as taken, and nothing ch
   fake.failNextCallTo('markSelf', refusal(409))
   assert.equal(await session.markSelf('bob'), 'taken')
 
-  assert.equal(session.snapshot().myPersonId, 'ann')
+  assert.equal(session.snapshot().marks.mine, 'ann')
   assert.equal(session.snapshot().error, 'someone else has just said this is them')
 })
 
@@ -1816,7 +1815,7 @@ test('a mark the server would not make is reported as failed', async () => {
   fake.failNextCallTo('markSelf', refusal(400))
   assert.equal(await session.markSelf('ann'), 'failed')
 
-  assert.equal(session.snapshot().myPersonId, null)
+  assert.equal(session.snapshot().marks.mine, null)
   assert.notEqual(session.snapshot().error, null)
 })
 
@@ -1825,11 +1824,11 @@ test('the member’s person is cleared when they remove that person', async () =
   const session = await loadedSession(fake)
 
   await session.apply({ kind: 'removePerson', personId: 'ann' })
-  assert.equal(session.snapshot().myPersonId, null)
+  assert.equal(session.snapshot().marks.mine, null)
 
   // Undo brings the person back without the mark: it was the member's, and it went.
   await session.undo()
-  assert.equal(session.snapshot().myPersonId, null)
+  assert.equal(session.snapshot().marks.mine, null)
 })
 
 test('the member’s person is cleared when a collaborator removes that person', async () => {
@@ -1837,10 +1836,10 @@ test('the member’s person is cleared when a collaborator removes that person',
   const session = await loadedSession(fake)
 
   session.reconcile({ nodes: [person('bob')] })
-  assert.equal(session.snapshot().myPersonId, null)
+  assert.equal(session.snapshot().marks.mine, null)
 
   session.reconcile({ nodes: [] })
-  assert.deepEqual(session.snapshot().takenPersonIds, [], 'a removed person is still reported as marked')
+  assert.deepEqual(session.snapshot().marks.taken, [], 'a removed person is still reported as marked')
 })
 
 test('a person restored by undo keeps their photo', async () => {

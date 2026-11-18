@@ -13,21 +13,20 @@
  * Plain TypeScript: no React.
  */
 
+import type { Marks } from './types'
+
 export type SelfMarkOffer = 'this-is-me' | 'this-is-you' | 'nothing'
 
 export interface SelfMarkQuestion {
   personId: string
-  /** The person this member has marked, or null. */
-  myPersonId: string | null
-  /** The people other members have marked, without saying by whom. */
-  takenPersonIds: readonly string[]
+  marks: Marks
   /** Whether the member's role holds `markSelf` (./permissions). Every role does today. */
   mayMark?: boolean
 }
 
-export function selfMarkOffer({ personId, myPersonId, takenPersonIds, mayMark = true }: SelfMarkQuestion): SelfMarkOffer {
+export function selfMarkOffer({ personId, marks, mayMark = true }: SelfMarkQuestion): SelfMarkOffer {
   if (!mayMark) return 'nothing'
-  if (personId === myPersonId) return 'this-is-you'
-  if (takenPersonIds.includes(personId)) return 'nothing'
+  if (personId === marks.mine) return 'this-is-you'
+  if (marks.taken.includes(personId)) return 'nothing'
   return 'this-is-me'
 }

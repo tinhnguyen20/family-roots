@@ -4,7 +4,7 @@ import { env } from '../env.js'
 import { requireTreeRole } from '../lib/roles.js'
 import { mayUploadPhoto } from '../lib/personWritePolicy.js'
 import { HttpError } from '../middleware/errorHandler.js'
-import type { IntakeLimits, IntakeRefusal } from '../photos/intake.js'
+import type { IntakeLimits } from '../photos/intake.js'
 import { keepPhoto, PhotoQuotaRefused, type PhotoQuota } from '../photos/store.js'
 import { prismaPhotoStore } from '../photos/prismaPhotoStore.js'
 import { createIntakeSlots } from '../photos/intakeSlots.js'
@@ -41,14 +41,10 @@ const TREE_FULL = 'This tree has as many photos as it can hold'
 
 const intakeSlots = createIntakeSlots(env.photoIntakeSlots)
 
-const REFUSAL_MESSAGES: Record<IntakeRefusal, string> = {
-  'not-jpeg-or-png': 'That file is not a JPEG or PNG picture',
-  'type-mismatch': 'That file is not the kind of picture it says it is',
-  'too-many-bytes': 'That picture is too large',
-  'too-many-pixels': 'That picture has too many pixels',
-  'too-small': 'That picture is too small',
-  unreadable: 'That picture could not be read',
-}
+// The client words every refusal from its code (src/family-tree/photoCheck.ts),
+// so the sentences live there alone. `error` is only for someone reading the
+// response by hand.
+const REFUSED = 'That picture was refused'
 
 // Raw bytes, never a form: no filename, no field name, no form parser. The cap is
 // enforced while the bytes arrive. Compressed bodies are refused rather than
@@ -129,7 +125,7 @@ photosRouter.post('/', async (req: Request<{ id: string }>, res) => {
     release()
   }
 
-  if (!kept.ok) return res.status(400).json({ error: REFUSAL_MESSAGES[kept.code], code: kept.code })
+  if (!kept.ok) return res.status(400).json({ error: REFUSED, code: kept.code })
   res.status(201).json({ address: kept.address })
 })
 

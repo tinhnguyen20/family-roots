@@ -198,7 +198,7 @@ export function SearchPanel({
               onClick={() => onPick(row.id)}
             >
               <PortraitSlot
-                className="ft-member-avatar"
+                className="ft-member-portrait"
                 photoUrl={row.photoUrl}
                 treeId={treeId}
                 name={row.name}
