@@ -52,6 +52,10 @@ export interface TreeDetail {
   nodes: PersonNode[]
   edges: RelationEdge[]
   myRole: Role
+  /** The person this member has marked as themselves, or null. */
+  myPersonId: string | null
+  /** People other members have marked, with no accounts attached. */
+  takenPersonIds: string[]
   members: TreeMemberDTO[]
 }
 
@@ -92,6 +96,8 @@ export async function getTree(treeId: string): Promise<TreeDetail> {
     edges: EdgeDTO[]
     members: TreeMemberDTO[]
     myRole: WireRole
+    myPersonId?: string | null
+    takenPersonIds?: string[]
   }>(`/trees/${treeId}`)
   return {
     id: t.id,
@@ -99,8 +105,33 @@ export async function getTree(treeId: string): Promise<TreeDetail> {
     nodes: t.persons.map(toPersonNode),
     edges: t.edges.map(toRelationEdge),
     myRole: roleFromWire(t.myRole),
+    // Absent from a server older than marks: nobody has marked anybody there.
+    myPersonId: t.myPersonId ?? null,
+    takenPersonIds: t.takenPersonIds ?? [],
     members: t.members,
   }
+}
+
+/**
+ * Store a picture in this tree: its raw bytes, typed by the Blob (image/jpeg or
+ * image/png), never a form. Resolves with the photo address the server minted.
+ */
+export async function uploadPhoto(treeId: string, picture: Blob): Promise<string> {
+  const { address } = await apiFetch<{ address: string }>(`/trees/${treeId}/photos`, {
+    method: 'POST',
+    body: picture,
+    headers: { 'Content-Type': picture.type },
+  })
+  return address
+}
+
+/** Mark a person as this member ("This is me"), or nobody. Resolves with the person now marked. */
+export async function markSelf(treeId: string, personId: string | null): Promise<string | null> {
+  const marked = await apiFetch<{ personId: string | null }>(`/trees/${treeId}/me`, {
+    method: 'PUT',
+    body: JSON.stringify({ personId }),
+  })
+  return marked.personId
 }
 
 export function updateTreeName(treeId: string, name: string): Promise<void> {

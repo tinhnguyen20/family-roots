@@ -59,7 +59,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
 
   const rootRef = useRef<HTMLDivElement | null>(null)
 
-  const session = useMemo(() => new TreeSession(httpTreeTransport(ui.treeId)), [ui.treeId])
+  const session = useMemo(() => new TreeSession(httpTreeTransport(ui.treeId), { treeId: ui.treeId }), [ui.treeId])
   const snap = useSyncExternalStore(session.subscribe, session.snapshot)
 
   /**
@@ -112,6 +112,8 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       loading: snap.status === 'loading',
       error: snap.error,
       treeGone: snap.goneReason,
+      myPersonId: snap.myPersonId,
+      takenPersonIds: snap.takenPersonIds,
     }),
     [ui, snap],
   )
@@ -286,6 +288,19 @@ export function useFamilyTree(startRoute: Route = 'landing') {
   )
   const undo = useCallback(() => void session.undo(), [session])
 
+  /**
+   * Upload a cropped picture and make it this person's photo. Answers whether it
+   * worked, so the crop can stay open on a failure; `state.error` says why.
+   */
+  const setPhotoFromPicture = useCallback(
+    (personId: string, picture: Blob) => session.setPhotoFromPicture(personId, picture),
+    [session],
+  )
+  /** At once, with no confirmation: undo puts it back. */
+  const removePhoto = useCallback((personId: string) => session.removePhoto(personId), [session])
+  /** "This is me" on a person, or "This isn't me" with null. Not a step undo takes back. */
+  const markSelf = useCallback((personId: string | null) => session.markSelf(personId), [session])
+
   // ── Tree lifecycle & sharing ────────────────────────────────────
 
   /**
@@ -418,6 +433,9 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     removeNode,
     moveNode,
     updateNode,
+    setPhotoFromPicture,
+    removePhoto,
+    markSelf,
     setUnionKind,
     addUnionWith,
     removeUnion,
