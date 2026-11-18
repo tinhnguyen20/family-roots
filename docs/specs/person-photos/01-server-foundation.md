@@ -1,7 +1,7 @@
 ---
 title: "Server foundation: schema, photo store, photo intake"
 spec: docs/specs/person-photos.md
-status: open
+status: done
 blocked_by: []
 ---
 
