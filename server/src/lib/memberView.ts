@@ -27,3 +27,12 @@ export function membersAsSeenBy(members: MemberRow[], viewerId: string) {
     ...(m.userId === viewerId ? { phone: m.user.phone } : {}),
   }))
 }
+
+/**
+ * The people other members have marked as themselves, so a tree can stop
+ * offering them. Bare person ids: which account marked which person is kept
+ * between that member and the admins (docs/specs/person-photos.md, "The mark").
+ */
+export function peopleMarkedByOthers(members: { userId: string; personId: string | null }[], viewerId: string): string[] {
+  return members.flatMap((m) => (m.userId !== viewerId && m.personId ? [m.personId] : []))
+}

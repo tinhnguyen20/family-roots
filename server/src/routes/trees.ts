@@ -4,7 +4,8 @@ import { Prisma, type TreeInvite } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { requireAuth } from '../middleware/auth.js'
 import { findMembership, requireTreeRole } from '../lib/roles.js'
-import { membersAsSeenBy } from '../lib/memberView.js'
+import { membersAsSeenBy, peopleMarkedByOthers } from '../lib/memberView.js'
+import { mayWritePerson } from '../lib/personWritePolicy.js'
 import {
   assertCanChangeRole,
   assertCanGrant,
@@ -22,6 +23,8 @@ import {
   createInviteSchema,
   createPersonSchema,
   createTreeSchema,
+  markSelfSchema,
+  parsePhotoAddress,
   positionsSchema,
   updateEdgeSchema,
   updateMemberSchema,
@@ -71,6 +74,24 @@ async function personBelongsToTree(treeId: string, personId: string): Promise<bo
   return (await prisma.person.count({ where: { id: personId, treeId } })) > 0
 }
 
+// The half of the photo field rule that needs the database: the schema has
+// already held the value to '' or an address, and this holds the address to a
+// photo that exists in this same tree. Create needs it as much as update does:
+// undoing a removal re-creates the person with the photo they had.
+async function assertPhotoInTree(treeId: string, photoUrl: string | undefined): Promise<void> {
+  if (!photoUrl) return
+  const address = parsePhotoAddress(photoUrl)
+  const found =
+    address !== null &&
+    address.treeId === treeId &&
+    (await prisma.photo.count({ where: { id: address.photoId, treeId } })) > 0
+  if (!found) throw new HttpError(400, 'That photo is not in this tree')
+}
+
+function isPrismaError(err: unknown, code: string): boolean {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === code
+}
+
 treesRouter.get('/', async (req, res) => {
   const memberships = await prisma.treeMember.findMany({
     where: { userId: req.user!.sub },
@@ -89,17 +110,14 @@ treesRouter.get('/', async (req, res) => {
 
 treesRouter.post('/', async (req, res) => {
   const { name } = createTreeSchema.parse(req.body)
+  // The person a tree starts with is its creator, so they are marked as it in
+  // the same transaction: nobody has to say "This is me" in a tree they made.
   const tree = await prisma.$transaction(async (tx) => {
-    const created = await tx.familyTree.create({
-      data: {
-        name,
-        ownerId: req.user!.sub,
-        members: { create: { userId: req.user!.sub, role: 'ADMIN' } },
-      },
-    })
-    await tx.person.create({
+    const created = await tx.familyTree.create({ data: { name, ownerId: req.user!.sub } })
+    const person = await tx.person.create({
       data: { name: 'Your Name', birth: '', death: '', notes: '', photoUrl: '', sex: '', x: 100, y: 100, treeId: created.id },
     })
+    await tx.treeMember.create({ data: { treeId: created.id, userId: req.user!.sub, role: 'ADMIN', personId: person.id } })
     return created
   })
   res.status(201).json({ id: tree.id, name: tree.name, role: 'OWNER' as const, updatedAt: tree.updatedAt })
@@ -108,7 +126,14 @@ treesRouter.post('/', async (req, res) => {
 treesRouter.get('/:id', async (req, res) => {
   const membership = await requireTreeRole(req.params.id, req.user!.sub, 'VIEWER')
   const tree = await loadFullTree(req.params.id)
-  res.json({ ...serializeTree(tree, req.user!.sub), myRole: membership.role })
+  res.json({
+    ...serializeTree(tree, req.user!.sub),
+    myRole: membership.role,
+    // The caller's own mark, and the bare people others have marked: never
+    // which account marked which person.
+    myPersonId: membership.personId,
+    takenPersonIds: peopleMarkedByOthers(tree.members, req.user!.sub),
+  })
 })
 
 treesRouter.patch('/:id', async (req, res) => {
@@ -132,6 +157,7 @@ treesRouter.delete('/:id', async (req, res) => {
 treesRouter.post('/:id/persons', async (req, res) => {
   await requireTreeRole(req.params.id, req.user!.sub, 'EDITOR')
   const data = createPersonSchema.parse(req.body ?? {})
+  await assertPhotoInTree(req.params.id, data.photoUrl)
   const person = { id: nanoid(), ...data }
 
   await emitTreeEvent(req.params.id, req.user!.sub, { kind: 'PERSON_CREATE', person })
@@ -150,9 +176,17 @@ treesRouter.patch('/:id/persons/positions', async (req, res) => {
   res.status(202).json({ queued: true })
 })
 
+// Any member reaches this route; the person-write policy decides the rest. An
+// editor writes anything, and a member below that only the photo on the person
+// they marked as themselves. Every other person and edge route stays at editor.
 treesRouter.patch('/:id/persons/:personId', async (req, res) => {
-  await requireTreeRole(req.params.id, req.user!.sub, 'EDITOR')
+  const membership = await requireTreeRole(req.params.id, req.user!.sub, 'VIEWER')
   const patch = updatePersonSchema.parse(req.body)
+  const ownPerson = membership.personId !== null && membership.personId === req.params.personId
+  if (!mayWritePerson({ role: membership.role, ownPerson, fields: Object.keys(patch) })) {
+    throw new HttpError(403, ownPerson ? 'You can change only the photo on yourself' : 'Insufficient permissions for this tree')
+  }
+  await assertPhotoInTree(req.params.id, patch.photoUrl)
 
   await emitTreeEvent(req.params.id, req.user!.sub, {
     kind: 'PERSON_UPDATE',
@@ -365,7 +399,10 @@ treesRouter.get('/:id/members', async (req, res) => {
     where: { id: req.params.id },
     select: {
       ownerId: true,
-      members: { include: { user: { select: { name: true, phone: true } } }, orderBy: { joinedAt: 'asc' } },
+      members: {
+        include: { user: { select: { name: true, phone: true } }, person: { select: { id: true, name: true } } },
+        orderBy: { joinedAt: 'asc' },
+      },
     },
   })
   res.json({
@@ -375,27 +412,69 @@ treesRouter.get('/:id/members', async (req, res) => {
       phoneLast4: m.user.phone?.slice(-4) ?? null,
       role: effectiveRole(m.role, m.userId === tree.ownerId),
       joinedAt: m.joinedAt,
+      // Whom they marked, so an admin can spot a wrong box and clear it.
+      person: m.person,
     })),
   })
 })
 
+// Changes a member's role, clears their mark, or both. Clearing only: the
+// schema refuses any personId but null, since an admin cannot say on someone's
+// behalf which person they are. The owner's role is fixed; their mark is a
+// mark like anyone's.
 treesRouter.patch('/:id/members/:userId', async (req, res) => {
   await requireTreeRole(req.params.id, req.user!.sub, 'ADMIN')
-  const { role } = updateMemberSchema.parse(req.body)
+  const { role, personId } = updateMemberSchema.parse(req.body)
   const target = await findMember(req.params.id, req.params.userId)
-  assertCanChangeRole({ isOwner: target.isOwner })
+  if (role !== undefined) assertCanChangeRole({ isOwner: target.isOwner })
 
   const [membership] = await prisma.$transaction([
-    prisma.treeMember.update({ where: { id: target.id }, data: { role } }),
-    // A link they made can no longer grant more than they now hold.
-    prisma.treeInvite.updateMany({
-      where: { treeId: req.params.id, createdById: target.userId, revokedAt: null, role: { in: rolesAbove(role) } },
-      data: { revokedAt: new Date() },
+    prisma.treeMember.update({
+      where: { id: target.id },
+      data: { ...(role !== undefined ? { role } : {}), ...(personId === null ? { personId: null } : {}) },
     }),
+    // A link they made can no longer grant more than they now hold.
+    ...(role !== undefined
+      ? [
+          prisma.treeInvite.updateMany({
+            where: { treeId: req.params.id, createdById: target.userId, revokedAt: null, role: { in: rolesAbove(role) } },
+            data: { revokedAt: new Date() },
+          }),
+        ]
+      : []),
   ])
   // Nothing to tell their open sockets: no socket can write (ws/clientInput.ts),
-  // and every role may read.
-  res.json({ userId: membership.userId, role: membership.role })
+  // and every role may read. A cleared mark is membership data, not tree
+  // content, so it is not broadcast either; the member learns it on next open.
+  res.json({ userId: membership.userId, role: membership.role, personId: membership.personId })
+})
+
+// "This is me", and "This isn't me" with no person. A mark is membership data:
+// no tree event, nothing in the live document or the event log, no broadcast.
+// The unique index on TreeMember.personId is the rule that one person has one
+// member, so the loser of two marks at once lands on the same 409 as a person
+// who was already taken.
+treesRouter.put('/:id/me', async (req, res) => {
+  const membership = await requireTreeRole(req.params.id, req.user!.sub, 'VIEWER')
+  const { personId } = markSelfSchema.parse(req.body)
+  const notInTree = () => new HttpError(400, 'That person is not in this tree')
+  // Postgres, not the live room: the mark's foreign key needs the row, and a
+  // person added moments ago is in the room ~100 ms before the drain writes it.
+  if (personId !== null && (await prisma.person.count({ where: { id: personId, treeId: req.params.id } })) === 0) {
+    throw notInTree()
+  }
+
+  try {
+    await prisma.treeMember.update({ where: { id: membership.id }, data: { personId } })
+  } catch (err) {
+    if (isPrismaError(err, 'P2002')) throw new HttpError(409, 'someone else has just said this is them')
+    // The person was removed between the check above and the write.
+    if (isPrismaError(err, 'P2003')) throw notInTree()
+    // Their membership went (left, or removed) in the same moment.
+    if (isPrismaError(err, 'P2025')) throw new HttpError(404, 'Tree not found')
+    throw err
+  }
+  res.json({ personId })
 })
 
 // Removing yourself is leaving the tree.

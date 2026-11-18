@@ -77,13 +77,34 @@ const personDateSchema = z
   .string()
   .refine(isPersonDate, 'A date must be YYYY, YYYY-MM, YYYY-MM-DD, --MM or --MM-DD, and a day that exists')
 
+// A person's photo is '' or a photo address: a path relative to the API root
+// naming one stored photo in one tree. Nothing else, so a person can no longer
+// carry a URL that makes every relative's browser call a server of an editor's
+// choosing (docs/specs/person-photos.md, "Closing the existing hole").
+//
+// The client accepts exactly this pattern too (README contract), and refuses to
+// load anything else whatever the server let through before this rule existed.
+// That the address names the tree being written, and a photo that exists in it,
+// is the route's check: it needs the database.
+const PHOTO_ADDRESS = /^\/trees\/([A-Za-z0-9_-]{1,64})\/photos\/([A-Za-z0-9_-]{1,64})$/
+
+/** The tree and photo an address names, or null for '' and for anything that is not one. */
+export function parsePhotoAddress(value: string): { treeId: string; photoId: string } | null {
+  const match = PHOTO_ADDRESS.exec(value)
+  return match ? { treeId: match[1], photoId: match[2] } : null
+}
+
+const photoFieldSchema = z
+  .string()
+  .refine((value) => value === '' || parsePhotoAddress(value) !== null, 'A photo must be empty or a photo address in this tree')
+
 const personFields = {
   name: z.string().trim().min(1).max(200),
   nicknames: z.array(z.string().trim().min(1).max(200)).max(20),
   birth: personDateSchema,
   death: personDateSchema,
   notes: z.string().max(5000),
-  photoUrl: z.string().max(2000),
+  photoUrl: photoFieldSchema,
   // Bounded rather than free text, because the two values mean something to the
   // client — they name a child's maternal and paternal side — and an unknown
   // string would name neither. '' is the recorded answer for "nobody has said".
@@ -178,8 +199,19 @@ export const createInviteSchema = z.object({
   maxUses: z.number().int().positive().max(50).default(10),
 })
 
-export const updateMemberSchema = z.object({
-  role: roleSchema,
+// An admin changes a member's role, clears their mark, or both. Clearing only:
+// an admin cannot say on someone's behalf which person they are.
+export const updateMemberSchema = z
+  .object({
+    role: roleSchema.optional(),
+    personId: z.null().optional(),
+  })
+  .refine((body) => body.role !== undefined || body.personId !== undefined, 'Nothing to change')
+
+// "This is me" names a person; "This isn't me" names none. Person ids are
+// cuids or nanoids, well inside 64 characters.
+export const markSelfSchema = z.object({
+  personId: z.string().min(1).max(64).nullable(),
 })
 
 // Which keys are valid lives in test-users.json, not here; the route looks the
