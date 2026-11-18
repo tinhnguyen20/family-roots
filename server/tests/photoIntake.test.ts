@@ -33,11 +33,34 @@ function noiseBytes(length: number, seed = 1): Buffer {
   return out
 }
 
+/** A JPEG with detail in every block, so cutting it short loses picture data. */
+function noisyJpeg(width: number, height: number) {
+  return sharp(noiseBytes(width * height * 3), { raw: { width, height, channels: 3 } }).jpeg({ quality: 90 }).toBuffer()
+}
+
 /** What the stored picture is, read back from its bytes. */
 const inspect = (bytes: Buffer) => sharp(bytes).metadata()
 
 describe('photo intake', () => {
   describe('accepts', () => {
+    it('a JPEG whose data ends early but is closed properly, which the decoder only warns about', async () => {
+      // "Corrupt JPEG data: premature end of data segment": a warning to libjpeg, not an error.
+      // With failOn 'warning' this was refused. The tail of the picture is filled in.
+      const whole = await noisyJpeg(200, 200)
+      const closedEarly = Buffer.concat([whole.subarray(0, 20000), Buffer.from([0xff, 0xd9])])
+
+      const result = await intakePhoto(closedEarly, 'image/jpeg', LIMITS)
+
+      assert.ok(result.ok)
+      assert.equal((await inspect(result.jpeg)).format, 'jpeg')
+    })
+
+    it('a JPEG with junk after its end marker', async () => {
+      const result = await intakePhoto(Buffer.concat([await noisyJpeg(200, 200), noiseBytes(300)]), 'image/jpeg', LIMITS)
+
+      assert.ok(result.ok)
+    })
+
     it('a plain JPEG, as a JPEG', async () => {
       const result = await intakePhoto(await jpeg(200, 200), 'image/jpeg', LIMITS)
 
@@ -239,6 +262,15 @@ describe('photo intake', () => {
       const half = whole.subarray(0, Math.floor(whole.length / 2))
 
       assert.deepEqual(await intakePhoto(half, 'image/jpeg', LIMITS), { ok: false, code: 'unreadable' })
+    })
+
+    it('a JPEG cut off partway through its picture data', async () => {
+      const whole = await noisyJpeg(200, 200)
+
+      assert.deepEqual(await intakePhoto(whole.subarray(0, Math.floor(whole.length * 0.6)), 'image/jpeg', LIMITS), {
+        ok: false,
+        code: 'unreadable',
+      })
     })
 
     it('a PNG cut off halfway', async () => {

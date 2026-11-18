@@ -14,10 +14,30 @@ export interface NewPhoto {
   jpeg: Buffer
   width: number
   height: number
+  quota?: PhotoQuota
+}
+
+/** The limits an adapter must hold at the moment it keeps a photo, however many arrive at once. */
+export interface PhotoQuota {
+  perUploader: { perWindow: number; windowMs: number }
+  perTree: number
+}
+
+/** A photo was not kept because a limit was reached between the early check and now. */
+export class PhotoQuotaRefused extends Error {
+  constructor(
+    readonly reason: 'uploader' | 'tree',
+    readonly retryAfterSeconds: number,
+  ) {
+    super(`photo quota reached: ${reason}`)
+  }
 }
 
 export interface PhotoStore {
-  /** Keep a photo. Resolves to its new id, which only this tree's address uses. */
+  /**
+   * Keep a photo. Resolves to its new id, which only this tree's address uses. When `quota`
+   * is given, the adapter checks it atomically with the write and throws PhotoQuotaRefused.
+   */
   put(photo: NewPhoto): Promise<string>
   /** A tree's photo, or null when that tree has no photo with this id. */
   get(treeId: string, photoId: string): Promise<Buffer | null>
@@ -39,6 +59,7 @@ export interface PhotoUpload {
   uploaderId: string
   bytes: Uint8Array
   declaredType: string
+  quota?: PhotoQuota
 }
 
 export type KeepResult =
@@ -59,6 +80,7 @@ export async function keepPhoto(
     jpeg: made.jpeg,
     width: made.width,
     height: made.height,
+    quota: upload.quota,
   })
   return { ok: true, photoId, address: photoAddress(upload.treeId, photoId) }
 }

@@ -129,7 +129,7 @@ async function startInstance(port: number): Promise<Instance> {
 }
 
 // ── Test utilities ────────────────────────────────────────────────
-const CLEANUP_PHONES = Array.from({ length: 10 }, (_, i) => `+155599901${10 + i}`)
+const CLEANUP_PHONES = Array.from({ length: 12 }, (_, i) => `+155599901${10 + i}`)
 
 async function createUser(phone: string, name: string) {
   const user = await prisma.user.upsert({ where: { phone }, update: {}, create: { phone, name } })
@@ -229,8 +229,8 @@ async function run() {
     ok(`instances healthy on :${PORT_A} and :${PORT_B}`)
 
     await cleanup([])
-    const [olive, eve, vic, cora, nell, stranger, ivy, rita, ezra] = await Promise.all(
-      ['Olive Owner', 'Eve Editor', 'Vic Viewer', 'Cora Commenter', 'Nell Nobody', 'Stan Stranger', 'Ivy Elsewhere', 'Rita Rapid', 'Ezra Extra'].map(
+    const [olive, eve, vic, cora, nell, stranger, ivy, rita, ezra, burt, bess] = await Promise.all(
+      ['Olive Owner', 'Eve Editor', 'Vic Viewer', 'Cora Commenter', 'Nell Nobody', 'Stan Stranger', 'Ivy Elsewhere', 'Rita Rapid', 'Ezra Extra', 'Burt Burst', 'Bess Burst'].map(
         (name, i) => createUser(CLEANUP_PHONES[i], name),
       ),
     )
@@ -441,6 +441,27 @@ async function run() {
     expect('someone else fills the tree to its ceiling', extra, Array(PHOTOS_PER_TREE - UPLOADS_PER_WINDOW).fill(201))
     expect('one more is 409', (await upload(API_B, R, ezra.token, jpeg)).status, 409)
     expect('…before the body is read: too much is still 409', (await upload(API_A, R, ezra.token, OVERSIZED)).status, 409)
+
+    console.log('\n[12b] The limits hold under a burst…')
+    const { body: burstTree } = await api(API_A, '/trees', burt.token, 'POST', { name: 'ZZ photos burst' })
+    treeIds.push(burstTree.id)
+    const B: string = burstTree.id
+    await join(burt, B, bess, 'EDITOR')
+    const BURST = UPLOADS_PER_WINDOW + 15
+    const burst = await Promise.all(
+      Array.from({ length: BURST }, (_, i) => upload(i % 2 === 0 ? API_A : API_B, B, burt.token, jpeg)),
+    )
+    const storedByBurt = await prisma.photo.count({ where: { treeId: B, uploaderId: burt.user.id } })
+    check(`${BURST} uploads at once by one person store at most ${UPLOADS_PER_WINDOW}`, storedByBurt <= UPLOADS_PER_WINDOW, String(storedByBurt))
+    expect('…and every 201 is a stored photo', burst.filter((r) => r.status === 201).length, storedByBurt)
+    check('…and the rest are 429 or asked to retry', burst.every((r) => [201, 429, 503].includes(r.status)), burst.map((r) => r.status).join(','))
+    const room = PHOTOS_PER_TREE - (await prisma.photo.count({ where: { treeId: B } }))
+    const treeBurst = await Promise.all(
+      Array.from({ length: room + 15 }, (_, i) => upload(i % 2 === 0 ? API_A : API_B, B, bess.token, jpeg)),
+    )
+    const inBurstTree = await prisma.photo.count({ where: { treeId: B } })
+    check(`${room + 15} uploads at once into a tree with room for ${room} stop at the ceiling`, inBurstTree <= PHOTOS_PER_TREE, String(inBurstTree))
+    check('…the rest are 409 or asked to retry', treeBurst.every((r) => [201, 409, 503].includes(r.status)), treeBurst.map((r) => r.status).join(','))
 
     console.log('\n[13] Deleting the tree deletes its photos…')
     const photoIds = (await prisma.photo.findMany({ where: { treeId: T }, select: { id: true } })).map((p) => p.id)

@@ -5,7 +5,7 @@ import { requireTreeRole } from '../lib/roles.js'
 import { mayUploadPhoto } from '../lib/personWritePolicy.js'
 import { HttpError } from '../middleware/errorHandler.js'
 import type { IntakeLimits, IntakeRefusal } from '../photos/intake.js'
-import { keepPhoto } from '../photos/store.js'
+import { keepPhoto, PhotoQuotaRefused, type PhotoQuota } from '../photos/store.js'
 import { prismaPhotoStore } from '../photos/prismaPhotoStore.js'
 import { createIntakeSlots } from '../photos/intakeSlots.js'
 import { uploadAllowance } from '../photos/uploadAllowance.js'
@@ -30,6 +30,14 @@ const limits: IntakeLimits = {
   storedSide: env.photoStoredSide,
   storedMaxBytes: env.photoStoredMaxBytes,
 }
+
+const quota: PhotoQuota = {
+  perUploader: { perWindow: env.photoUploadsPerWindow, windowMs: env.photoUploadWindowMs },
+  perTree: env.photosPerTree,
+}
+
+const TOO_MANY_RECENT = 'You have added a lot of photos just now. Try again a little later'
+const TREE_FULL = 'This tree has as many photos as it can hold'
 
 const intakeSlots = createIntakeSlots(env.photoIntakeSlots)
 
@@ -94,11 +102,11 @@ photosRouter.post('/', async (req: Request<{ id: string }>, res) => {
     { perWindow: env.photoUploadsPerWindow, windowMs: env.photoUploadWindowMs, now },
   )
   if (!allowance.allowed) {
-    return tryLater(res, 429, 'You have added a lot of photos just now. Try again a little later', allowance.retryAfterSeconds)
+    return tryLater(res, 429, TOO_MANY_RECENT, allowance.retryAfterSeconds)
   }
 
   if ((await prisma.photo.count({ where: { treeId } })) >= env.photosPerTree) {
-    throw new HttpError(409, 'This tree has as many photos as it can hold')
+    throw new HttpError(409, TREE_FULL)
   }
 
   const type = declaredType(req)
@@ -109,7 +117,14 @@ photosRouter.post('/', async (req: Request<{ id: string }>, res) => {
   if (!release) return tryLater(res, 503, 'Photos are busy. Try again in a moment', SLOT_RETRY_AFTER_SECONDS)
   let kept
   try {
-    kept = await keepPhoto(prismaPhotoStore, limits, { treeId, uploaderId, bytes, declaredType: type })
+    kept = await keepPhoto(prismaPhotoStore, limits, { treeId, uploaderId, bytes, declaredType: type, quota })
+  } catch (err) {
+    // The early checks above passed, but a burst filled the room before this one was kept.
+    if (err instanceof PhotoQuotaRefused) {
+      if (err.reason === 'tree') throw new HttpError(409, TREE_FULL)
+      return tryLater(res, 429, TOO_MANY_RECENT, err.retryAfterSeconds)
+    }
+    throw err
   } finally {
     release()
   }
@@ -118,22 +133,22 @@ photosRouter.post('/', async (req: Request<{ id: string }>, res) => {
   res.status(201).json({ address: kept.address })
 })
 
-// One round trip: the bytes, found by photo id and tree together, and only when the
-// caller is a member of that tree. Another tree's photo id, a non-member and a photo
-// that does not exist all get the same 404, and none of them is ever cached.
+// Two cheap queries: is the caller a member of this tree, then the store's read, which is
+// scoped to the tree. Another tree's photo id, a non-member and a photo that does not
+// exist all get the same 404, and none of them is ever cached.
 photosRouter.get('/:photoId', async (req: Request<{ id: string; photoId: string }>, res) => {
   res.set(PHOTO_REFUSAL_HEADERS)
   const { id: treeId, photoId } = req.params
-  const row =
-    ID.test(treeId) && ID.test(photoId)
-      ? await prisma.photoBytes.findFirst({
-          where: { photoId, photo: { treeId, tree: { members: { some: { userId: req.user!.sub } } } } },
-          select: { bytes: true },
-        })
-      : null
-  if (!row) return res.status(404).json({ error: 'Photo not found' })
+  let bytes: Buffer | null = null
+  if (ID.test(treeId) && ID.test(photoId)) {
+    const member = await prisma.treeMember.findFirst({
+      where: { treeId, userId: req.user!.sub },
+      select: { id: true },
+    })
+    if (member) bytes = await prismaPhotoStore.get(treeId, photoId)
+  }
+  if (!bytes) return res.status(404).json({ error: 'Photo not found' })
 
-  const bytes = Buffer.from(row.bytes)
   // end(), not send(): send() would add an ETag, and there is nothing to revalidate.
   res.status(200).set(PHOTO_HEADERS).set('Content-Length', String(bytes.length)).end(bytes)
 })

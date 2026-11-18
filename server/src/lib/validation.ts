@@ -82,7 +82,7 @@ const personDateSchema = z
 // carry a URL that makes every relative's browser call a server of an editor's
 // choosing (docs/specs/person-photos.md, "Closing the existing hole").
 //
-// The client accepts exactly this pattern too (README contract), and refuses to
+// The client accepts exactly this pattern too (docs/specs/person-photos/README.md), and refuses to
 // load anything else whatever the server let through before this rule existed.
 // That the address names the tree being written, and a photo that exists in it,
 // is the route's check: it needs the database.
