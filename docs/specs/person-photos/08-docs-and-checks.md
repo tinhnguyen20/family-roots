@@ -1,7 +1,7 @@
 ---
 title: "Docs, image build check, browser baseline"
 spec: docs/specs/person-photos.md
-status: open
+status: done
 blocked_by: [03, 07]
 ---
 
