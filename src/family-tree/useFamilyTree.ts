@@ -25,6 +25,8 @@ interface UiState {
   viewport?: Viewport
   /** The share screen is showing a tree made a moment ago, not one that was already there. */
   newTree: boolean
+  /** The share dialog is open over the editor. */
+  sharing: boolean
 }
 
 /** What a new invite link grants until someone taps the role: every sharer may hand it out. */
@@ -37,6 +39,7 @@ function initialUi(route: Route = 'landing'): UiState {
     inviteRole: DEFAULT_INVITE_ROLE,
     selectedId: null,
     newTree: false,
+    sharing: false,
   }
 }
 
@@ -56,6 +59,8 @@ export function useFamilyTree(startRoute: Route = 'landing') {
   const [ui, setUi] = useState<UiState>(() => initialUi(startRoute))
   const [linkCopied, setLinkCopied] = useState(false)
   const [link, setLink] = useState<SharedLink | null>(null)
+  /** The last attempt to make a link for the tree on show failed, so nothing is coming. */
+  const [inviteFailed, setInviteFailed] = useState(false)
   // The same link, for callbacks that must see the latest one without being
   // rebuilt for it: the role picker revokes whatever it is replacing.
   const linkRef = useRef<SharedLink | null>(null)
@@ -152,7 +157,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       // the share screen or the editor to pick up again.
       const left = session.snapshot().gone ? { treeId: '' } : {}
       setJoinError(null)
-      setUi((s) => ({ ...s, ...left, route, selectedId: null }))
+      setUi((s) => ({ ...s, ...left, route, selectedId: null, sharing: false }))
     },
     [session],
   )
@@ -319,6 +324,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     const next: SharedLink = { ...made, treeId, copied: false }
     linkRef.current = next
     setLink(next)
+    setInviteFailed(false)
     if (previous && !previous.copied) void revokeInvite(previous.treeId, previous.id).catch(() => {})
   }, [])
 
@@ -332,21 +338,35 @@ export function useFamilyTree(startRoute: Route = 'landing') {
   /** The tree a link is being made for, so a second look meanwhile does not make another. */
   const minting = useRef<string | null>(null)
 
-  // The share screen holds a link to the tree it shows whenever this account
-  // may invite: on arriving there, and on confirming while it is open. A link
-  // held for some other tree would invite people into that one.
+  /** Bumped by "try again" in the share dialog, to ask for a link once more. */
+  const [inviteAttempt, setInviteAttempt] = useState(0)
+
+  // The share screen, and the share dialog over the editor, hold a link to the
+  // tree they show whenever this account may invite: on arriving there, and on
+  // confirming while it is open. A link held for some other tree would invite
+  // people into that one. The dialog and the screen hold the same link, so
+  // going from one to the other makes no second one.
+  const showsLink = ui.route === 'create' || (ui.route === 'editor' && ui.sharing)
   useEffect(() => {
-    if (ui.route !== 'create' || !ui.treeId || mustConfirmEmail) return
+    if (!showsLink || !ui.treeId || mustConfirmEmail) return
     const treeId = ui.treeId
     if (linkRef.current?.treeId === treeId || minting.current === treeId) return
     minting.current = treeId
+    setInviteFailed(false)
     ensureInvite(treeId, ui.inviteRole)
-      // The box stays empty, and tapping the role asks again.
-      .catch(() => {})
+      // The box stays empty and says so; tapping the role or "try again" asks again.
+      .catch(() => {
+        if (minting.current === treeId) setInviteFailed(true)
+      })
       .finally(() => {
         if (minting.current === treeId) minting.current = null
       })
-  }, [ui.route, ui.treeId, ui.inviteRole, mustConfirmEmail, ensureInvite])
+  }, [showsLink, ui.treeId, ui.inviteRole, mustConfirmEmail, ensureInvite, inviteAttempt])
+
+  const retryInvite = useCallback(() => {
+    setInviteFailed(false)
+    setInviteAttempt((n) => n + 1)
+  }, [])
 
   /**
    * Makes a new tree and shows its share screen. Always a new one: the tree
@@ -374,13 +394,30 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       route: 'create',
       selectedId: null,
       newTree: false,
+      sharing: false,
       inviteRole: s.treeId === treeId ? s.inviteRole : DEFAULT_INVITE_ROLE,
     }))
   }, [])
 
+  /**
+   * The share dialog over the editor: the tree's invite link and nothing else,
+   * so a link can be sent without leaving the canvas. A link already held for
+   * this tree is shown again; one held for another tree is not, and the role
+   * starts again from the default, as on the share screen.
+   */
+  const openShareDialog = useCallback(() => {
+    setUi((s) => ({
+      ...s,
+      sharing: true,
+      inviteRole: linkRef.current?.treeId === s.treeId ? linkRef.current.role : DEFAULT_INVITE_ROLE,
+    }))
+  }, [])
+
+  const closeShareDialog = useCallback(() => setUi((s) => ({ ...s, sharing: false })), [])
+
   const openTree = useCallback((treeId: string) => {
     setJoinError(null)
-    setUi((s) => ({ ...s, treeId, route: 'editor', selectedId: null }))
+    setUi((s) => ({ ...s, treeId, route: 'editor', selectedId: null, sharing: false }))
   }, [])
 
   const joinAndOpen = useCallback(async (token: string) => {
@@ -408,16 +445,39 @@ export function useFamilyTree(startRoute: Route = 'landing') {
 
   const treeLink = link && link.treeId === ui.treeId ? `${window.location.origin}/?join=${link.token}` : ''
 
-  const copyLink = useCallback(() => {
+  /**
+   * Answers whether the link reached the clipboard. Only a link that did is
+   * counted as copied: one the browser refused has gone nowhere, so stepping
+   * through the roles may still revoke it.
+   */
+  const copyLink = useCallback(async (): Promise<boolean> => {
+    if (!treeLink) return false
     try {
-      navigator.clipboard?.writeText(treeLink)
+      if (!navigator.clipboard) return false
+      await navigator.clipboard.writeText(treeLink)
     } catch {
-      // clipboard may be unavailable
+      return false
     }
     if (linkRef.current) linkRef.current.copied = true
     setLinkCopied(true)
-    setTimeout(() => setLinkCopied(false), 1500)
+    setTimeout(() => setLinkCopied(false), 1800)
+    return true
   }, [treeLink])
+
+  /**
+   * Hands the link to the device's own share sheet (Messages, WhatsApp, Mail…).
+   * A sheet put away without sending is not an error and says nothing; only one
+   * that went counts the link as sent.
+   */
+  const sendLink = useCallback(async (): Promise<void> => {
+    if (!treeLink || typeof navigator.share !== 'function') return
+    try {
+      await navigator.share({ title: snap.treeName, url: treeLink })
+    } catch {
+      return
+    }
+    if (linkRef.current) linkRef.current.copied = true
+  }, [treeLink, snap.treeName])
 
   /** The roles this person may put on a link: up to their own, never owner. */
   const inviteRoles = useMemo(() => grantableBy(snap.role ?? DEFAULT_ROLE), [snap.role])
@@ -440,6 +500,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     activeUsers,
     linkCopied,
     treeLink,
+    inviteFailed,
     mustConfirmEmail,
     rootRef,
     go,
@@ -465,6 +526,8 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     layoutNodes,
     setViewport,
     copyLink,
+    sendLink,
+    retryInvite,
     cycleRole,
     inviteRoles,
     sharedLinkId: link?.treeId === ui.treeId ? link.id : null,
@@ -472,6 +535,8 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     setTreeName,
     startCreate,
     openSharing,
+    openShareDialog,
+    closeShareDialog,
     openTree,
     joinAndOpen,
   }

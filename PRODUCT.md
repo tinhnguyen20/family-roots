@@ -90,6 +90,11 @@ The path through the product, read from the build:
      children at a time: each is brought whole onto the screen and lit, with a
      note saying whose children its parents are and a way up to that family.
    - See who else is in the tree right now.
+   - Share the tree from the top bar (anyone who may invite) without leaving
+     it: a dialog shows the invite link and the role it grants, with copy and,
+     on a phone, the phone's own share sheet. "Manage tree’s access" goes on
+     to the share screen for who is in and which links still work. The owner
+     asked for this on 2026-11-18.
    - Switch from the tree to the **Calendar** in the top bar: the birthdays and
      death anniversaries in the year ahead, a month at a time from today, each
      marked 🎂 or 🕊️. Living shows the birthdays of the people still alive,

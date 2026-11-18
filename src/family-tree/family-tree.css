@@ -3726,7 +3726,8 @@ button.ft-link-button {
    rounded corners, in dashed gold because until "use photo" it is only a
    suggestion; what is outside the frame is dimmed, not hidden, so a face can
    be found in a group. */
-.ft-crop-dialog {
+.ft-crop-dialog,
+.ft-share-dialog {
   width: min(440px, calc(100vw - 32px));
   max-width: none;
   max-height: calc(100dvh - 32px);
@@ -3737,11 +3738,13 @@ button.ft-link-button {
   color: var(--ft-ink);
 }
 
-.ft-crop-dialog::backdrop {
+.ft-crop-dialog::backdrop,
+.ft-share-dialog::backdrop {
   background: rgba(43, 43, 43, 0.32);
 }
 
-.ft-crop-sheet {
+.ft-crop-sheet,
+.ft-share-sheet {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -3754,7 +3757,8 @@ button.ft-link-button {
   box-shadow: 5px 5px 0 rgba(43, 43, 43, 0.14);
 }
 
-.ft-crop-title {
+.ft-crop-title,
+.ft-share-title {
   font-family: var(--ft-script);
   font-size: 23px;
   font-weight: 700;
@@ -3859,4 +3863,231 @@ button.ft-link-button {
 
 .ft-sheet .ft-crop-actions {
   margin-bottom: auto;
+}
+
+/* ── the share dialog ───────────────────────────────────────────────────────
+   Share, from inside the tree: the link, the role it grants, and copy. The
+   crop's frame (selectors above), because nothing is lost here; the remove
+   dialog's rise, because it is the same kind of interruption. Copy is its one
+   gold thing. Everything else about access is one link away, on the share
+   screen. */
+.ft-share-dialog {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.ft-share-dialog[open] {
+  animation: ft-remove-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ft-share-dialog[open]::backdrop {
+  animation: ft-remove-dim 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-share-dialog[open],
+  .ft-share-dialog[open]::backdrop {
+    animation: none;
+  }
+}
+
+.ft-share-sheet {
+  gap: 0;
+  padding: 22px 22px 18px;
+  text-align: left;
+}
+
+.ft-share-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.ft-share-title {
+  min-width: 0;
+  margin: 0;
+  color: var(--ft-ink);
+}
+
+/* The entry's close: mono ✕ in Ink Soft, a wash under the pointer. Its press is
+   larger than it is drawn, and the margins give that back so the glyph sits on
+   the title's first line, flush with the sheet's right edge. */
+.ft-share-close {
+  cursor: pointer;
+  flex: none;
+  font-family: var(--ft-mono);
+  font-size: 19px;
+  line-height: 1;
+  color: var(--ft-ink-soft);
+  border-radius: 7px;
+  padding: 8px 9px;
+  margin: -4px -9px -8px 0;
+}
+
+@media (hover: hover) {
+  .ft-share-close:hover {
+    color: var(--ft-ink);
+    background: #f1efe8;
+  }
+}
+
+/* Said, so handwritten; the role it grants is a fact, so in full ink. */
+.ft-share-words {
+  margin: 0 0 14px;
+  font-family: var(--ft-script);
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--ft-ink-soft);
+  text-wrap: pretty;
+}
+
+.ft-share-fact {
+  color: var(--ft-ink);
+}
+
+.ft-share-dialog-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+/* The link itself, typed. A press selects all of it, so a clipboard that says
+   no still leaves it one long-press from copied. It trails off rather than
+   wrapping: nobody reads a token, they only need to see it is there. */
+.ft-share-dialog-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border: 2px solid var(--ft-ink);
+  border-radius: 10px 8px 11px 7px / 7px 11px 8px 10px;
+  padding: 10px 11px;
+  background: #fff;
+  font-family: var(--ft-mono);
+  font-size: 12px;
+  color: var(--ft-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: all;
+  -webkit-user-select: all;
+  cursor: text;
+}
+
+.ft-share-dialog-link::selection {
+  background: rgba(242, 193, 78, 0.55);
+  color: var(--ft-ink);
+}
+
+.ft-share-dialog-link--waiting {
+  background: #f1efe8;
+  border-color: #b9b9b0;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+.ft-share-dialog-row .ft-share-pill {
+  flex: none;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.ft-share-dialog-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ft-share-dialog-actions .ft-button {
+  flex: 1;
+  padding: 11px;
+  font-size: 19px;
+  white-space: nowrap;
+}
+
+.ft-share-dialog-actions .ft-button--plain {
+  flex: 0 1 auto;
+  padding-inline: 20px;
+}
+
+/* One line, kept open whether or not it has anything to say. */
+.ft-share-said {
+  min-height: 1.4em;
+  margin-top: 9px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.ft-share-said--done {
+  color: #3f7a4f;
+}
+
+.ft-share-said--failed {
+  color: var(--ft-danger);
+}
+
+.ft-share-retry {
+  cursor: pointer;
+  color: var(--ft-ink);
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #b9b9b0;
+}
+
+/* The way on to everything else about access. A rule above, so it reads as
+   leaving the dialog rather than as more of it. */
+.ft-share-foot {
+  display: flex;
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1.5px dashed #c9c9c0;
+}
+
+.ft-share-foot .ft-link-underline {
+  margin-top: 0;
+  text-align: left;
+}
+
+.ft-share-dialog .ft-confirm-to-invite {
+  margin: 4px 0 2px;
+}
+
+/* A finger needs 44px; the words stay their size and the press grows round them. */
+@media (pointer: coarse) {
+  .ft-share-sheet {
+    padding: 20px 18px 14px;
+  }
+
+  .ft-share-dialog-row .ft-share-pill,
+  .ft-share-dialog-link {
+    min-height: 44px;
+  }
+
+  .ft-share-dialog-link {
+    font-size: 13px;
+  }
+
+  .ft-share-foot .ft-link-underline {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 17px;
+  }
+
+  .ft-share-said {
+    font-size: 16px;
+  }
+
+  .ft-share-close {
+    font-size: 21px;
+    padding: 12px 13px;
+    margin: -8px -13px -12px 0;
+  }
 }

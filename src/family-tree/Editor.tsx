@@ -4,6 +4,7 @@ import '@xyflow/react/dist/style.css'
 import { CalendarView } from './CalendarView'
 import { EditPanel, type EntryPhoto } from './EditPanel'
 import { RemovePersonDialog } from './RemovePersonDialog'
+import { ShareDialog } from './ShareDialog'
 import { partnerIn, type FamilyGraph } from './familyGraph'
 import type { ChildRow, CoParentOption, DescendantsEditorProps } from './DescendantsEditor'
 import type { ParentCandidate, ParentRow, ParentsEditorProps } from './ParentsEditor'
@@ -261,8 +262,9 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // it was, so they come back with it.
   //
   // Likewise while a photo is being cropped: the arrows, + and − and Escape are
-  // the crop's, and Delete and Backspace are nobody's.
-  const keysAway = calendarShown || cropOpen
+  // the crop's, and Delete and Backspace are nobody's. And while the share
+  // dialog is up: Escape closes it, and nothing typed there is about a person.
+  const keysAway = calendarShown || cropOpen || state.sharing
 
   // Put away at render rather than in an effect, the way the sidebar answers a
   // new selection further down: a question that no longer stands must not be
@@ -1602,9 +1604,12 @@ export function Editor(ft: UseFamilyTree) {
   )
 
   // Leaving and deleting a tree are done from the list of trees, not from in
-  // here: someone who may not share has nothing in this corner.
-  const share = ft.can('invite') && (
-    <div className="ft-share-btn" {...pressable(() => ft.openSharing(ft.state.treeId))}>
+  // here: someone who may not share has nothing in this corner. Share opens a
+  // dialog over the canvas rather than leaving it; who has access, and taking
+  // it back, are one link further on, on the share screen.
+  const mayShare = ft.can('invite')
+  const share = mayShare && (
+    <div className="ft-share-btn" aria-haspopup="dialog" {...pressable(ft.openShareDialog)}>
       Share
     </div>
   )
@@ -1668,6 +1673,27 @@ export function Editor(ft: UseFamilyTree) {
           <FlowCanvas {...ft} calendarShown={view === 'calendar'} onShowTree={showTree} onPickingChange={setPicking} />
         </ReactFlowProvider>
       </PhotoLoaderProvider>
+
+      {/* Drawn only while this person may still share: a tree deleted, or their
+          access taken away, under the open dialog closes it. */}
+      {state.sharing && mayShare && (
+        <ShareDialog
+          treeName={state.treeName}
+          link={ft.treeLink}
+          inviteRole={state.inviteRole}
+          inviteRoles={ft.inviteRoles}
+          linkCopied={ft.linkCopied}
+          inviteFailed={ft.inviteFailed}
+          mustConfirmEmail={ft.mustConfirmEmail}
+          canSend={isMobile && typeof navigator !== 'undefined' && typeof navigator.share === 'function'}
+          onCycleRole={ft.cycleRole}
+          onCopy={ft.copyLink}
+          onSend={() => void ft.sendLink()}
+          onRetry={ft.retryInvite}
+          onManageAccess={() => ft.openSharing(state.treeId)}
+          onClose={ft.closeShareDialog}
+        />
+      )}
     </div>
   )
 }
