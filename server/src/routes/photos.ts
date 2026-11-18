@@ -133,22 +133,22 @@ photosRouter.post('/', async (req: Request<{ id: string }>, res) => {
   res.status(201).json({ address: kept.address })
 })
 
-// One round trip: the bytes, found by photo id and tree together, and only when the
-// caller is a member of that tree. Another tree's photo id, a non-member and a photo
-// that does not exist all get the same 404, and none of them is ever cached.
+// Two cheap queries: is the caller a member of this tree, then the store's read, which is
+// scoped to the tree. Another tree's photo id, a non-member and a photo that does not
+// exist all get the same 404, and none of them is ever cached.
 photosRouter.get('/:photoId', async (req: Request<{ id: string; photoId: string }>, res) => {
   res.set(PHOTO_REFUSAL_HEADERS)
   const { id: treeId, photoId } = req.params
-  const row =
-    ID.test(treeId) && ID.test(photoId)
-      ? await prisma.photoBytes.findFirst({
-          where: { photoId, photo: { treeId, tree: { members: { some: { userId: req.user!.sub } } } } },
-          select: { bytes: true },
-        })
-      : null
-  if (!row) return res.status(404).json({ error: 'Photo not found' })
+  let bytes: Buffer | null = null
+  if (ID.test(treeId) && ID.test(photoId)) {
+    const member = await prisma.treeMember.findFirst({
+      where: { treeId, userId: req.user!.sub },
+      select: { id: true },
+    })
+    if (member) bytes = await prismaPhotoStore.get(treeId, photoId)
+  }
+  if (!bytes) return res.status(404).json({ error: 'Photo not found' })
 
-  const bytes = Buffer.from(row.bytes)
   // end(), not send(): send() would add an ETag, and there is nothing to revalidate.
   res.status(200).set(PHOTO_HEADERS).set('Content-Length', String(bytes.length)).end(bytes)
 })
