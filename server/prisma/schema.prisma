@@ -84,11 +84,16 @@ model RefreshToken {
   userId     String
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   tokenHash  String    @unique
+  /// Shared by every rotation of one sign-in, so a whole session can be revoked
+  /// at once (a reused token, a logout) and pruned once none of it is live.
+  sessionId  String
+  /// The session's end, set at sign-in and carried unchanged through rotation.
   expiresAt  DateTime
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
 
   @@index([userId])
+  @@index([sessionId])
 }
 
 model FamilyTree {

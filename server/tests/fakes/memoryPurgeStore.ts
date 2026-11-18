@@ -37,6 +37,10 @@ export interface MemoryPurgeStore extends PurgeStore {
   beforeLock(accountId: string, fn: () => void): void
   /** Make the locked unit of work throw for one account, once, changing nothing. */
   failOn(accountId: string, message: string): void
+  /** The `now` of every pruneSessions call, in order. */
+  prunes: Date[]
+  /** What pruneSessions resolves to, or the message it throws with. */
+  pruneOutcome: number | { throws: string }
 }
 
 /**
@@ -54,7 +58,19 @@ export function createMemoryPurgeStore(): MemoryPurgeStore {
 
   const copy = (account: PurgeAccount): PurgeAccount => ({ ...account })
 
-  return {
+  const store: MemoryPurgeStore = {
+    prunes: [],
+    pruneOutcome: 0,
+
+    // The rule is SQL in the Prisma adapter and is tested there; the core only
+    // decides when it runs.
+    async pruneSessions(now) {
+      store.prunes.push(now)
+      const outcome = store.pruneOutcome
+      if (typeof outcome === 'number') return outcome
+      throw new Error(outcome.throws)
+    },
+
     addAccount(seed) {
       accounts.set(seed.id, {
         id: seed.id,
@@ -147,5 +163,20 @@ export function createMemoryPurgeStore(): MemoryPurgeStore {
       const account = accounts.get(accountId)
       if (account) account.reminderSentAt = at
     },
+
+    async moveConfirmBy(accountId, from, to) {
+      const account = accounts.get(accountId)
+      if (
+        !account ||
+        account.phone !== null ||
+        account.emailConfirmedAt !== null ||
+        account.confirmBy?.getTime() !== from.getTime()
+      ) {
+        return false
+      }
+      account.confirmBy = to
+      return true
+    },
   }
+  return store
 }

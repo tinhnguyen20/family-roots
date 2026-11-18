@@ -26,6 +26,8 @@ const SECTIONS = [
   './auth/password.js',
   './auth/addMethod.js',
   './auth/purge.js',
+  './auth/sessions.js',
+  './auth/proxy.js',
 ]
 
 async function run() {

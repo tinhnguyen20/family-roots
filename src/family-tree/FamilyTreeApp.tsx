@@ -45,9 +45,16 @@ export function FamilyTreeApp() {
   const intent = useRef<'dashboard' | 'create' | 'join'>('dashboard')
   const joinToken = useRef<string | null>(readJoinToken())
 
-  // resolve a pending join-by-link once we know whether the visitor is signed in
+  // Once we know whether the visitor is signed in: resolve a pending
+  // join-by-link, or else take someone signed in past the landing card. One
+  // effect, so the two never both act on the same change.
   useEffect(() => {
-    if (auth.status === 'loading' || !joinToken.current) return
+    if (auth.status === 'loading') return
+    if (!joinToken.current) {
+      // A reload or a return visit while signed in lands on the list of trees.
+      if (auth.status === 'authenticated' && state.route === 'landing') ft.go('dashboard')
+      return
+    }
     const token = joinToken.current
     joinToken.current = null
     clearJoinTokenFromUrl()
@@ -94,9 +101,22 @@ export function FamilyTreeApp() {
     ft.go('dashboard')
   }
 
+  // While the session check runs, and for the frame before the effect above
+  // moves someone signed in off the landing: the page background and nothing to
+  // press. Someone signed in never sees the landing card, even for a frame.
+  if (auth.status === 'loading' || (auth.status === 'authenticated' && state.route === 'landing')) {
+    return <div ref={rootRef} className="ft-root" data-testid="auth-loading" />
+  }
+
   return (
     <div ref={rootRef} className="ft-root">
-      {state.route === 'landing' && <Landing onCreate={() => goLogin('create')} onLogin={() => goLogin('dashboard')} />}
+      {state.route === 'landing' && (
+        <Landing
+          onCreate={() => goLogin('create')}
+          onLogin={() => goLogin('dashboard')}
+          sessionEnded={auth.endReason === 'expired'}
+        />
+      )}
       {state.route === 'login' && (
         <Login
           onBack={() => ft.go('landing')}

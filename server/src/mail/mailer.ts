@@ -11,6 +11,8 @@ export type MailMessage = MailContent & { to: string }
  */
 export interface Mailer {
   send(msg: MailMessage): Promise<void>
+  /** Connects and signs in without sending anything. Only an adapter with a server to reach has one. */
+  verify?(): Promise<void>
 }
 
 export type MailerKind = 'smtp' | 'console' | 'off'
@@ -65,8 +67,32 @@ const ADDRESS = /[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g
  * made outside a request (the purge's reminder) as well as for the ones below.
  */
 export function logSendFailure(accountId: string, err: unknown): void {
-  const reason = (err instanceof Error ? err.message : String(err)).replace(ADDRESS, '<address>')
-  console.error(`[mail] send failed for account ${accountId}: ${reason}`)
+  console.error(`[mail] send failed for account ${accountId}: ${describeMailError(err)}`)
+}
+
+/** Why a mail operation failed, with anything shaped like an address taken out. */
+export function describeMailError(err: unknown): string {
+  return (err instanceof Error ? err.message : String(err)).replace(ADDRESS, '<address>')
+}
+
+/**
+ * Checks, once at startup, that the mailer can reach its server and sign in, so
+ * bad credentials show in the log at deploy rather than as an email nobody got.
+ * A failure is logged and nothing more: an SMTP blip during a deploy must not
+ * take sign-in down, and the purge deletes nobody it could not remind.
+ * Alert on both `[mail] SMTP check failed` and `[mail] send failed`.
+ */
+export async function checkMailer(
+  mailer: Mailer,
+  log: { log(line: string): void; error(line: string): void },
+): Promise<void> {
+  if (!mailer.verify) return
+  try {
+    await mailer.verify()
+    log.log('[mail] SMTP connection checked')
+  } catch (err) {
+    log.error(`[mail] SMTP check failed: ${describeMailError(err)}`)
+  }
 }
 
 /**

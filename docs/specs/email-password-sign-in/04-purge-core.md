@@ -10,7 +10,8 @@ blocked_by: []
 `server/src/workers/purge.ts`: the purge's decisions, written against ports, with an injected
 clock. No Prisma, no Redis, no mailer imports. Ticket 09 writes the Prisma adapter and the wiring.
 
-- **The rule** is a pure predicate in the core, `isPurgeable(account, now)`. All three must hold: `confirmBy` is non-null and `<= now`, `phone` is null, and `emailConfirmedAt` is null. A non-null `confirmBy` alone is never enough.
+- **The rule** is a pure predicate in the core, `isPurgeable(account, now)`. All four must hold: `confirmBy` is non-null and `<= now`, `phone` is null, `emailConfirmedAt` is null, and `reminderSentAt` is non-null. A non-null `confirmBy` alone is never enough.
+  - *Added 2026-11-18:* the reminder condition, so broken email deletes nobody. A reminder is now also due when the date has already passed, and one that would give under 3 days' notice first moves the date a week out (`reminderDate`, through a conditional `moveConfirmBy` on the store) and names the new date.
 - **Store port** (shape yours to design; it must allow a locked re-check):
   - Select candidates. The adapter's SQL may pre-filter, but the core applies `isPurgeable` itself.
   - Run a unit of work on one account under its row lock. That unit re-reads the account, re-applies `isPurgeable`, and only then deletes every tree the account owns and the account. It returns the deleted tree ids with each tree's person count, or nothing if spared.

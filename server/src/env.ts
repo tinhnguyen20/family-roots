@@ -30,9 +30,18 @@ export const env = {
   // with Redis stopped.
   redisUrl: process.env.REDIS_URL ?? 'redis://127.0.0.1:6379',
   jwtAccessSecret: required('JWT_ACCESS_SECRET'),
-  jwtRefreshSecret: required('JWT_REFRESH_SECRET'),
   accessTokenTtlSeconds: 60 * 60,
-  refreshTokenTtlDays: 30,
+  /**
+   * How long a session lasts from sign-in. Renewal does not extend it: every
+   * rotation carries the end it was given at sign-in.
+   */
+  sessionLifetimeMs: 72 * 60 * 60 * 1000,
+  /**
+   * How long after a refresh token is rotated that presenting it again counts
+   * as two tabs racing (a 401, the cookie kept) rather than a replay, which
+   * revokes the whole session.
+   */
+  refreshReuseGraceMs: 30_000,
   /**
    * Which sign-in methods are on: AUTH_METHODS, a comma list of `phone` and
    * `email`, default `phone`. An empty list or an unknown name stops the server
@@ -52,6 +61,15 @@ export const env = {
     : null,
   isProduction: process.env.NODE_ENV === 'production',
   /**
+   * How many reverse proxies stand in front of the API: 1 behind Caddy or nginx,
+   * 0 (the default) when clients reach it directly. Express takes the client's
+   * address from that many hops of X-Forwarded-For, and every per-IP sign-in
+   * limit counts by it. Set it higher than the real number and a client can
+   * forge its address past the limits; leave it at 0 behind a proxy and every
+   * visitor shares one allowance.
+   */
+  trustProxyHops: num('TRUST_PROXY', 0),
+  /**
    * Days an email sign-up has to confirm its address before the account and the
    * trees it started are purged. Read once, at sign-up, into the account's
    * confirmBy, so changing it moves no existing account's date.
@@ -59,11 +77,15 @@ export const env = {
   confirmGraceDays: num('CONFIRM_GRACE_DAYS', 30),
   /**
    * The purge, which deletes accounts made with email that were never
-   * confirmed, once their confirm-by date has passed, with every tree they own.
+   * confirmed, once their confirm-by date has passed and their reminder has
+   * been sent, with every tree they own.
    * It cannot be undone. `on` (the default) deletes and sends the reminders;
    * `dry-run` logs what `on` would delete and does nothing else; `off` stops
    * it. Anything else stops the server here. Deploy with `dry-run` first, read
    * a few days of its log, then switch it on.
+   *
+   * Every mode, `off` included, also prunes refresh tokens whose session has
+   * ended: no request can use them, so there is nothing to rehearse.
    */
   purgeMode: parsePurgeMode(process.env.PURGE_MODE),
   /** Pause between purge cycles. The first runs one interval after the server starts. */

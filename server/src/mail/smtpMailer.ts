@@ -12,5 +12,8 @@ export function createSmtpMailer(opts: { smtpUrl: string; from: string }): Maile
     async send(msg) {
       await transport.sendMail({ from: opts.from, to: msg.to, subject: msg.subject, text: msg.text, html: msg.html })
     },
+    async verify() {
+      await transport.verify()
+    },
   }
 }

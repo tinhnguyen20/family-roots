@@ -95,6 +95,54 @@ test.describe('login', () => {
   }
 })
 
+/** A JWT the app can read the expiry of; the server's signature is never checked here. */
+function tokenExpiringAt(at: Date): string {
+  const claims = Buffer.from(JSON.stringify({ sub: 'user-returning', exp: Math.floor(at.getTime() / 1000) })).toString('base64url')
+  return `eyJhbGciOiJIUzI1NiJ9.${claims}.fake-sig`
+}
+
+const RETURNING = { id: 'user-returning', name: PRIMARY.name, phone: PRIMARY.phone, email: null, emailConfirmed: false, confirmBy: null }
+
+test.describe('staying signed in', () => {
+  test('a reload lands on the list of trees, never the landing card', async ({ page }) => {
+    const expiresAt = new Date(Date.now() + 72 * 3_600_000)
+    await page.route('/api/auth/refresh', (route) =>
+      route.fulfill({ status: 200, json: { accessToken: FAKE_TOKEN, user: RETURNING, expiresAt: expiresAt.toISOString() } }),
+    )
+    await page.route('/api/trees', (route) => route.fulfill({ status: 200, json: { trees: [] } }))
+    // Notes whether the landing card is ever drawn, even for a frame.
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.body?.textContent?.includes('Sign in to a tree')) document.documentElement.dataset.sawLanding = 'yes'
+      }).observe(document, { childList: true, subtree: true, characterData: true })
+    })
+
+    for (const open of [() => page.goto('/'), () => page.reload()]) {
+      await open()
+      await expect(page.getByText('Your family trees')).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.dataset.sawLanding ?? 'no')).toBe('no')
+    }
+  })
+
+  test('the session end signs you out, with a note saying why', async ({ page }) => {
+    const start = new Date('2026-12-01T09:00:00Z')
+    const end = new Date(start.getTime() + 60_000)
+    await page.clock.install({ time: start })
+    await page.route('/api/auth/refresh', (route) =>
+      route.fulfill({ status: 200, json: { accessToken: tokenExpiringAt(end), user: RETURNING, expiresAt: end.toISOString() } }),
+    )
+    await page.route('/api/trees', (route) => route.fulfill({ status: 200, json: { trees: [] } }))
+
+    await page.goto('/')
+    await expect(page.getByText('Your family trees')).toBeVisible()
+    await expect(page.getByTestId('session-ended')).toHaveCount(0)
+
+    await page.clock.fastForward('01:01')
+    await expect(page.getByText('Sign in to a tree')).toBeVisible()
+    await expect(page.getByTestId('session-ended')).toContainText('72 hours after you signed in')
+  })
+})
+
 const EMAIL = 'new.cousin@example.test'
 const PASSWORD = 'a long enough password'
 const CONFIRM_TOKEN = 'confirm-token-1'
