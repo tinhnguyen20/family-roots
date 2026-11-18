@@ -32,6 +32,7 @@
     "nanoid": "^5.1.16",
     "nodemailer": "^10.2.1",
     "prisma": "7.10.1",
+    "sharp": "0.34.5",
     "twilio": "^6.0.2",
     "ws": "^8.21.1",
     "y-protocols": "^1.0.7",

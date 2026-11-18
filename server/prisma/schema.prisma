@@ -105,6 +105,7 @@ model FamilyTree {
   events    EventLog[]
   yjsDoc    YjsDoc?
   wsTickets WsTicket[]
+  photos    Photo[]
 }
 
 model Person {
@@ -128,6 +129,8 @@ model Person {
   updatedAt DateTime   @updatedAt
   edgesFrom RelationEdge[] @relation("EdgeFrom")
   edgesTo   RelationEdge[] @relation("EdgeTo")
+  /// The member who has said this person is them, if any. See TreeMember.personId.
+  markedBy  TreeMember?
 
   @@index([treeId])
 }
@@ -160,6 +163,10 @@ model TreeMember {
   user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   role     TreeRole
   joinedAt DateTime   @default(now())
+  /// The person in this tree the member has said is them: the mark. At most one
+  /// member per person; cleared when the person is removed.
+  personId String?    @unique
+  person   Person?    @relation(fields: [personId], references: [id], onDelete: SetNull)
 
   @@unique([treeId, userId])
   @@index([userId])
@@ -234,6 +241,34 @@ model EventLog {
 
   @@index([status, createdAt])
   @@index([treeId, status])
+}
+
+/// One stored photo: a square JPEG that photo intake made. The bytes are kept apart, in
+/// PhotoBytes, so no query for these rows can drag them along.
+model Photo {
+  id         String      @id @default(cuid())
+  treeId     String
+  tree       FamilyTree  @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  /// Who uploaded it. A plain id, as EventLog.actorId is, not a relation.
+  uploaderId String
+  byteSize   Int
+  width      Int
+  height     Int
+  createdAt  DateTime    @default(now())
+  bytes      PhotoBytes?
+
+  @@index([treeId])
+  /// The per-person upload limit counts recent rows through this.
+  @@index([uploaderId, createdAt])
+}
+
+/// A photo's bytes, and nothing else. Only the Postgres photo store reads or writes it.
+/// The column's storage is EXTERNAL (set in the migration; Prisma cannot say it): out of
+/// the row, with no compression attempt on data that is already a JPEG.
+model PhotoBytes {
+  photoId String @id
+  photo   Photo  @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  bytes   Bytes
 }
 
 model YjsDoc {
