@@ -2483,10 +2483,28 @@ button.ft-link-button {
   color: var(--ft-ink-soft);
 }
 
-.ft-edit-photo img {
+/* A portrait slot (./PortraitSlot): whichever box above it is drawn in — the
+   entry's, a person box's, a row's — holds the hatched initial until the photo
+   has arrived, then the photo, cropped to fill the same box. The photo lies
+   inside the box's own outline, so the box is the same size with or without. */
+.ft-portrait {
+  position: relative;
+  overflow: hidden;
+}
+
+.ft-portrait-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* The entry's empty slot is dashed, the mark for something not filled in. A
+   photo is a fact, so once there is one its outline is solid ink. */
+.ft-edit-photo.ft-portrait--photo {
+  border-style: solid;
+  border-color: #2b2b2b;
 }
 
 /* The bin beside ✕: the way into removing this person. Drawn in red pen and

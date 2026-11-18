@@ -4,14 +4,11 @@ import { describeOption, type ChoiceOption, type PickedRelative } from './candid
 import { fittedFontSize } from './fitText'
 import { boxYears } from './personDates'
 import { nameLines } from './personName'
+import { Portrait } from './PortraitSlot'
 import { pressable } from './pressable'
 import { TrashIcon } from './TrashIcon'
 import type { RelativeKind } from './TreeSession'
 import { NODE_H, NODE_W, type PersonNode as PersonNodeData } from './types'
-
-function initialOf(name: string) {
-  return (name || '?').trim()[0] || '?'
-}
 
 /**
  * The sizes the two name lines are designed at, and the size they will not
@@ -83,6 +80,8 @@ export interface PersonNodeFlowData extends Record<string, unknown> {
   offerParent: boolean
   /** Which of ＋ parent and ＋ child has been pressed, if either; see NodeView. */
   choice: ChipChoice | null
+  /** Their photo, already fetched by the editor, or null for the initial. */
+  photo: string | null
   onChip: (kind: RelativeKind) => void
   onChoice: (relative: PickedRelative, option: ChoiceOption) => void
   onRemove: () => void
@@ -161,7 +160,7 @@ function ChoiceChips({
 }
 
 export function PersonNode({ data }: NodeProps & { data: PersonNodeFlowData }) {
-  const { node, selected, dimmed, showChips, offerParent, choice, onChip, onChoice, onRemove } = data
+  const { node, selected, dimmed, showChips, offerParent, choice, photo, onChip, onChoice, onRemove } = data
   const { first, last } = nameLines(node.name)
   const firstRef = useFitToWidth(first, FIRST_PX)
   const lastRef = useFitToWidth(last, LAST_PX)
@@ -181,7 +180,8 @@ export function PersonNode({ data }: NodeProps & { data: PersonNodeFlowData }) {
       <Handle type="target" position={Position.Right} id="right" className="ft-handle" />
 
       {selected && <div className="ft-node-selected-ring" />}
-      <div className="ft-node-avatar">{initialOf(node.name)}</div>
+      {/* Display only: a press on the photo is a press on the person. */}
+      <Portrait className="ft-node-avatar" src={photo} name={node.name} />
       <div className="ft-node-text">
         {/* Two lines, so a full name fits where one line would have trailed off
             into an ellipsis. The title carries the whole thing for the rare name

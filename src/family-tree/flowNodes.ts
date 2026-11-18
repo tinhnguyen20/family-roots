@@ -56,6 +56,12 @@ export interface NodeView {
    * same as an empty set: null dims nobody, empty dims everybody. See ./highlight.
    */
   highlighted: Set<string> | null
+  /**
+   * The photo the editor has already fetched for this person, as something an
+   * image can show, or null for their initial. The box only draws what it is
+   * handed: it never fetches, and never reads the photo field itself.
+   */
+  photoOf?: (person: PersonNodeData) => string | null
 }
 
 /** Whether a highlight leaves this person faded. No highlight fades nobody. */
@@ -81,6 +87,7 @@ export function toFlowNode(
       showChips: selected && view.canEdit,
       offerParent: selected && view.offerParent,
       choice: selected ? view.choice : null,
+      photo: view.photoOf?.(person) ?? null,
       onChip: (kind) => handlers.onChip(person.id, kind),
       onChoice: (relative, option) => handlers.onChoice(person.id, relative, option),
       onRemove: () => handlers.onRemove(person.id),

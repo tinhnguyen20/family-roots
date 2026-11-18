@@ -91,6 +91,8 @@ const APPLY = new URLSearchParams(window.location.search).has('apply')
  * nothing here fetches one.
  *
  *  - `?photo` gives the first person a photo address in this tree, PHOTO_SEEDED.
+ *    `?photo=<value>` gives them that value instead, for a field that is not an
+ *    address (a full URL written before addresses existed).
  *  - `?photoFail` makes setting a photo fail, the way a refused upload does: it
  *    answers false and puts the reason where the session puts it, `state.error`.
  *  - `?me=<personId>` is the person this member has marked as themselves.
@@ -109,7 +111,7 @@ const TAKEN = PARAMS.getAll('taken').filter(Boolean)
 
 const HARNESS_TREE_ID = 't-harness'
 const PHOTO_ADDRESS_PREFIX = `/trees/${HARNESS_TREE_ID}/photos/`
-const PHOTO_SEEDED = `${PHOTO_ADDRESS_PREFIX}seeded`
+const PHOTO_SEEDED = PARAMS.get('photo') || `${PHOTO_ADDRESS_PREFIX}seeded`
 
 /** "320x320", or "?x?" when the browser cannot open the picture. */
 async function pixelSize(picture: Blob): Promise<string> {
