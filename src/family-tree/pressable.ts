@@ -14,11 +14,18 @@ export function pressable(act: () => void) {
     role: 'button' as const,
     tabIndex: 0,
     onClick: act,
-    onKeyDown: (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        act()
-      }
-    },
+    onKeyDown: (e: KeyboardEvent) => pressKey(e, act),
+  }
+}
+
+/**
+ * pressable's key half alone, for a control written out in place: one whose
+ * action reads a ref, which the React Compiler's lint will not let be handed
+ * to a function during render. `onKeyDown={(e) => pressKey(e, act)}`.
+ */
+export function pressKey(e: KeyboardEvent, act: () => void) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    act()
   }
 }

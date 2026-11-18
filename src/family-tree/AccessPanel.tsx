@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { can, grantableBy, labelOf, type Role } from './permissions'
 import { pressable } from './pressable'
 import {
+  clearMemberMark,
   listInvites,
   listMembers,
   removeMember,
@@ -122,6 +123,19 @@ export function AccessPanel({ treeId, myRole, myUserId, sharedLinkId, onLeave }:
                   {m.name ?? 'Someone'}
                   {m.userId === myUserId ? ' (you)' : ''}
                   {m.phoneLast4 && <span className="ft-access-meta">•••• {m.phoneLast4}</span>}
+                  {/* Whom they said they are, so a wrong box can be spotted and cleared. */}
+                  {m.person && (
+                    <span className="ft-access-meta ft-access-mark" data-testid={`mark-${m.userId}`}>
+                      is {m.person.name.trim() || 'someone not named yet'} ·{' '}
+                      <span
+                        className="ft-access-clear"
+                        aria-label={`clear the person ${m.name ?? 'they'} marked as themselves`}
+                        {...pressable(() => void act(() => clearMemberMark(treeId, m.userId), 'Could not clear their mark'))}
+                      >
+                        clear
+                      </span>
+                    </span>
+                  )}
                 </div>
                 {fixed ? (
                   <span className="ft-access-fixed">{labelOf(m.role)}</span>

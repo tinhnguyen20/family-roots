@@ -102,6 +102,8 @@ const APPLY = new URLSearchParams(window.location.search).has('apply')
  * type, byte size and pixel dimensions: `setPhoto ann image/jpeg 1234B 320x320`,
  * `removePhoto ann`, `markSelf ann` (or `markSelf none`). Under `?apply` they are
  * also applied: a set photo gets the address PHOTO_ADDRESS_PREFIX + a counter.
+ * The last picture handed to set-photo is `window.lastPhoto`, for a spec to
+ * read its pixels.
  */
 const PARAMS = new URLSearchParams(window.location.search)
 const PHOTO = PARAMS.has('photo')
@@ -585,6 +587,9 @@ function Harness() {
 
   const setPhotoFromPicture = useCallback(
     async (id: string, picture: Blob) => {
+      // Kept for a spec to look inside: which part of a picture was cropped
+      // shows only in its pixels.
+      Object.assign(window, { lastPhoto: picture })
       note(`setPhoto ${id} ${picture.type || '-'} ${picture.size}B ${await pixelSize(picture)}`)
       if (PHOTO_FAIL) {
         setError(photoFailureSentence(null, 'photo'))
