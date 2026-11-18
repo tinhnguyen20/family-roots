@@ -3,7 +3,7 @@ import { applyNodeChanges, ControlButton, Controls, Panel, ReactFlow, ReactFlowP
 import '@xyflow/react/dist/style.css'
 import { LeaveTreeButton } from './AccessPanel'
 import { CalendarView } from './CalendarView'
-import { EditPanel } from './EditPanel'
+import { EditPanel, type EntryPhoto } from './EditPanel'
 import { RemovePersonDialog } from './RemovePersonDialog'
 import { partnerIn, type FamilyGraph } from './familyGraph'
 import type { ChildRow, CoParentOption, DescendantsEditorProps } from './DescendantsEditor'
@@ -53,7 +53,9 @@ import { localGuidesVisibilityStore } from './guidesVisibility'
 import { listYears } from './personDates'
 import { SEARCH_LIMIT, searchPeople } from './personSearch'
 import { personSummary } from './personSummary'
+import { mayChangePhoto } from './permissions'
 import { photoAddressFor } from './photoAddress'
+import { selfMarkOffer } from './selfMark'
 import { PhotoLoaderProvider, PortraitSlot } from './PortraitSlot'
 import { useLoadedPhotos } from './usePhotos'
 import { pressable } from './pressable'
@@ -157,6 +159,11 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // their name has been typed back.
   const [removingId, setRemovingId] = useState<string | null>(null)
 
+  // Whether a photo is being cropped. The crop is a modal of the entry's own;
+  // while it is open the canvas's document-level keys stand down (keysAway
+  // below), so Delete pressed for the crop can never ask to remove a person.
+  const [cropOpen, setCropOpen] = useState(false)
+
   // Two questions, asked once per render and answered only by ./permissions:
   // may this person change who is in the tree, and may they change how those
   // people are related. Every control below is gated on one of them.
@@ -247,7 +254,10 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // list must not remove whoever is still selected underneath, and "/" must not
   // put the caret in a search box nobody can see. The canvas is kept exactly as
   // it was, so they come back with it.
-  const keysAway = calendarShown
+  //
+  // Likewise while a photo is being cropped: the arrows, + and − and Escape are
+  // the crop's, and Delete and Backspace are nobody's.
+  const keysAway = calendarShown || cropOpen
 
   // Put away at render rather than in an effect, the way the sidebar answers a
   // new selection further down: a question that no longer stands must not be
@@ -449,6 +459,26 @@ function FlowCanvas(ft: FlowCanvasProps) {
   )
 
   const sel = personNodes.find((n) => n.id === selectedId) ?? null
+
+  // The entry's photo control and "This is me", for whoever is open. Who may
+  // change a photo is ./permissions' question, asked with the member's own
+  // person: an editor on anyone, anyone else on themselves alone.
+  const { setPhotoFromPicture, removePhoto, markSelf } = ft
+  const entryPhoto: EntryPhoto | null = sel && {
+    mayChange: !state.treeGone && state.role !== null && mayChangePhoto(state.role, sel.id, state.myPersonId),
+    onSet: (picture) => setPhotoFromPicture(sel.id, picture),
+    onRemove: () => removePhoto(sel.id),
+    onCropChange: setCropOpen,
+  }
+  const entrySelfMark = sel && {
+    offer: selfMarkOffer({
+      personId: sel.id,
+      myPersonId: state.myPersonId,
+      takenPersonIds: state.takenPersonIds,
+      mayMark: can('markSelf'),
+    }),
+    onMark: (mine: boolean) => markSelf(mine ? sel.id : null),
+  }
 
   const { graph, setUnionKind, addUnionWith, removeUnion, addChildToUnion, addChildToPerson } = ft
   const { addParent, removeParent } = ft
@@ -1216,6 +1246,9 @@ function FlowCanvas(ft: FlowCanvasProps) {
                   siblings={siblings}
                   partners={partners}
                   descendants={descendants}
+                  photo={entryPhoto!}
+                  selfMark={entrySelfMark!}
+                  failure={state.error}
                   onChange={handleSelChange}
                   onRemove={() => setRemovingId(sel.id)}
                   onClose={() => ft.selectNode(null)}
@@ -1429,6 +1462,9 @@ function FlowCanvas(ft: FlowCanvasProps) {
                   siblings={siblings}
                   partners={partners}
                   descendants={descendants}
+                  photo={entryPhoto!}
+                  selfMark={entrySelfMark!}
+                  failure={state.error}
                   onChange={handleSelChange}
                   onRemove={() => setRemovingId(sel.id)}
                   onClose={() => ft.selectNode(null)}

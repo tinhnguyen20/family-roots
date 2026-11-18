@@ -235,17 +235,25 @@ export interface MemberSummary {
   /** Null for an account that signs in only by email. Its email is never sent in its place. */
   phoneLast4: string | null
   role: Role
+  /** The person they marked as themselves ("This is me"), or null. Admins see it to spot a wrong box. */
+  person: { id: string; name: string } | null
 }
 
 export async function listMembers(treeId: string): Promise<MemberSummary[]> {
   const { members } = await apiFetch<{ members: (Omit<MemberSummary, 'role'> & { role: WireRole })[] }>(
     `/trees/${treeId}/members`,
   )
-  return members.map((m) => ({ ...m, role: roleFromWire(m.role) }))
+  // `person ?? null`: a server from before marks sends no field at all.
+  return members.map((m) => ({ ...m, role: roleFromWire(m.role), person: m.person ?? null }))
 }
 
 export function updateMemberRole(treeId: string, userId: string, role: Role): Promise<void> {
   return apiFetch(`/trees/${treeId}/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ role: wireOf(role) }) })
+}
+
+/** Clears the person a member marked as themselves. An admin may only clear a mark, never set one. */
+export function clearMemberMark(treeId: string, userId: string): Promise<void> {
+  return apiFetch(`/trees/${treeId}/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ personId: null }) })
 }
 
 /** Takes someone's access away. Passing your own id is leaving the tree. */
