@@ -1,4 +1,5 @@
 import type { KeyboardEvent, RefObject } from 'react'
+import { PortraitSlot } from './PortraitSlot'
 
 /**
  * The box you type a name into, and the people it turns out to mean.
@@ -30,9 +31,13 @@ export interface SearchRow {
   detail: string
   /** True when the row is here by edit distance rather than by spelling. */
   approximate: boolean
+  /** Their photo field, raw: the row's portrait slot decides whether it is a photo. */
+  photoUrl: string
 }
 
 export interface SearchPanelProps {
+  /** The tree being viewed, which a photo must belong to for a row to show it. */
+  treeId: string
   query: string
   rows: SearchRow[]
   /** What the rows are, when they are not matches — 'recently viewed'. */
@@ -70,6 +75,7 @@ export interface SearchPanelProps {
 }
 
 export function SearchPanel({
+  treeId,
   query,
   rows,
   heading,
@@ -191,7 +197,13 @@ export function SearchPanel({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => onPick(row.id)}
             >
-              <div className="ft-member-avatar" />
+              <PortraitSlot
+                className="ft-member-avatar"
+                photoUrl={row.photoUrl}
+                treeId={treeId}
+                name={row.name}
+                initial={false}
+              />
               <div className="ft-search-lines">
                 <span className="ft-search-name">{marked(row)}</span>
                 {row.matchedNickname && (

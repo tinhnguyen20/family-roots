@@ -53,6 +53,9 @@ import { localGuidesVisibilityStore } from './guidesVisibility'
 import { listYears } from './personDates'
 import { SEARCH_LIMIT, searchPeople } from './personSearch'
 import { personSummary } from './personSummary'
+import { photoAddressFor } from './photoAddress'
+import { PhotoLoaderProvider, PortraitSlot } from './PortraitSlot'
+import { useLoadedPhotos } from './usePhotos'
 import { pressable } from './pressable'
 import { localRecentStore } from './recentPeople'
 import { NODE_H, NODE_W, type PersonNode as PersonNodeData } from './types'
@@ -340,9 +343,26 @@ function FlowCanvas(ft: FlowCanvasProps) {
     [isPicking, pickable, openFor, familyLit],
   )
 
+  // Every face on the canvas, asked of the editor's photo loader here rather
+  // than by the boxes: a person box is handed its photo and fetches nothing.
+  // Only fields that are a photo in this tree are ever asked for.
+  const treeId = state.treeId
+  const photoAddresses = useMemo(
+    () => [...new Set(personNodes.map((p) => photoAddressFor(p.photoUrl, treeId)).filter((a) => a !== null))],
+    [personNodes, treeId],
+  )
+  const photos = useLoadedPhotos(photoAddresses)
+  const photoOf = useCallback(
+    (person: PersonNodeData) => {
+      const address = photoAddressFor(person.photoUrl, treeId)
+      return address ? (photos.get(address) ?? null) : null
+    },
+    [photos, treeId],
+  )
+
   const view = useMemo<NodeView>(
-    () => ({ selectedId, canEdit: canUseChips, offerParent, choice: chipChoice, highlighted: lit }),
-    [selectedId, canUseChips, offerParent, chipChoice, lit],
+    () => ({ selectedId, canEdit: canUseChips, offerParent, choice: chipChoice, highlighted: lit, photoOf }),
+    [selectedId, canUseChips, offerParent, chipChoice, lit, photoOf],
   )
 
   // One marker per sibling group, so two parents draw one line down to their
@@ -602,7 +622,11 @@ function FlowCanvas(ft: FlowCanvasProps) {
           .filter((person): person is PersonNodeData => person !== undefined && person.name.trim() !== '')
           .filter((person) => !offered || offered.has(person.id))
           .map((person) => ({ id: person.id, name: person.name, match: null, matchedNickname: null, approximate: false }))
-    return rows.map((row) => ({ ...row, detail: personSummary(graph, row.id, selectedId) }))
+    return rows.map((row) => ({
+      ...row,
+      detail: personSummary(graph, row.id, selectedId),
+      photoUrl: graph.person(row.id)?.photoUrl ?? '',
+    }))
   }, [found, offered, recentIds, graph, selectedId])
 
   /**
@@ -1088,6 +1112,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
    */
   const sheetSearch = (
     <SearchPanel
+      treeId={state.treeId}
       query={query}
       rows={[]}
       heading={null}
@@ -1131,7 +1156,13 @@ function FlowCanvas(ft: FlowCanvasProps) {
             }
           }}
         >
-          <div className="ft-member-avatar" />
+          <PortraitSlot
+            className="ft-member-avatar"
+            photoUrl={m.photoUrl}
+            treeId={state.treeId}
+            name={m.name}
+            initial={false}
+          />
           <span className="ft-member-name">{m.name}</span>
           <span className="ft-member-dates">{listYears(m)}</span>
         </div>
@@ -1179,6 +1210,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
               {sel ? (
                 <EditPanel
                   sel={sel}
+                  treeId={state.treeId}
                   readOnly={!canEditPeople}
                   parents={parents}
                   siblings={siblings}
@@ -1332,6 +1364,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
 
       {!isMobile && (
         <SearchPanel
+          treeId={state.treeId}
           query={query}
           rows={searchRows}
           heading={searching ? null : 'recently viewed'}
@@ -1390,6 +1423,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
               (sel && (
                 <EditPanel
                   sel={sel}
+                  treeId={state.treeId}
                   readOnly={!canEditPeople}
                   parents={parents}
                   siblings={siblings}
@@ -1525,9 +1559,13 @@ export function Editor(ft: UseFamilyTree) {
         </div>
       )}
 
-      <ReactFlowProvider>
-        <FlowCanvas {...ft} calendarShown={view === 'calendar'} onShowTree={showTree} onPickingChange={setPicking} />
-      </ReactFlowProvider>
+      {/* One photo loader for as long as the editor is open, shared by every
+          portrait slot in it; closing the editor lets its photos go. */}
+      <PhotoLoaderProvider>
+        <ReactFlowProvider>
+          <FlowCanvas {...ft} calendarShown={view === 'calendar'} onShowTree={showTree} onPickingChange={setPicking} />
+        </ReactFlowProvider>
+      </PhotoLoaderProvider>
     </div>
   )
 }

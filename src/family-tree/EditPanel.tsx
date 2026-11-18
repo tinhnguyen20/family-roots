@@ -15,15 +15,12 @@ import {
   type DateParts,
 } from './personDates'
 import { separatorAfter } from './personEntry'
+import { PortraitSlot } from './PortraitSlot'
 import { pressable } from './pressable'
 import { SEXES, SEX_LIST, sexOf } from './sex'
 import { SiblingsEditor, type SiblingsEditorProps } from './SiblingsEditor'
 import { TrashIcon } from './TrashIcon'
 import type { PersonNode } from './types'
-
-function initialOf(name: string) {
-  return (name || '?').trim()[0] || '?'
-}
 
 type PersonPatch = Partial<Pick<PersonNode, 'name' | 'nicknames' | 'birth' | 'death' | 'notes' | 'photoUrl' | 'sex'>>
 
@@ -427,6 +424,8 @@ function YearBlank({
 
 interface EditPanelProps {
   sel: PersonNode
+  /** The tree being viewed, which their photo must belong to for the entry to show it. */
+  treeId: string
   /**
    * A reader gets the same entry as plain sentences: nothing to press but the
    * names, and nothing said about what nobody recorded. The kin clauses below
@@ -465,6 +464,7 @@ interface EditPanelProps {
  */
 export function EditPanel({
   sel,
+  treeId,
   readOnly,
   parents,
   siblings,
@@ -555,9 +555,9 @@ export function EditPanel({
   return (
     <div className="ft-edit-panel" ref={panel}>
       <div className="ft-edit-header">
-        <div className="ft-edit-photo">
-          {sel.photoUrl ? <img src={sel.photoUrl} alt={sel.name} /> : initialOf(sel.name)}
-        </div>
+        {/* The photo field is never an image's source as it stands: the slot
+            asks whether it is a photo in this tree, and shows the initial if not. */}
+        <PortraitSlot className="ft-edit-photo" photoUrl={sel.photoUrl} treeId={treeId} name={sel.name} named />
         <div className="ft-entry-title">
           <div className="ft-entry-nameline">
             {readOnly && !sel.name.trim() ? (
