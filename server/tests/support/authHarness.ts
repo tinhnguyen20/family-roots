@@ -17,10 +17,12 @@
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import type { Prisma, User } from '../../src/generated/prisma/client.js'
 import { prisma } from '../../src/prisma.js'
 import { generateRefreshToken, signAccessToken } from '../../src/lib/jwt.js'
+import { env } from '../../src/env.js'
 import { parseConsoleMail, type MailMessage } from './consoleMail.js'
 
 const SERVER_DIR = path.resolve(import.meta.dirname, '../..')
@@ -83,6 +85,8 @@ export interface CallOptions {
   token?: string
   cookie?: string
   body?: unknown
+  /** Sent as they are, after the ones above. */
+  headers?: Record<string, string>
 }
 
 export interface CallResult {
@@ -246,7 +250,7 @@ export function createAuthHarness() {
     })
     const refresh = generateRefreshToken()
     await prisma.refreshToken.create({
-      data: { userId: user.id, tokenHash: refresh.hash, expiresAt: refresh.expiresAt },
+      data: { userId: user.id, sessionId: randomUUID(), tokenHash: refresh.hash, expiresAt: new Date(Date.now() + env.sessionLifetimeMs) },
     })
     return { user, token: signAccessToken({ sub: user.id }), refreshCookie: `rt=${refresh.raw}` }
   }
@@ -269,6 +273,7 @@ export function createAuthHarness() {
         ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}),
         ...(opts.cookie ? { Cookie: opts.cookie } : {}),
+        ...opts.headers,
       },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     })

@@ -1,16 +1,20 @@
-import { apiFetch, setAccessToken, type AuthMethods, type AuthUser } from './api'
+import { apiFetch, setAccessToken, setSessionEnd, type AuthMethods, type AuthUser } from './api'
 
 /** What every route that signs someone in answers, whichever method it was. */
 export interface SessionResponse {
   accessToken: string
   user: AuthUser
+  /** ISO time the session ends: 72 hours after sign-in, however often it renews. */
+  expiresAt: string
 }
 
 /**
- * The one way a response becomes "signed in": keep its token, hand back its
- * user. Phone, dev-login and the email routes all end here.
+ * The one way a response becomes "signed in": keep its token and when the
+ * session ends, hand back its user. Phone, dev-login and the email routes all
+ * end here.
  */
 export function startSession(data: SessionResponse): AuthUser {
+  setSessionEnd(data.expiresAt)
   setAccessToken(data.accessToken)
   return data.user
 }
@@ -177,5 +181,6 @@ export async function updateDisplayName(name: string): Promise<AuthUser> {
 
 export async function logout(): Promise<void> {
   await apiFetch('/auth/logout', { method: 'POST' })
+  setSessionEnd(null)
   setAccessToken(null)
 }

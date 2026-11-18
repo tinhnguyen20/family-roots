@@ -45,11 +45,11 @@ async function ownedTrees(db: Prisma.TransactionClient, accountId: string): Prom
 
 export const prismaPurgeStore: PurgeStore = {
   async candidates(now) {
-    // All three conditions, in SQL as well as in the core, so the confirmBy
-    // index narrows the scan and a stray date on a confirmed account or one
-    // with a phone never even comes back.
+    // All four conditions, in SQL as well as in the core, so the confirmBy
+    // index narrows the scan and a stray date on a confirmed account, one with
+    // a phone or one never reminded never even comes back.
     return prisma.user.findMany({
-      where: { confirmBy: { lte: now }, phone: null, emailConfirmedAt: null },
+      where: { confirmBy: { lte: now }, phone: null, emailConfirmedAt: null, reminderSentAt: { not: null } },
       select: RULE_COLUMNS,
       orderBy: { confirmBy: 'asc' },
     })
@@ -85,6 +85,31 @@ export const prismaPurgeStore: PurgeStore = {
   async markReminded(accountId, at) {
     // updateMany: an account deleted since its reminder went is not an error.
     await prisma.user.updateMany({ where: { id: accountId }, data: { reminderSentAt: at } })
+  },
+
+  async moveConfirmBy(accountId, from, to) {
+    // One conditional write: confirming sets confirmBy to null in the same row,
+    // and a non-null confirmBy is what the app reads as "unconfirmed", so an
+    // account confirmed since it was selected must not match.
+    const moved = await prisma.user.updateMany({
+      where: { id: accountId, confirmBy: from, phone: null, emailConfirmedAt: null },
+      data: { confirmBy: to },
+    })
+    return moved.count === 1
+  },
+
+  async pruneSessions(now) {
+    // Judged as of `now`, not the database's clock, so a row revoked or created
+    // after it counts as live: a cycle run with an old clock reaches only rows
+    // that had already ended by then.
+    return prisma.$executeRaw`
+      DELETE FROM "RefreshToken" AS t
+      WHERE NOT EXISTS (
+        SELECT 1 FROM "RefreshToken" AS live
+        WHERE live."sessionId" = t."sessionId"
+          AND live."expiresAt" > ${now}
+          AND (live."revokedAt" IS NULL OR live."revokedAt" > ${now})
+      )`
   },
 }
 

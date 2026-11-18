@@ -12,18 +12,23 @@
  *   4. An account inside the week before its date gets one reminder, naming the
  *      date and its tree, whose fresh link confirms and voids the earlier one
  *   5. Its log carries account and tree ids, never an address
+ *   6. An account past its date that was never sent a reminder (email was down)
+ *      is not purged: it gets a late reminder, and its date moves a week out
  *
  * Safety: a purge deletes trees for good, so this one can only ever reach rows
  * this section made. It backdates the confirm-by date of exactly its own
  * accounts to 2000 and runs the cycle in this process with its clock set to a
  * minute after that, so the cycle selects accounts whose date is in 2000; no
  * real account has one before the feature existed. It checks that before
- * running anything. The instances it starts run with the purge off.
+ * running anything. The instances it starts run with the purge off. The
+ * accounts it means to purge are given a reminder in 1999, as the purge now
+ * requires; only these rows' dates move.
  */
 
 import WebSocket from 'ws'
 import { prisma } from '../../src/prisma.js'
 import { createPurge, REMINDER_LEAD_MS, type PurgeMode } from '../../src/workers/purge.js'
+import { confirmByFrom } from '../../src/lib/confirmByDay.js'
 import { createReminderSender, prismaPurgeStore } from '../../src/workers/prismaPurgeStore.js'
 import { closeDeletedTree } from '../../src/ws/yjsRooms.js'
 import type { MailMessage } from '../../src/mail/mailer.js'
@@ -40,6 +45,10 @@ const NOW = new Date('2000-01-01T00:01:00Z')
  * as sign-up writes them: the end of January 4 everywhere (lib/confirmByDay.ts).
  */
 const REMIND_BY = new Date('2000-01-05T12:00:00Z')
+/** When the accounts meant to be purged were reminded: a week before PAST. */
+const REMINDED = new Date('1999-12-25T00:00:00Z')
+/** Where a late reminder at NOW moves a date: the end, everywhere, of January 8. */
+const MOVED = confirmByFrom(NOW, 7)
 const BAD_LINK = 'this link has expired or was already used'
 const CLOSE_TREE_UNAVAILABLE = 4003
 const CONFIRM_LINK = new RegExp(`^${process.env.CLIENT_ORIGIN}/#confirm=([A-Za-z0-9_-]+)$`, 'm')
@@ -155,11 +164,19 @@ const section: AuthSection = {
       await newTree(h, a, reminded.token, 'Auth IT reminded')
       const remindedSignUpLink = await signUpToken(a, reminded.email)
 
+      // Past its date, but never reminded: email was down until now.
+      const late = await signUp(h, a, 'late')
+      const lateTree = await newTree(h, a, late.token, 'Auth IT late')
+
       socket = await openSocket(a, doomed.token, doomedTree)
 
       // ── Backdating, of exactly these accounts ──
-      const ours = [doomed.id, confirmed.id, phone.user.id, reminded.id]
-      await prisma.user.updateMany({ where: { id: { in: [doomed.id, confirmed.id, phone.user.id] } }, data: { confirmBy: PAST } })
+      const ours = [doomed.id, confirmed.id, phone.user.id, reminded.id, late.id]
+      await prisma.user.updateMany({
+        where: { id: { in: [doomed.id, confirmed.id, phone.user.id] } },
+        data: { confirmBy: PAST, reminderSentAt: REMINDED },
+      })
+      await prisma.user.update({ where: { id: late.id }, data: { confirmBy: PAST } })
       await prisma.user.update({ where: { id: reminded.id }, data: { confirmBy: REMIND_BY } })
 
       // Everything a cycle at NOW could select, for a purge or a reminder.
@@ -234,20 +251,39 @@ const section: AuthSection = {
 
       // ── 4. The reminder ──
       h.check('the account inside its last week is not purged', (await prisma.user.count({ where: { id: reminded.id } })) === 1)
-      const reminder = sent.length === 1 && sent[0].to === reminded.email ? sent[0] : null
-      h.check('one reminder goes out, to that account alone', reminder !== null, JSON.stringify(sent.map((m) => [m.to, m.subject])))
+      const toReminded = sent.filter((m) => m.to === reminded.email)
+      const reminder = toReminded.length === 1 ? toReminded[0] : null
+      h.check('one reminder goes out to that account', reminder !== null, JSON.stringify(sent.map((m) => [m.to, m.subject])))
       h.check(
         'it names the date and the tree at stake',
         !!reminder && reminder.subject.includes('january 4, 2000') && reminder.text.includes('your account and the tree you started'),
         reminder?.text,
       )
+      const sentBefore = sent.length
       await purgeIn('on').runCycle()
-      h.check('a second cycle does not send it again', sent.length === 1, `${sent.length} sent`)
+      h.check('a second cycle sends no reminder again', sent.length === sentBefore, `${sent.length - sentBefore} more sent`)
       const reminderLink = reminder ? CONFIRM_LINK.exec(reminder.text)?.[1] : undefined
       const old = await h.call(a.api, '/auth/email/confirm', { method: 'POST', body: { token: remindedSignUpLink } })
       h.check('the sign-up link no longer works', old.status === 400 && old.body.error === BAD_LINK, `got ${old.status} ${JSON.stringify(old.body)}`)
       const fresh = await h.call(a.api, '/auth/email/confirm', { method: 'POST', body: { token: reminderLink } })
       h.check('the reminder’s link confirms the account', fresh.status === 200, `got ${fresh.status} ${JSON.stringify(fresh.body)}`)
+
+      // ── 6. Never reminded ──
+      h.check('the account past its date that was never reminded is not purged, with its tree', await stillThere(late.id, lateTree))
+      const lateRow = await prisma.user.findUnique({ where: { id: late.id }, select: { confirmBy: true, reminderSentAt: true } })
+      h.check('its date moves a week out', lateRow?.confirmBy?.getTime() === MOVED.getTime(), lateRow?.confirmBy?.toISOString())
+      h.check('its late reminder is recorded', lateRow?.reminderSentAt?.getTime() === NOW.getTime(), lateRow?.reminderSentAt?.toISOString())
+      const toLate = sent.filter((m) => m.to === late.email)
+      h.check(
+        'one reminder goes to it, naming the moved date',
+        toLate.length === 1 && toLate[0].subject.includes('january 8, 2000'),
+        JSON.stringify(toLate.map((m) => m.subject)),
+      )
+      h.check(
+        'the move is logged by account id',
+        lines.includes(`[purge] account ${late.id} was reminded late; its date moves to ${MOVED.toISOString()}`),
+        lines.join('\n'),
+      )
 
       // ── 5. The log ──
       h.check('no purge line carries an email address', !lines.some((l) => l.includes('@')), lines.join('\n'))

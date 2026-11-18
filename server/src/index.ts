@@ -18,8 +18,13 @@ import { closeDeletedTree } from './ws/yjsRooms.js'
 import { prismaPhotoStore } from './photos/prismaPhotoStore.js'
 import { logMethodsOff } from './lib/methodsOff.js'
 import { mailer } from './mail/appMailer.js'
+import { checkMailer } from './mail/mailer.js'
 
 const app = express()
+
+// A hop count, never `true`: trusting every hop would let a client forge its
+// address past the per-IP sign-in limits. See TRUST_PROXY in env.ts.
+app.set('trust proxy', env.trustProxyHops)
 
 // maxAge: where the API is on another origin than the app, every photo read is
 // preflighted (it carries the bearer header). Two hours is the longest browsers honour.
@@ -68,6 +73,10 @@ startPurge({
 server.listen(env.port, () => {
   console.log(`family-roots server listening on :${env.port}`)
   console.log(`[mail] sending with the ${mailer.kind} mailer`)
+  if (env.isProduction && env.trustProxyHops === 0) {
+    console.warn('[http] TRUST_PROXY is 0: behind a reverse proxy, every visitor shares one sign-in limit')
+  }
+  void checkMailer(mailer, console)
 })
 
 logMethodsOff(env.authMethods).catch((err) => {

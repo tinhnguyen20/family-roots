@@ -59,16 +59,31 @@ async function errorFrom(res: Response): Promise<ApiError> {
   })
 }
 
+/** Why the last session ended on its own. Signing out yourself is not a reason. */
+export type SessionEndReason = 'expired'
+
 let accessToken: string | null = null
-let onAuthChange: ((user: AuthUser | null) => void) | null = null
+let onAuthChange: ((user: AuthUser | null, reason?: SessionEndReason) => void) | null = null
 let refreshTimer: ReturnType<typeof setTimeout> | null = null
+/** When the session ends, in ms: the `expiresAt` of the last response that started or renewed it. */
+let sessionEnd: number | null = null
+let endTimer: ReturnType<typeof setTimeout> | null = null
+
+/** setTimeout's ceiling. A longer delay overflows and fires at once. */
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
 
 function scheduleProactiveRefresh(token: string) {
   if (refreshTimer) clearTimeout(refreshTimer)
   try {
-    const exp = JSON.parse(atob(token.split('.')[1])).exp as number
-    const delay = exp * 1000 - Date.now() - 5 * 60 * 1000 // 5 min before expiry
-    if (delay > 0) refreshTimer = setTimeout(() => void refreshSession(), delay)
+    const exp = (JSON.parse(atob(token.split('.')[1])) as { exp: number }).exp * 1000
+    // A token that already runs to the session end is the last one: renewing
+    // it could not get a later one, and must not be tried past the end.
+    if (sessionEnd !== null && exp >= sessionEnd) return
+    const delay = exp - Date.now() - 5 * 60 * 1000 // 5 min before expiry
+    if (delay > 0 && delay <= MAX_TIMEOUT_MS) {
+      // A failure here is a network one; the next request's 401 renews instead.
+      refreshTimer = setTimeout(() => void refreshSession().catch(() => {}), delay)
+    }
   } catch {
     // malformed token — reactive refresh on 401 will cover it
   }
@@ -84,7 +99,39 @@ export function getAccessToken(): string | null {
   return accessToken
 }
 
-export function setAuthChangeListener(listener: ((user: AuthUser | null) => void) | null) {
+/** Signs out on the spot, as the server would on the next request, once the session's end has come. */
+function checkSessionEnd() {
+  if (sessionEnd === null || Date.now() < sessionEnd) return
+  setSessionEnd(null)
+  setAccessToken(null)
+  onAuthChange?.(null, 'expired')
+}
+
+/**
+ * Remembers when the session ends (an ISO timestamp, or null when signed out)
+ * and signs out at that moment. Set before the access token, so the proactive
+ * renewal can be kept inside it. A value that is missing or unreadable, or too
+ * far out for a timer, schedules nothing: the server's refusals still end it.
+ */
+export function setSessionEnd(expiresAt: string | null | undefined) {
+  if (endTimer) { clearTimeout(endTimer); endTimer = null }
+  const at = expiresAt ? Date.parse(expiresAt) : NaN
+  sessionEnd = Number.isFinite(at) ? at : null
+  if (sessionEnd === null) return
+  const delay = sessionEnd - Date.now()
+  if (delay <= 0) checkSessionEnd()
+  else if (delay <= MAX_TIMEOUT_MS) endTimer = setTimeout(checkSessionEnd, delay)
+}
+
+// Timers stand still while a laptop sleeps, so the end is checked again as
+// soon as the tab is looked at.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkSessionEnd()
+  })
+}
+
+export function setAuthChangeListener(listener: ((user: AuthUser | null, reason?: SessionEndReason) => void) | null) {
   onAuthChange = listener
 }
 
@@ -100,14 +147,38 @@ export function refreshSession(): Promise<AuthUser | null> {
   return refreshInFlight
 }
 
+/**
+ * Renewal, one tab at a time across the browser. Renewal rotates the cookie, so
+ * a tab that waited its turn sends the successor the tab before it received and
+ * renews cleanly. Without Web Locks, each tab still sends one renewal at a time.
+ */
+const REFRESH_LOCK = 'family-roots:refresh'
+
+function oneTabAtATime<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  return locks ? locks.request(REFRESH_LOCK, fn) : fn()
+}
+
 async function doRefresh(): Promise<AuthUser | null> {
-  const res = await fetch(`${API_BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
+  let res: Response
+  try {
+    res = await oneTabAtATime(() => fetch(`${API_BASE}/auth/refresh`, { method: 'POST', credentials: 'include' }))
+  } catch (err) {
+    // The server never saw it, so the cookie is as it was. On load that means
+    // signed out for this page load only, rather than loading forever; once
+    // signed in, the request that needed a token fails with the network.
+    if (accessToken !== null) throw err
+    onAuthChange?.(null)
+    return null
+  }
   if (!res.ok) {
+    setSessionEnd(null)
     setAccessToken(null)
     onAuthChange?.(null)
     return null
   }
-  const data = (await res.json()) as { accessToken: string; user: AuthUser }
+  const data = (await res.json()) as { accessToken: string; user: AuthUser; expiresAt?: string }
+  setSessionEnd(data.expiresAt)
   setAccessToken(data.accessToken)
   onAuthChange?.(data.user)
   return data.user

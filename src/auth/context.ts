@@ -1,9 +1,15 @@
 import { createContext } from 'react'
-import type { AuthUser } from './api'
+import type { AuthUser, SessionEndReason } from './api'
 
 export interface AuthContextValue {
   status: 'loading' | 'authenticated' | 'unauthenticated'
   user: AuthUser | null
+  /**
+   * Why the last session ended on its own: 'expired' once its 72 hours ran
+   * out. Null otherwise, including after signing out yourself; the next
+   * sign-in clears it.
+   */
+  endReason: SessionEndReason | null
   requestOtp: (phone: string) => Promise<void>
   confirmOtp: (phone: string, code: string) => Promise<AuthUser>
   /** Creates an email account and signs in to it, unconfirmed. */

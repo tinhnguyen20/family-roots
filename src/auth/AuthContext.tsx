@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { AuthUser } from './api'
+import type { AuthUser, SessionEndReason } from './api'
 import { setAuthChangeListener, refreshSession } from './api'
 import {
   addEmail,
@@ -23,11 +23,14 @@ import { AuthContext, type AuthContextValue } from './context'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthContextValue['status']>('loading')
   const [user, setUser] = useState<AuthUser | null>(null)
+  const [endReason, setEndReason] = useState<SessionEndReason | null>(null)
 
   useEffect(() => {
-    setAuthChangeListener((u) => {
+    setAuthChangeListener((u, reason) => {
       setUser(u)
       setStatus(u ? 'authenticated' : 'unauthenticated')
+      if (u) setEndReason(null)
+      else if (reason) setEndReason(reason)
     })
     refreshSession().then((u) => {
       setUser(u)
@@ -39,12 +42,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const adopt = useCallback((u: AuthUser) => {
     setUser(u)
     setStatus('authenticated')
+    setEndReason(null)
   }, [])
 
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
       user,
+      endReason,
       requestOtp,
       confirmOtp: async (phone, code) => {
         const u = await confirmOtp(phone, code)
@@ -111,7 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         : undefined,
     }),
-    [status, user, adopt],
+    [status, user, endReason, adopt],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

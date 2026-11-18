@@ -14,7 +14,7 @@ import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createConsoleMailer } from '../src/mail/consoleMailer.js'
 import { confirmLink, resetLink } from '../src/mail/links.js'
-import { selectMailer, sendAfterResponse, type Mailer } from '../src/mail/mailer.js'
+import { checkMailer, selectMailer, sendAfterResponse, type Mailer } from '../src/mail/mailer.js'
 import {
   confirmEmailMessage,
   passwordChangedMessage,
@@ -268,5 +268,43 @@ describe('the password-changed message', () => {
     assert.equal(msg.subject, 'your password was changed')
     assert.match(msg.text, /if this wasn't you, reset your password/)
     assert.doesNotMatch(msg.html, /<a /, 'it carries no link')
+  })
+})
+
+describe('the startup check', () => {
+  const recorder = () => {
+    const out: string[] = []
+    const err: string[] = []
+    return { out, err, log: { log: (l: string) => out.push(l), error: (l: string) => err.push(l) } }
+  }
+
+  it('says so when the mail server takes the connection', async () => {
+    const r = recorder()
+    await checkMailer({ send: async () => {}, verify: async () => {} }, r.log)
+    assert.deepEqual(r.out, ['[mail] SMTP connection checked'])
+    assert.deepEqual(r.err, [])
+  })
+
+  it('logs a failure as an error, without any address the provider quoted, and does not throw', async () => {
+    const r = recorder()
+    const failing: Mailer = {
+      send: async () => {},
+      verify: async () => {
+        throw new Error('535 authentication failed for <ops@example.com>')
+      },
+    }
+    await checkMailer(failing, r.log)
+    assert.deepEqual(r.err, ['[mail] SMTP check failed: 535 authentication failed for <<address>>'])
+  })
+
+  it('says nothing for a mailer with no server to reach', async () => {
+    const r = recorder()
+    await checkMailer(createConsoleMailer(), r.log)
+    assert.deepEqual([...r.out, ...r.err], [])
+  })
+
+  it('is offered by the SMTP adapter, and building it connects to nothing', () => {
+    const smtp = selectMailer({ isProduction: true, emailOn: true, smtpUrl: 'smtp://u:p@127.0.0.1:1', from: 'a@example.test' })
+    assert.equal(typeof smtp.verify, 'function')
   })
 })

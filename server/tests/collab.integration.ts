@@ -20,7 +20,7 @@
 import 'dotenv/config'
 import WebSocket from 'ws'
 import { prisma } from '../src/prisma.js'
-import { signAccessToken, generateRefreshToken } from '../src/lib/jwt.js'
+import { signAccessToken } from '../src/lib/jwt.js'
 import { wsUrl } from './support/wsTicket.js'
 
 const API = 'http://localhost:4000/api'
@@ -57,10 +57,6 @@ async function getOrCreateUser(phone: string, name: string) {
     create: { phone, name },
   })
   const token = signAccessToken({ sub: user.id })
-  const refresh = generateRefreshToken()
-  await prisma.refreshToken.create({
-    data: { userId: user.id, tokenHash: refresh.hash, expiresAt: refresh.expiresAt },
-  })
   return { user, token }
 }
 

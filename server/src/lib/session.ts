@@ -1,7 +1,9 @@
 import type { Response } from 'express'
 import type { Prisma, User } from '../generated/prisma/client.js'
+import { randomUUID } from 'node:crypto'
 import { prisma } from '../prisma.js'
-import { generateRefreshToken, signAccessToken } from './jwt.js'
+import { generateRefreshToken, hashRefreshToken, signAccessToken } from './jwt.js'
+import { refreshVerdict } from './refreshVerdict.js'
 import { randomDisplayName } from './displayName.js'
 import { serializeUser } from './userView.js'
 import { env } from '../env.js'
@@ -12,7 +14,12 @@ export { serializeUser, type WireUser } from './userView.js'
  * Where every route that proves who someone is ends: phone sign-in, dev-login
  * and refresh today, the email routes next. Whichever method it was, the
  * result is the same account, the same refresh cookie and the same
- * `{ accessToken, user }`, so nothing past the auth router can tell them apart.
+ * `{ accessToken, user, expiresAt }`, so nothing past the auth router can tell
+ * them apart.
+ *
+ * A session is one sign-in: a chain of refresh tokens sharing a sessionId and
+ * one end, 72 hours after sign-in. Renewal rotates the token but never moves
+ * the end.
  */
 
 export const REFRESH_COOKIE = 'rt'
@@ -52,31 +59,98 @@ export async function ensureDisplayName(user: User): Promise<User> {
   return prisma.user.update({ where: { id: user.id }, data: { name: randomDisplayName() } })
 }
 
-/**
- * Signs `user` in: fills a missing display name, creates a refresh token, sets
- * the cookie and answers `{ accessToken, user }`.
- *
- * `rotating` is the id of the refresh token this one replaces. It is revoked in
- * the same transaction the new one is created in, so a refresh never leaves an
- * account with both or neither.
- */
-export async function startSession(res: Response, user: User, opts: { rotating?: string } = {}): Promise<void> {
-  const named = await ensureDisplayName(user)
-
-  const refresh = generateRefreshToken()
-  const create = prisma.refreshToken.create({
-    data: { userId: named.id, tokenHash: refresh.hash, expiresAt: refresh.expiresAt },
+/** The cookie and the body every session route answers with. */
+function answer(res: Response, user: User, raw: string, expiresAt: Date) {
+  setRefreshCookie(res, raw, expiresAt)
+  res.json({
+    accessToken: signAccessToken({ sub: user.id }, expiresAt),
+    user: serializeUser(user),
+    expiresAt: expiresAt.toISOString(),
   })
-  if (opts.rotating) {
-    await prisma.$transaction([
-      prisma.refreshToken.update({ where: { id: opts.rotating }, data: { revokedAt: new Date() } }),
-      create,
-    ])
-  } else {
-    await create
+}
+
+/**
+ * Signs `user` in: fills a missing display name, starts a session ending
+ * 72 hours from now, sets the cookie and answers `{ accessToken, user, expiresAt }`.
+ */
+export async function startSession(res: Response, user: User): Promise<void> {
+  const named = await ensureDisplayName(user)
+  const refresh = generateRefreshToken()
+  const expiresAt = new Date(Date.now() + env.sessionLifetimeMs)
+  await prisma.refreshToken.create({
+    data: { userId: named.id, sessionId: randomUUID(), tokenHash: refresh.hash, expiresAt },
+  })
+  answer(res, named, refresh.raw, expiresAt)
+}
+
+/**
+ * Renews the session the refresh cookie `raw` belongs to (see refreshVerdict
+ * for the four outcomes). The token is claimed with a conditional update, so of
+ * two renewals sent with one cookie exactly one rotates it; the other finds it
+ * revoked and is answered as a race.
+ */
+export async function renewSession(res: Response, raw: string | undefined): Promise<void> {
+  if (!raw) {
+    clearRefreshCookie(res)
+    res.status(401).json({ error: 'No refresh token' })
+    return
   }
-  setRefreshCookie(res, refresh.raw, refresh.expiresAt)
-  res.json({ accessToken: signAccessToken({ sub: named.id }), user: serializeUser(named) })
+  const now = new Date()
+  type Held = Prisma.RefreshTokenGetPayload<{ include: { user: true } }>
+  type Outcome =
+    | { verdict: 'renew'; token: Held; raw: string }
+    | { verdict: 'reuse'; token: Held }
+    | { verdict: 'race' | 'refuse' }
+  const outcome = await prisma.$transaction(async (tx): Promise<Outcome> => {
+    const token = await tx.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(raw) }, include: { user: true } })
+    const live = token?.revokedAt
+      ? await tx.refreshToken.count({ where: { sessionId: token.sessionId, revokedAt: null, expiresAt: { gt: now } } })
+      : 0
+    const verdict = refreshVerdict(token, live, now, env.refreshReuseGraceMs)
+    if (!token || verdict === 'refuse' || verdict === 'race') return { verdict: verdict === 'race' ? 'race' : 'refuse' }
+
+    if (verdict === 'reuse') {
+      await tx.refreshToken.updateMany({ where: { sessionId: token.sessionId, revokedAt: null }, data: { revokedAt: now } })
+      return { verdict, token }
+    }
+
+    const claimed = await tx.refreshToken.updateMany({ where: { id: token.id, revokedAt: null }, data: { revokedAt: now } })
+    if (claimed.count === 0) return { verdict: 'race' }
+    const next = generateRefreshToken()
+    await tx.refreshToken.create({
+      data: { userId: token.userId, sessionId: token.sessionId, tokenHash: next.hash, expiresAt: token.expiresAt },
+    })
+    return { verdict, token, raw: next.raw }
+  })
+
+  switch (outcome.verdict) {
+    case 'renew': {
+      const named = await ensureDisplayName(outcome.token.user)
+      answer(res, named, outcome.raw, outcome.token.expiresAt)
+      return
+    }
+    case 'race':
+      // The cookie stays: the browser most likely holds the successor already.
+      res.status(401).json({ error: 'Refresh token already renewed' })
+      return
+    case 'reuse':
+      // Ids only, as the purge logs: never a phone number or an address.
+      console.warn(`[auth] refresh token reused: session ${outcome.token.sessionId} of account ${outcome.token.userId} revoked`)
+      clearRefreshCookie(res)
+      res.status(401).json({ error: 'Invalid refresh token' })
+      return
+    case 'refuse':
+      clearRefreshCookie(res)
+      res.status(401).json({ error: 'Invalid refresh token' })
+      return
+  }
+}
+
+/** Ends the session the refresh cookie `raw` belongs to: every token in it is revoked. */
+export async function endSession(raw: string): Promise<void> {
+  const token = await prisma.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(raw) }, select: { sessionId: true } })
+  if (!token) return
+  await prisma.refreshToken.updateMany({ where: { sessionId: token.sessionId, revokedAt: null }, data: { revokedAt: new Date() } })
 }
 
 /**

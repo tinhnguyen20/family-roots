@@ -3,8 +3,7 @@ import rateLimit from 'express-rate-limit'
 import type { User } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { checkVerification, startVerification } from '../lib/twilio.js'
-import { hashRefreshToken } from '../lib/jwt.js'
-import { clearRefreshCookie, ensureDisplayName, REFRESH_COOKIE, serializeUser, startSession } from '../lib/session.js'
+import { clearRefreshCookie, endSession, ensureDisplayName, REFRESH_COOKIE, renewSession, serializeUser, startSession } from '../lib/session.js'
 import { devLoginSchema, otpCheckSchema, otpStartSchema, updateMeSchema } from '../lib/validation.js'
 import { findTestUserByKey, tryLoadTestFixtures } from '../lib/testUsers.js'
 import { requireAuth } from '../middleware/auth.js'
@@ -64,25 +63,12 @@ authRouter.post('/otp/check', requireMethod('phone'), otpCheckLimiter, async (re
 })
 
 authRouter.post('/refresh', async (req, res) => {
-  const raw = req.cookies?.[REFRESH_COOKIE] as string | undefined
-  if (!raw) return res.status(401).json({ error: 'No refresh token' })
-
-  const hash = hashRefreshToken(raw)
-  const existing = await prisma.refreshToken.findUnique({ where: { tokenHash: hash }, include: { user: true } })
-  if (!existing || existing.revokedAt || existing.expiresAt < new Date()) {
-    clearRefreshCookie(res)
-    return res.status(401).json({ error: 'Invalid refresh token' })
-  }
-
-  await startSession(res, existing.user, { rotating: existing.id })
+  await renewSession(res, req.cookies?.[REFRESH_COOKIE] as string | undefined)
 })
 
 authRouter.post('/logout', async (req, res) => {
   const raw = req.cookies?.[REFRESH_COOKIE] as string | undefined
-  if (raw) {
-    const hash = hashRefreshToken(raw)
-    await prisma.refreshToken.updateMany({ where: { tokenHash: hash, revokedAt: null }, data: { revokedAt: new Date() } })
-  }
+  if (raw) await endSession(raw)
   clearRefreshCookie(res)
   res.json({ ok: true })
 })

@@ -308,8 +308,8 @@ DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/family_roots
 REDIS_URL=redis://HOST:6379
 CLIENT_ORIGIN=https://family.example.com
 JWT_ACCESS_SECRET=...       # openssl rand -base64 48
-JWT_REFRESH_SECRET=...      # a different one
 AUTH_METHODS=phone,email
+TRUST_PROXY=1               # one reverse proxy in front of the API
 PURGE_MODE=dry-run          # for the first few days, see the checklist
 # plus TWILIO_* for phone, SMTP_URL and MAIL_FROM for email
 ```
@@ -394,14 +394,15 @@ production. `server/.env.example` explains each one in more detail.
 | --- | --- | --- |
 | `DATABASE_URL` | yes | Postgres connection string. |
 | `CLIENT_ORIGIN` | yes | The public origin of the web app. It is the only origin CORS allows, and the base of every link in every email. |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | yes | Signing secrets for sessions. Changing them signs everyone out. |
+| `JWT_ACCESS_SECRET` | yes | Signing secret for access tokens. Changing it costs each open tab one renewal; nobody is signed out. Refresh tokens are random values the server keeps hashed, so they need no secret. |
 | `REDIS_URL` | for 2+ instances | Defaults to `redis://127.0.0.1:6379`. If Redis is unreachable, the server logs it and keeps working as a single instance. |
 | `PORT` | no | Defaults to 4000. |
 | `AUTH_METHODS` | no | `phone`, `email`, or `phone,email`. Unset means phone only. The sign-in screen shows only what is on, and a method that is off answers 404. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` | with phone on | Twilio Verify credentials for texted codes. |
 | `SMTP_URL`, `MAIL_FROM` | with email on, in production | Where email goes. Leave both unset locally, and every email is printed to the server log, links included. |
 | `CONFIRM_GRACE_DAYS` | no | Days a new email account has to confirm its address (30). |
-| `PURGE_MODE` | no | `on` (default), `dry-run` or `off`. `on` deletes unconfirmed email accounts past their confirm-by date, **with every tree they own**, and sends each one a reminder the week before. |
+| `TRUST_PROXY` | behind a proxy | How many reverse proxies stand in front of the API: `1` behind Caddy or nginx, `0` (default) when clients reach it directly. The per-IP sign-in limits count by the address this many hops back. Too low, and every visitor shares one allowance; too high, and a client can forge its address past the limits. |
+| `PURGE_MODE` | no | `on` (default), `dry-run` or `off`. `on` deletes unconfirmed email accounts past their confirm-by date, **with every tree they own**, and sends each one a reminder the week before. Nobody is deleted until their reminder has actually been sent, so broken email deletes nothing. A reminder that goes out less than 3 days before the date, because email was failing, moves the date a week out and names the new one. Every mode, `off` included, also deletes the refresh tokens of sessions that have ended. |
 | `PURGE_INTERVAL_MS` | no | How often the purge runs (an hour). |
 | `PHOTO_UPLOAD_MAX_BYTES` | no | Largest photo upload, in bytes (2 MB). |
 | `PHOTO_MAX_PIXELS` | no | Most pixels an upload may declare (4,000,000). Refused from its header, before decoding. |
@@ -444,8 +445,11 @@ removes along with an unconfirmed account.
       `test-users.json`, anyone who presses a button is signed in as that test
       user. Exposing the dev server through a tunnel is enough for this to
       happen.
-- [ ] `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` are long random values,
-      different from each other and from the ones in `.env.example`.
+- [ ] `JWT_ACCESS_SECRET` is a long random value, different from the one in
+      `.env.example`.
+- [ ] `TRUST_PROXY` is the number of reverse proxies in front of the API (`1`
+      behind one Caddy or nginx). In production the server warns at startup
+      when it is `0`.
 - [ ] `CLIENT_ORIGIN` is the exact public origin (`https://…`, no trailing
       slash). Email links and CORS both depend on it. Invite links use whatever
       host the inviter is on, so serve the app from one canonical host.
@@ -467,6 +471,10 @@ removes along with an unconfirmed account.
       which mailer is in use. SPF and DKIM are set up for the sending domain.
       Sign-up, the confirmation link and "Forgot password?" all work end to
       end with a real address.
+- [ ] The startup log says `[mail] SMTP connection checked`, not
+      `[mail] SMTP check failed`. Alert on both `[mail] SMTP check failed` and
+      `[mail] send failed`: a failed send is otherwise only a log line, and the
+      first sign of bad credentials is someone who never got their email.
 - [ ] `PURGE_MODE=dry-run` for the first few days. Read the `[purge] dry-run`
       lines in the log, then switch to `on`. Deletions made by the purge can
       only be undone from a backup.
@@ -505,11 +513,12 @@ removes along with an unconfirmed account.
 
 These need code changes before a public launch.
 
-- [ ] **The server doesn't trust its proxy.**
-      [`server/src/index.ts`](server/src/index.ts) never sets Express's
-      `trust proxy`, so behind a proxy every request appears to come from the
-      proxy. The per-IP sign-in limits (10 code requests per 15 minutes, for
-      example) then become a single allowance shared by every visitor.
+- [ ] **Account emails are sent once, with no retry.** A confirmation, reset
+      or password-changed email whose send fails is logged
+      (`[mail] send failed`) and not tried again. The person can ask for it
+      again, and the purge's reminder does retry until it is sent, so a failed
+      send can't cost anyone their trees. An outbox table, drained with
+      retries, would fix it if it ever matters.
 - [ ] **The web image can't point its socket at another host.** The Dockerfile
       doesn't pass `VITE_WS_BASE_URL` through. This only matters for a
       split-origin deploy and for the compose `prod` profile.
