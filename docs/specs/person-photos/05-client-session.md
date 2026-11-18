@@ -1,7 +1,7 @@
 ---
 title: "Client session, transport and adapter"
 spec: docs/specs/person-photos.md
-status: open
+status: done
 blocked_by: [04]
 ---
 
