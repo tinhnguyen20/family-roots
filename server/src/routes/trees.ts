@@ -34,9 +34,12 @@ import {
 import { emitTreeEvent } from '../services/emitTreeEvent.js'
 import { closeDeletedTree, closeMemberSockets, roomHasPerson } from '../ws/yjsRooms.js'
 import type { RelationEdge } from '../ws/types.js'
+import { prismaPhotoStore } from '../photos/prismaPhotoStore.js'
+import { photosRouter } from './photos.js'
 
 export const treesRouter = Router()
 treesRouter.use(requireAuth)
+treesRouter.use('/:id/photos', photosRouter)
 
 const ROLE_RANK = { VIEWER: 0, COMMENTER: 1, EDITOR: 2, ADMIN: 3 } as const
 
@@ -151,6 +154,9 @@ treesRouter.delete('/:id', async (req, res) => {
   await requireTreeRole(req.params.id, req.user!.sub, 'OWNER')
   await prisma.familyTree.delete({ where: { id: req.params.id } })
   closeDeletedTree(req.params.id)
+  // After the commit. For Postgres the cascade has already taken the photos; an
+  // adapter whose bytes live elsewhere removes them here.
+  await prismaPhotoStore.removeTree(req.params.id)
   res.status(204).end()
 })
 

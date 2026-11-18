@@ -15,12 +15,15 @@ import { createRedisDrainLease } from './workers/redisDrainLease.js'
 import { startPurge } from './workers/purge.js'
 import { createReminderSender, prismaPurgeStore } from './workers/prismaPurgeStore.js'
 import { closeDeletedTree } from './ws/yjsRooms.js'
+import { prismaPhotoStore } from './photos/prismaPhotoStore.js'
 import { logMethodsOff } from './lib/methodsOff.js'
 import { mailer } from './mail/appMailer.js'
 
 const app = express()
 
-app.use(cors({ origin: env.clientOrigin, credentials: true }))
+// maxAge: where the API is on another origin than the app, every photo read is
+// preflighted (it carries the bearer header). Two hours is the longest browsers honour.
+app.use(cors({ origin: env.clientOrigin, credentials: true, maxAge: 7200 }))
 app.use(express.json())
 app.use(cookieParser())
 
@@ -55,7 +58,10 @@ startPurge({
   clock: () => new Date(),
   sendReminder: createReminderSender({ mailer, clientOrigin: env.clientOrigin }),
   // After the commit, as the tree-delete route does, and across instances through Redis.
-  onTreesDeleted: async (treeIds) => treeIds.forEach(closeDeletedTree),
+  onTreesDeleted: async (treeIds) => {
+    treeIds.forEach(closeDeletedTree)
+    await Promise.all(treeIds.map((id) => prismaPhotoStore.removeTree(id)))
+  },
   log: (line) => console.log(line),
 })
 

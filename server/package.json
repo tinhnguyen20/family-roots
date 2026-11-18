@@ -15,6 +15,7 @@
     "test:tree-delete": "tsx tests/tree-delete.integration.ts",
     "test:access": "tsx tests/access.integration.ts",
     "test:auth": "tsx tests/auth.integration.ts",
+    "test:photos": "tsx tests/photos.integration.ts",
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
