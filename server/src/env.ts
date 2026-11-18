@@ -129,6 +129,33 @@ export const env = {
    */
   awarenessFlushMs: num('AWARENESS_FLUSH_MS', 50),
 
+  // ── Photos ──────────────────────────────────────────────────────
+
+  /**
+   * Largest upload of a photo, in bytes. The app's own crop sends tens of
+   * kilobytes; this is headroom, not a target.
+   */
+  photoUploadMaxBytes: num('PHOTO_UPLOAD_MAX_BYTES', 2 * 1024 * 1024),
+  /** Most pixels an uploaded picture may declare. Refused from its header, before it is decoded. */
+  photoMaxPixels: num('PHOTO_MAX_PIXELS', 4_000_000),
+  /** Side of the square a photo is stored at. Smaller pictures keep their own size. */
+  photoStoredSide: num('PHOTO_STORED_SIDE', 320),
+  /** Largest stored photo, in bytes. Intake never keeps anything bigger. */
+  photoStoredMaxBytes: num('PHOTO_STORED_MAX_BYTES', 64 * 1024),
+  /**
+   * Photos one account may store per window. Counted from the Photo table, so it
+   * holds across instances.
+   */
+  photoUploadsPerWindow: num('PHOTO_UPLOADS_PER_WINDOW', 30),
+  photoUploadWindowMs: num('PHOTO_UPLOAD_WINDOW_MS', 15 * 60 * 1000),
+  /** Stored photos one tree may hold. */
+  photosPerTree: num('PHOTOS_PER_TREE', 5000),
+  /**
+   * Photo intakes one instance runs at once. Image work shares Node's thread
+   * pool with password hashing, so this keeps uploads from slowing sign-in.
+   */
+  photoIntakeSlots: num('PHOTO_INTAKE_SLOTS', 2),
+
   // ── Mail ────────────────────────────────────────────────────────
   // Optional here; mail/mailer.ts selectMailer decides whether the server can
   // start without them. An empty value counts as unset.
