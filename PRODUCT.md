@@ -66,10 +66,18 @@ The path through the product, read from the build:
    of being given a link.
 4. **Editor:** a canvas of people joined by lines.
    - Add a person, or add a parent, child, partner or sibling around someone.
-   - Edit a person: name, nicknames, date of birth, date of death, sex, notes.
-     Each date is a month and a day picked from lists and a year typed in, any
-     of which may be left empty, so a year alone or a birthday without its
-     year can be recorded.
+   - Edit a person: photo, name, nicknames, date of birth, date of death, sex,
+     notes. Each date is a month and a day picked from lists and a year typed
+     in, any of which may be left empty, so a year alone or a birthday without
+     its year can be recorded. A photo is a JPEG or PNG from the device,
+     cropped to a square before it is saved; it then shows in the entry, on
+     the person's box and in search, for everyone in the tree.
+   - Say which person is you, with "This is me" in their entry. Anyone in a
+     tree can, whatever their role, and someone who can only view or comment
+     can then set the photo on that one person and change nothing else about
+     them. Who marked whom is seen only by the member and the admins, who see
+     it in the list of who has access and can clear it. Whoever starts a tree
+     is marked as the person it starts with.
    - Record parents, partners and children against people already on the canvas.
    - Search by name or nickname; highlight one person's immediate family, their
      mother's side or their father's side.
@@ -119,6 +127,8 @@ and then straight into the tree.
 
 - **Roles:** "Can view", "Can comment", "Can edit", "Admin". Only an admin can
   delete a tree. The interface offers a person only what their role allows.
+  Every role can mark one person as itself and set that person's photo; only
+  "Can edit" and above can change anyone else's.
 - **Relationship model:**
   - A person has at most two recorded parents.
   - A partnership is "Married" or "Previously married". The vocabulary was
@@ -131,6 +141,11 @@ and then straight into the tree.
     product call one side of a family "Mom's side" and the other "Dad's side".
 - **Deleting a whole tree** takes two presses and typing the tree's name back.
   It removes every person and relationship for everyone who shares the tree.
+- **Photos stay in the family.** A photo loads only for members of its tree;
+  its address shows nothing to anyone else. The server accepts only real JPEG
+  and PNG pictures and stores a small square it made itself, with where and
+  when the picture was taken stripped out. Removing a person keeps their
+  photo stored; deleting the tree deletes every photo in it.
 - **Search** ignores diacritics and tolerates near-misses, so a name typed
   without its marks still finds the person.
 - **Changes are live.** An edit by one person appears on everyone else's canvas
@@ -171,6 +186,11 @@ Settled by the owner on 2026-11-08, with email sign-in: **sign in** (never "log
 in"; "log out" stays); **confirm** an email (never "verify"); **account**. The
 interface never says "user" or "credential".
 
+Added with photos (`docs/specs/person-photos.md`): **photo** (never "avatar",
+which is kept for the circles showing who is present); **use photo**, the
+crop's one button; **This is me** and **This isn't me**, for saying which
+person is you.
+
 ### Open decisions
 
 - **The product's name.** The interface says "our family tree"; the repository
@@ -178,8 +198,6 @@ interface never says "user" or "credential".
 - **What success means**, and how it would be measured.
 - **Commenting.** A "Can comment" role exists and can be granted. The build has
   no way to leave a comment.
-- **Photos.** A person can carry a photo and the interface displays one, but
-  there is no way to add one.
 - **Vietnamese names.** The build handles them (search, two-line name fitting)
   and the test data is full of them, but this has not been stated as a
   requirement.

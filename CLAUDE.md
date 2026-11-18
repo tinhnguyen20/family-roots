@@ -45,3 +45,9 @@ the parent/union edges will dangle.
 One catch: `loadRoom` in `server/src/ws/yjsRooms.ts` hydrates a room from the persisted `YjsDoc`
 blob in preference to Postgres. Rows written straight into Postgres stay invisible until that
 blob is dropped and the room reloaded.
+
+Photos come back with the person. A person's `photoUrl` is a photo address
+(`/trees/<treeId>/photos/<photoId>`), and the `Photo` row it names is deleted only with its
+tree, never with the person, so the restored address still resolves. A mark ("This is me",
+`TreeMember.personId`) is membership data, not tree content: it is not in the event log, it was
+cleared when the person was removed, and recovery does not bring it back. The member marks again.
