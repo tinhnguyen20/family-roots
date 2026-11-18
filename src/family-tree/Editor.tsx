@@ -48,7 +48,8 @@ import {
   type NodeView,
 } from './flowNodes'
 import { READABLE_ZOOM, viewportShowing, type Covered } from './framing'
-import { SNAP_THRESHOLD, generationsOf, guideLinesOf, snapY } from './generationGuides'
+import { SNAP_THRESHOLD, generationsOf, guideLinesOf } from './generationGuides'
+import { snapToConnections } from './connectionSnap'
 import { localGuidesVisibilityStore } from './guidesVisibility'
 import { listYears } from './personDates'
 import { SEARCH_LIMIT, searchPeople } from './personSearch'
@@ -428,27 +429,38 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // A marker is positioned from the two people it sits between, so it has to be put
   // back after every change React Flow makes to them — a drag frame included.
   //
-  // The grid snap lands here too, on whichever person node's position just changed:
-  // this runs on every pointer move, the same frame the live position already tracks
-  // the cursor on, so the node visually jumps onto a line as it nears one, live,
-  // rather than only on drop. The authoritative snap — the one `moveNode` commits —
-  // is applied again in `onNodeDragStop` below: React Flow's own end-of-drag position
-  // can be a render ahead of this list, so this copy is a visual best-effort, not the
+  // The snaps land here too, on the person whose position just changed: onto a line
+  // that would run straight (a lone parent over their child, a child under their
+  // parents' marker, a partner's row) and onto the generation grid while it is shown.
+  // This runs on every pointer move, the same frame the live position already tracks
+  // the cursor on, so the node visually jumps into line as it nears one, live, rather
+  // than only on drop. The authoritative snap — the one `moveNode` commits — is
+  // applied again in `onNodeDragStop` below: React Flow's own end-of-drag position can
+  // be a render ahead of this list, so this copy is a visual best-effort, not the
   // thing depended on for correctness.
+  //
+  // Only a lone person snaps. With several dragged together, each would pull towards
+  // where the others were a frame ago, and the group would shear apart.
+  const gridYs = useMemo(() => (showGuides ? guideLines.map((line) => line.y) : []), [showGuides, guideLines])
+  const snapped = useCallback(
+    (id: string, position: { x: number; y: number }, boxes: FlowNode[]) =>
+      snapToConnections(id, position, boxes, relationEdges, junctions, SNAP_THRESHOLD, gridYs),
+    [relationEdges, junctions, gridYs],
+  )
   const onNodesChange = useCallback(
     (changes: NodeChange<FlowNode>[]) =>
       setNodes((ns) => {
         const next = applyNodeChanges(changes, ns)
-        if (!showGuides || guideLines.length === 0) return repositionJunctions(next)
         const moved = new Set(changes.filter((c) => c.type === 'position').map((c) => c.id))
-        const snapped = next.map((node) =>
-          node.type === 'person' && moved.has(node.id)
-            ? { ...node, position: { ...node.position, y: snapY(node.position.y, guideLines, SNAP_THRESHOLD) } }
-            : node,
+        if (moved.size !== 1) return repositionJunctions(next)
+        const [id] = moved
+        return repositionJunctions(
+          next.map((node) =>
+            node.type === 'person' && node.id === id ? { ...node, position: snapped(id, node.position, next) } : node,
+          ),
         )
-        return repositionJunctions(snapped)
       }),
-    [showGuides, guideLines],
+    [snapped],
   )
 
   // Two steps, and the order is the point: what the lines are comes off the
@@ -1276,13 +1288,14 @@ function FlowCanvas(ft: FlowCanvasProps) {
           if (n.type !== 'person') return
           if (!recordPick(n.id)) ft.selectNode(n.id)
         }}
-        onNodeDragStop={(_, n) => {
+        onNodeDragStop={(_, n, dragged) => {
           if (n.type !== 'person') return
           // React Flow's own drag-end position, not the (possibly already-snapped)
           // entry in `nodes` above: the two can be a render apart, and this is the
-          // one commit that has to be right regardless of that timing.
-          const y = showGuides && guideLines.length > 0 ? snapY(n.position.y, guideLines, SNAP_THRESHOLD) : n.position.y
-          ft.moveNode(n.id, n.position.x, y)
+          // one commit that has to be right regardless of that timing. Everyone
+          // else's place is read from `nodes`, where nobody else has moved.
+          const { x, y } = dragged.length === 1 ? snapped(n.id, n.position, nodes) : n.position
+          ft.moveNode(n.id, x, y)
         }}
         // One thing per click, like Escape in the search box, so nobody loses
         // two things at once: the first click on the paper puts away whatever
