@@ -29,3 +29,13 @@ the client" (the bytes fetch only).
 
 Spec "Seam 3", every bullet, in `TreeSession.test.ts`, against the in-memory transport (which grows
 upload and mark, each able to fail).
+
+## Found while building ticket 02
+
+- The server now refuses a person create or update whose `photoUrl` is not `''` or a photo address
+  in this tree. Undoing the removal of a person whose field still holds an old free-text URL
+  re-creates them with that value, and would get a 400. So the session sends `''` in place of
+  any `photoUrl` that `photoAddressFor` rejects, on create (including undo's re-create) and on
+  any update that carries the field. Add a test for it.
+- `PUT /me` checks Postgres, so marking a person added moments ago can get a 400 until the WAL
+  drain has written them (about 100 ms). Report it as the generic failure; there is no need to retry.

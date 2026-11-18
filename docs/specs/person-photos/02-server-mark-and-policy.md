@@ -1,7 +1,7 @@
 ---
 title: "Server: the mark, person-write policy, photo field rule"
 spec: docs/specs/person-photos.md
-status: open
+status: done
 blocked_by: [01]
 ---
 
