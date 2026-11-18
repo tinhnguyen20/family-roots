@@ -95,7 +95,7 @@ async function readHeader(bytes: Uint8Array) {
  */
 async function normalize(bytes: Uint8Array, side: number, limits: IntakeLimits) {
   try {
-    return await sharp(bytes, { limitInputPixels: limits.maxPixels, failOn: 'warning' })
+    return await sharp(bytes, { limitInputPixels: limits.maxPixels, failOn: 'error' })
       .timeout({ seconds: DECODE_SECONDS })
       .rotate()
       .flatten({ background: '#ffffff' })
