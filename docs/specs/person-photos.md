@@ -1074,7 +1074,12 @@ may hold.
 
 ### Not checked
 
-- That an iPhone hands over a JPEG when the picker asks for JPEG and PNG only.
+- That an iPhone hands over a JPEG when the picker asks for JPEG and PNG only (story 3). This
+  needs a device.
+- In a browser, the 409 sentence, "someone else has just said this is them". The offline harness
+  cannot make a 409 on a person it still offers. Its wording is unit-tested in `photoCheck.test.ts`.
+- In a browser, the crop closing when its person is removed. It closes because the entry
+  unmounts, which no browser test watches.
 - The prices in the table.
 - The preflight lifetimes browsers other than Chromium honour, for a deployment that keeps the
   API on another origin.
