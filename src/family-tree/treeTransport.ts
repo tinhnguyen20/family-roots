@@ -4,10 +4,12 @@ import {
   deleteEdge,
   deletePerson,
   getTree,
+  markSelf,
   updateEdge,
   updatePerson,
   updatePositions,
   updateTreeName,
+  uploadPhoto,
 } from './treeApi'
 import type { TreeTransport } from './TreeSession'
 
@@ -16,7 +18,14 @@ export function httpTreeTransport(treeId: string): TreeTransport {
   return {
     load: async () => {
       const detail = await getTree(treeId)
-      return { name: detail.name, nodes: detail.nodes, edges: detail.edges, role: detail.myRole }
+      return {
+        name: detail.name,
+        nodes: detail.nodes,
+        edges: detail.edges,
+        role: detail.myRole,
+        myPersonId: detail.myPersonId,
+        takenPersonIds: detail.takenPersonIds,
+      }
     },
     createPerson: (patch) => createPerson(treeId, patch),
     updatePerson: async (personId, patch) => {
@@ -28,5 +37,7 @@ export function httpTreeTransport(treeId: string): TreeTransport {
     createEdge: (edge) => createEdge(treeId, edge),
     updateEdge: (edgeId, patch) => updateEdge(treeId, edgeId, patch),
     rename: (name) => updateTreeName(treeId, name),
+    uploadPhoto: (picture) => uploadPhoto(treeId, picture),
+    markSelf: (personId) => markSelf(treeId, personId),
   }
 }

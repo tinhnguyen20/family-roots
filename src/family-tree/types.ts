@@ -69,6 +69,10 @@ export interface TreeState {
    * from it. Null while it is still theirs.
    */
   treeGone: 'deleted' | 'removed' | null
+  /** The person this member has marked as themselves ("This is me"), or null. */
+  myPersonId: string | null
+  /** People other members have marked. Who marked them is never known here. */
+  takenPersonIds: string[]
 }
 
 export const NODE_W = 140

@@ -2,7 +2,9 @@ import { canAddParent, candidacyOf } from './candidacy'
 import { FamilyGraph } from './familyGraph'
 import { GENERATION_GAP, generationsOf, neighbouringLineY } from './generationGuides'
 import { autoLayout } from './layout'
-import { can, type Permission, type Role } from './permissions'
+import { can, mayChangePhoto, type Permission, type Role } from './permissions'
+import { photoAddressFor } from './photoAddress'
+import { photoFailureSentence } from './photoCheck'
 import {
   DEFAULT_UNION_KIND,
   type NewEdge,
@@ -54,6 +56,12 @@ export type TreeCommand =
   | { kind: 'addRelative'; personId: string; relative: RelativeKind; unionKind?: UnionKind }
   | { kind: 'updatePerson'; personId: string; patch: PersonPatch }
   | { kind: 'updatePersonField'; personId: string; patch: PersonPatch }
+  /**
+   * A person's photo field and nothing else, written at once: what a photo
+   * change, a photo removal and the undo of either all are. A command of its own
+   * because it is gated by "may change this person's photo", not by editPerson.
+   */
+  | { kind: 'setPhoto'; personId: string; photoUrl: string }
   | { kind: 'removePerson'; personId: string }
   | { kind: 'restorePerson'; person: PersonPatch; edges: EdgeSpec[] }
   | { kind: 'setUnionKind'; unionId: string; unionKind: UnionKind }
@@ -86,12 +94,25 @@ export interface TreeSnapshot {
   gone: boolean
   /** Why: the tree was deleted, or this person was removed from it. Null while it is still here. */
   goneReason: GoneReason | null
+  /** The person this member has marked as themselves ("This is me"), or null. */
+  myPersonId: string | null
+  /** People other members have marked. Who marked them is never known here. */
+  takenPersonIds: string[]
 }
 
 export type GoneReason = 'deleted' | 'removed'
 
 export interface TreeTransport {
-  load(): Promise<{ name: string; nodes: PersonNode[]; edges: RelationEdge[]; role: Role }>
+  load(): Promise<{
+    name: string
+    nodes: PersonNode[]
+    edges: RelationEdge[]
+    role: Role
+    /** The person this member has marked as themselves, or null. */
+    myPersonId: string | null
+    /** People other members have marked, without saying who marked them. */
+    takenPersonIds: string[]
+  }>
   createPerson(patch: PersonPatch): Promise<PersonNode>
   updatePerson(personId: string, patch: PersonPatch): Promise<void>
   updatePositions(positions: Record<string, Position>): Promise<void>
@@ -100,9 +121,18 @@ export interface TreeTransport {
   updateEdge(edgeId: string, patch: UnionPatch): Promise<void>
   deleteEdge(edgeId: string): Promise<void>
   rename(name: string): Promise<void>
+  /** Store a picture in this tree. Resolves with its photo address. */
+  uploadPhoto(picture: Blob): Promise<string>
+  /** Mark a person as this member, or nobody. Resolves with the person now marked. */
+  markSelf(personId: string | null): Promise<string | null>
 }
 
 export interface TreeSessionOptions {
+  /**
+   * The tree this session edits. A photo field is only ever an address in this
+   * tree (./photoAddress), so the session has to know which one it is in.
+   */
+  treeId: string
   /** Debounce before a rename reaches the transport. */
   renameDebounceMs?: number
   /** Debounce before a field edit (name/birth/death/notes/...) reaches the transport. */
@@ -135,7 +165,7 @@ const ROW_GAP = 20
  * Positions travel as updatePerson, and autoLayout/setPositions write the same
  * field, so arranging a tree is editPerson rather than a permission of its own.
  */
-const PERMISSION_FOR: Record<TreeCommand['kind'], Permission> = {
+const PERMISSION_FOR: Record<Exclude<TreeCommand['kind'], 'setPhoto'>, Permission> = {
   addPerson: 'editPerson',
   addRelative: 'editRelationships',
   updatePerson: 'editPerson',
@@ -168,10 +198,13 @@ const EMPTY_SNAPSHOT: TreeSnapshot = {
   canUndo: false,
   gone: false,
   goneReason: null,
+  myPersonId: null,
+  takenPersonIds: [],
 }
 
 export class TreeSession {
   private readonly transport: TreeTransport
+  private readonly treeId: string
   private readonly renameDebounceMs: number
   private readonly fieldDebounceMs: number
   private readonly historyLimit: number
@@ -184,6 +217,9 @@ export class TreeSession {
     // reads it as "no" and offers nothing; the gate below has nothing to check
     // against, and the server stays the only enforcement until it does.
     role: null as Role | null,
+    // Membership data read with the role, never tree content: no event, no undo.
+    myPersonId: null as string | null,
+    takenPersonIds: [] as string[],
   }
 
   private pending = new Map<number, PendingOp>()
@@ -205,8 +241,9 @@ export class TreeSession {
   private gone = false
   private goneReason: GoneReason | null = null
 
-  constructor(transport: TreeTransport, options: TreeSessionOptions = {}) {
+  constructor(transport: TreeTransport, options: TreeSessionOptions) {
     this.transport = transport
+    this.treeId = options.treeId
     this.renameDebounceMs = options.renameDebounceMs ?? 500
     this.fieldDebounceMs = options.fieldDebounceMs ?? 500
     this.historyLimit = options.historyLimit ?? 40
@@ -242,6 +279,8 @@ export class TreeSession {
         edges: new Map(detail.edges.map((e) => [e.id, e])),
         name: detail.name,
         role: detail.role,
+        myPersonId: detail.myPersonId,
+        takenPersonIds: detail.takenPersonIds,
       }
       this.status = 'ready'
     } catch {
@@ -255,14 +294,87 @@ export class TreeSession {
   /** Remote truth from collaborators. Pending local ops survive it. */
   reconcile(remote: { nodes?: PersonNode[]; edges?: RelationEdge[] }): void {
     if (this.disposed) return
-    if (remote.nodes) this.remote.persons = new Map(remote.nodes.map((n) => [n.id, n]))
+    if (remote.nodes) {
+      this.remote.persons = new Map(remote.nodes.map((n) => [n.id, n]))
+      this.forgetMarksOfRemoved()
+    }
     if (remote.edges) this.remote.edges = new Map(remote.edges.map((e) => [e.id, e]))
     this.changed()
+  }
+
+  /**
+   * Removing a person clears whatever mark was on them, as the database does. The
+   * marks are not in the live document, so nothing else would say so until the
+   * next load: mirrored here when a removal lands, by this member or another.
+   */
+  private forgetMarksOfRemoved(): void {
+    const persons = this.remote.persons
+    if (this.remote.myPersonId !== null && !persons.has(this.remote.myPersonId)) this.remote.myPersonId = null
+    if (this.remote.takenPersonIds.some((id) => !persons.has(id))) {
+      this.remote.takenPersonIds = this.remote.takenPersonIds.filter((id) => persons.has(id))
+    }
   }
 
   /** Local intent. Resolves to the id of any person the command created. */
   apply(command: TreeCommand): Promise<string | null> {
     return this.run(command, true)
+  }
+
+  /**
+   * Upload a picture and make it this person's photo. Answers whether it worked,
+   * so the crop can stay open when it did not; why is in the snapshot's error.
+   *
+   * Two steps (docs/specs/person-photos.md, "How a photo reaches a person"): the
+   * upload, then the existing immediate person update carrying the address alone.
+   * Nothing is uploaded for someone who may not change this photo, and nothing is
+   * written for a person who went while the upload was in flight.
+   */
+  async setPhotoFromPicture(personId: string, picture: Blob): Promise<boolean> {
+    const command = { kind: 'setPhoto', personId, photoUrl: '' } as const
+    if (!this.allows(command) || !this.personShown(personId)) return false
+
+    let address: string | null
+    try {
+      address = photoAddressFor(await this.transport.uploadPhoto(picture), this.treeId)
+    } catch (err) {
+      this.fail(photoFailureSentence(err, this.photoAttempt()))
+      return false
+    }
+    if (this.disposed) return false
+    if (address === null) {
+      this.fail(photoFailureSentence(null, this.photoAttempt()))
+      return false
+    }
+    // Asked again: the role, the mark or the tree may have gone meanwhile. A
+    // person who has gone is runSetPhoto's to decline: the address is dropped.
+    if (!this.allows(command)) return false
+    return this.runSetPhoto(personId, address, true)
+  }
+
+  /** Take a person's photo away, at once. Undo puts it back. */
+  removePhoto(personId: string): void {
+    void this.apply({ kind: 'setPhoto', personId, photoUrl: '' })
+  }
+
+  /**
+   * Say which person in the tree is this member ("This is me"), or that none is.
+   * Membership data, not a tree edit: it goes over HTTP alone, the session's
+   * record changes only once the server agrees, and undo never touches it.
+   * 'taken' is the 409: someone else has just said this is them.
+   */
+  async markSelf(personId: string | null): Promise<'ok' | 'taken' | 'failed'> {
+    const role = this.remote.role
+    if (this.gone || role === null || !can(role, 'markSelf')) return 'failed'
+    try {
+      const marked = await this.transport.markSelf(personId)
+      if (this.disposed) return 'failed'
+      this.remote.myPersonId = marked
+      this.changed()
+      return 'ok'
+    } catch (err) {
+      this.fail(photoFailureSentence(err, 'mark'))
+      return (err as { status?: unknown } | null)?.status === 409 ? 'taken' : 'failed'
+    }
   }
 
   undo(): Promise<string | null> {
@@ -351,7 +463,31 @@ export class TreeSession {
   private allows(command: TreeCommand): boolean {
     if (this.gone) return false
     const role = this.remote.role
+    // A photo is decided by who this member is as well as by their role, and
+    // neither is known before the load: nothing offers one until then.
+    if (command.kind === 'setPhoto') return role !== null && mayChangePhoto(role, command.personId, this.remote.myPersonId)
     return role === null || can(role, PERMISSION_FOR[command.kind])
+  }
+
+  /** Which reading of a refused photo save applies: lost the role, or lost the mark. */
+  private photoAttempt(): 'photo' | 'own-photo' {
+    return this.remote.role !== null && can(this.remote.role, 'editPerson') ? 'photo' : 'own-photo'
+  }
+
+  /**
+   * A patch as it may be sent. The server takes a photo field only when it is
+   * empty or an address in this tree, and rows from before that rule can hold
+   * anything (a link to anywhere): sent back unchanged, by an undo or an update,
+   * that would be refused outright. So whatever ./photoAddress does not accept
+   * goes out, and is shown, as no photo.
+   */
+  private writable<P extends PersonPatch>(patch: P): P {
+    if (!('photoUrl' in patch)) return patch
+    return { ...patch, photoUrl: photoAddressFor(patch.photoUrl, this.treeId) ?? '' }
+  }
+
+  private personShown(personId: string): boolean {
+    return this.snapshot().nodes.some((n) => n.id === personId)
   }
 
   private async run(command: TreeCommand, record: boolean): Promise<string | null> {
@@ -374,6 +510,10 @@ export class TreeSession {
 
       case 'updatePersonField':
         return this.runUpdatePersonField(command.personId, command.patch, record)
+
+      case 'setPhoto':
+        await this.runSetPhoto(command.personId, command.photoUrl, record)
+        return null
 
       case 'removePerson':
         return this.runRemovePerson(command.personId, record)
@@ -476,7 +616,7 @@ export class TreeSession {
     record: boolean,
   ): Promise<string | null> {
     try {
-      const person = await this.transport.createPerson(patch)
+      const person = await this.transport.createPerson(this.writable(patch))
       if (this.disposed) return null
       this.remote.persons.set(person.id, person)
 
@@ -501,9 +641,10 @@ export class TreeSession {
 
   private async runUpdatePerson(
     personId: string,
-    patch: PersonPatch,
+    asked: PersonPatch,
     record: boolean,
   ): Promise<null> {
+    const patch = this.writable(asked)
     const before = this.snapshot().nodes.find((n) => n.id === personId)
     if (!before) return null
 
@@ -532,6 +673,34 @@ export class TreeSession {
   }
 
   /**
+   * Write a photo field, alone and at once: never down the debounced path typed
+   * fields take, so a removal goes out when it is pressed. Undo replays the same
+   * command with what was there before, so whoever may change this photo may
+   * also take the change back, and every write carries the photo field only.
+   */
+  private async runSetPhoto(personId: string, photoUrl: string, record: boolean): Promise<boolean> {
+    const before = this.snapshot().nodes.find((n) => n.id === personId)
+    if (!before) return false
+
+    if (record) this.record({ kind: 'setPhoto', personId, photoUrl: before.photoUrl })
+
+    const patch = this.writable({ photoUrl })
+    const token = this.addPending({ kind: 'patch', personId, patch })
+    try {
+      await this.transport.updatePerson(personId, patch)
+      if (this.disposed) return false
+      const current = this.remote.persons.get(personId)
+      if (current) this.remote.persons.set(personId, { ...current, ...patch })
+      this.resolvePending(token)
+      return true
+    } catch (err) {
+      this.resolvePending(token)
+      this.fail(photoFailureSentence(err, this.photoAttempt()))
+      return false
+    }
+  }
+
+  /**
    * The debounced twin of runUpdatePerson, for continuous field edits (typing
    * a name, notes, ...): a burst of keystrokes settles on one write, the same
    * way runRename settles a burst of tree-name keystrokes.
@@ -543,7 +712,8 @@ export class TreeSession {
    * instead of writing immediately while a stale timer is left armed to
    * overwrite it moments later.
    */
-  private runUpdatePersonField(personId: string, patch: PersonPatch, record: boolean): null {
+  private runUpdatePersonField(personId: string, asked: PersonPatch, record: boolean): null {
+    const patch = this.writable(asked)
     const before = this.snapshot().nodes.find((n) => n.id === personId)
     if (!before) return null
 
@@ -609,6 +779,7 @@ export class TreeSession {
       await this.transport.deletePerson(personId)
       if (this.disposed) return null
       this.remote.persons.delete(personId)
+      this.forgetMarksOfRemoved()
       for (const [edgeId, edge] of this.remote.edges) {
         if (edge.from === personId || edge.to === personId) this.remote.edges.delete(edgeId)
       }
@@ -956,6 +1127,8 @@ export class TreeSession {
       canUndo: this.history.length > 0,
       gone: this.gone,
       goneReason: this.goneReason,
+      myPersonId: this.remote.myPersonId,
+      takenPersonIds: this.remote.takenPersonIds,
     }
   }
 
