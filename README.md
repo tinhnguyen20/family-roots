@@ -36,6 +36,11 @@ once and sees each other's changes as they happen.
 - **Fill in details:** name, nicknames, dates of birth and death, sex and notes.
   Every part of a date is optional, so you can record a year alone, or a birthday
   without its year.
+- **Add a photo** to a person from their details. You crop it to a square, and
+  the server re-encodes it into one small JPEG (320 pixels a side) and keeps
+  only that. JPEG and PNG up to 2 MB are accepted. Editors can add photos, and
+  so can a viewer or commenter who has said which person they are. Photos are
+  visible only to members of the tree and go when the tree is deleted.
 - **Find people** by name or nickname. You can leave out accents, and close
   misspellings still match.
 - **Arrange the tree** by dragging people, or press auto-layout. Generation
@@ -398,6 +403,12 @@ production. `server/.env.example` explains each one in more detail.
 | `CONFIRM_GRACE_DAYS` | no | Days a new email account has to confirm its address (30). |
 | `PURGE_MODE` | no | `on` (default), `dry-run` or `off`. `on` deletes unconfirmed email accounts past their confirm-by date, **with every tree they own**, and sends each one a reminder the week before. |
 | `PURGE_INTERVAL_MS` | no | How often the purge runs (an hour). |
+| `PHOTO_UPLOAD_MAX_BYTES` | no | Largest photo upload, in bytes (2 MB). |
+| `PHOTO_MAX_PIXELS` | no | Most pixels an upload may declare (4,000,000). Refused from its header, before decoding. |
+| `PHOTO_STORED_SIDE`, `PHOTO_STORED_MAX_BYTES` | no | Side of the stored square in pixels (320), and the most bytes a stored photo may take (64 KB). |
+| `PHOTO_UPLOADS_PER_WINDOW`, `PHOTO_UPLOAD_WINDOW_MS` | no | Photos one account may store per window (30 in 15 minutes). Counted in Postgres, so the limit holds across instances. |
+| `PHOTOS_PER_TREE` | no | Stored photos one tree may hold (5000). |
+| `PHOTO_INTAKE_SLOTS` | no | Photo intakes one instance runs at once (2). Keeps image work from slowing sign-in. |
 | `ROOM_*`, `WAL_DRAIN_*`, `WS_*`, `CLIENT_*`, `DOC_SAVE_DEBOUNCE_MS`, `AWARENESS_FLUSH_MS` | no | Capacity knobs, documented in [`server/src/env.ts`](server/src/env.ts). The defaults suit one instance. |
 
 The web app reads two optional build-time settings: `VITE_API_BASE_URL`
@@ -508,8 +519,6 @@ These need code changes before a public launch.
 Planned or undecided. [`PRODUCT.md`](PRODUCT.md) lists the open decisions, and
 [`docs/specs/`](docs/specs/) holds the specs.
 
-- [ ] Photos for people ([spec](docs/specs/person-photos.md)). The interface can
-      show a photo, but there is no way to add one.
 - [ ] Stay signed in for 72 hours ([spec](docs/specs/stay-signed-in.md))
 - [ ] An iPhone app ([spec](docs/specs/iphone-app.md))
 - [ ] Comments. The Can comment role exists but doesn't do anything yet.
