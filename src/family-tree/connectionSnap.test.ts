@@ -19,7 +19,7 @@ const married = (from: string, to: string): RelationEdge => ({
   from,
   to,
   kind: 'union',
-  unionKind: 'married',
+  unionKind: 'marriage',
 })
 
 test('a lone parent snaps straight above their child', () => {
@@ -50,7 +50,7 @@ test('a child of a couple snaps under their marker, not under either parent', ()
   // Marker centre x is midway between the two parents' centres.
   const boxes = [box('m', 0, 0), box('f', 200, 0), box('c', 500, 200)]
   const edges = [married('f', 'm'), parent('m', 'c'), parent('f', 'c')]
-  const junctions: Junction[] = [{ id: 'j', members: ['f', 'm'], children: ['c'], unionKind: 'married' }]
+  const junctions: Junction[] = [{ id: 'j', members: ['f', 'm'], children: ['c'], unionKind: 'marriage' }]
   assert.equal(snapToConnections('c', { x: 110, y: 200 }, boxes, edges, junctions, T).x, 100)
   // Under one parent is no longer a straight line, so it is not a target.
   assert.equal(snapToConnections('c', { x: 5, y: 200 }, boxes, edges, junctions, T).x, 5)
@@ -61,7 +61,7 @@ test('half of a couple snaps to where their marker sits over a child', () => {
   // the dragged parent's centre reaches 270, i.e. top-left x 200.
   const boxes = [box('m', 0, 0), box('f', 999, 0), box('c', 100, 200)]
   const edges = [married('f', 'm'), parent('m', 'c'), parent('f', 'c')]
-  const junctions: Junction[] = [{ id: 'j', members: ['f', 'm'], children: ['c'], unionKind: 'married' }]
+  const junctions: Junction[] = [{ id: 'j', members: ['f', 'm'], children: ['c'], unionKind: 'marriage' }]
   assert.equal(snapToConnections('f', { x: 210, y: 0 }, boxes, edges, junctions, T).x, 200)
 })
 
@@ -75,8 +75,8 @@ test('a remarried partner does not level up: their line is an elbow either way',
   const boxes = [box('a', 0, 100), box('b', 300, 0), box('c', 600, 100)]
   const edges = [married('a', 'b'), married('b', 'c')]
   const junctions: Junction[] = [
-    { id: 'j1', members: ['a', 'b'], children: [], unionKind: 'married' },
-    { id: 'j2', members: ['b', 'c'], children: [], unionKind: 'married' },
+    { id: 'j1', members: ['a', 'b'], children: [], unionKind: 'marriage' },
+    { id: 'j2', members: ['b', 'c'], children: [], unionKind: 'marriage' },
   ]
   assert.equal(snapToConnections('b', { x: 300, y: 112 }, boxes, edges, junctions, T).y, 112)
 })
