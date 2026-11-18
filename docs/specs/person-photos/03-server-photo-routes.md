@@ -1,7 +1,7 @@
 ---
 title: "Server: upload and read routes, limits, integration script"
 spec: docs/specs/person-photos.md
-status: open
+status: done
 blocked_by: [01, 02]
 ---
 

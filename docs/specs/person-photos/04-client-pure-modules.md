@@ -26,3 +26,12 @@ and "Checks before the crop opens".
 Tables, beside each module (`*.test.ts`), run by the existing client unit command. Cover
 `mayChangePhoto` for every role, own person or not, marked or not. The existing ladder test must
 still pass.
+
+## Found while building ticket 03
+
+- For 429 and 503, read `retryAfterSeconds` from the JSON body, not the `Retry-After` header:
+  on a cross-origin deployment the header is not exposed to scripts. A 503 means the server's
+  intake slots were busy for 2 s; its sentence should invite trying again in a moment.
+- The server checks upload refusals in this order: 404, 403, 429, 409 (tree ceiling), 415, 413,
+  503, then 400 `{ error, code }`. The 403 on upload means the member is below editor and has no
+  person, which the client should never offer. Word it as the mark having been cleared.
