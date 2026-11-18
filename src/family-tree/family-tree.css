@@ -2046,6 +2046,63 @@ button.ft-link-button {
   }
 }
 
+/* ── Who else to show with the family ─────────────────────────── */
+
+/* Grandparents and Partners: two quiet toggles after the arrows, in the bar's
+   own hand like them. On, a toggle keeps the wash a hover gives it and takes an
+   ink outline, so it reads as pressed on a screen that cannot hover. Nothing
+   here is gold: ＋ Person is still the one main action in the bar. */
+.ft-family-switches {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ft-family-switch {
+  position: relative;
+  font-size: 14px;
+}
+
+.ft-command-item.ft-family-switch[aria-pressed='true'] {
+  background: #f1efe8;
+  box-shadow: inset 0 0 0 1.5px var(--ft-ink);
+}
+
+@media (pointer: coarse) {
+  .ft-family-switch::after {
+    content: '';
+    position: absolute;
+    inset: -7px 0;
+  }
+}
+
+/* A phone's bar is narrower than the arrows and both toggles together. The
+   toggles wrap onto a line of their own above the arrows — wrap-reverse, so
+   the arrows keep the bottom line and stay where the thumb left them when a
+   family comes into focus and the toggles appear. A line apart is division
+   enough, so the divider goes. */
+.ft-dock--phone .ft-command-bar {
+  flex-wrap: wrap-reverse;
+  justify-content: center;
+  row-gap: 4px;
+}
+
+.ft-dock--phone .ft-family-switches-divider {
+  display: none;
+}
+
+.ft-dock--phone .ft-family-switch {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+@media (pointer: coarse) {
+  /* Up more than down: the arrows' own press reaches up toward this line. */
+  .ft-dock--phone .ft-family-switch::after {
+    inset: -12px 0 -2px;
+  }
+}
+
 /* ── The parents note ─────────────────────────────────────────── */
 
 /* Whose children the parents of the family on screen are, standing on the bar.

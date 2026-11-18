@@ -89,6 +89,9 @@ The path through the product, read from the build:
    - Step through the families at the bottom of the tree, one couple and their
      children at a time: each is brought whole onto the screen and lit, with a
      note saying whose children its parents are and a way up to that family.
+     Two toggles bring the parents' own parents and the children's partners in
+     beside the family, without moving anyone in the tree: grandparents who
+     stand far off are drawn above their child on this screen only.
    - See who else is in the tree right now.
    - Share the tree from the top bar (anyone who may invite) without leaving
      it: a dialog shows the invite link and the role it grants, with copy and,

@@ -62,6 +62,18 @@ export interface NodeView {
    * handed: it never fetches, and never reads the photo field itself.
    */
   photoOf?: (person: PersonNodeData) => string | null
+  /**
+   * Who is drawn somewhere other than where they stand, by the family view
+   * (./familyView). Their position here is borrowed for this screen, so they
+   * cannot be dragged: a drop would commit it.
+   */
+  drawnUp?: Set<string>
+  /**
+   * People and markers put out of sight while the family view lasts: faded
+   * people a drawn-up box would sit on, and markers that would hang between a
+   * drawn-up person and somebody unlit.
+   */
+  hidden?: Set<string>
 }
 
 /** Whether a highlight leaves this person faded. No highlight fades nobody. */
@@ -80,6 +92,12 @@ export function toFlowNode(
     type: 'person',
     position: { x: person.x, y: person.y },
     selectable: true,
+    // Always both keys, even when they say nothing: syncFlowNodes spreads this
+    // over the node React Flow holds, and a key left out would keep the old
+    // value. Undefined, not true, so the canvas's own nodesDraggable still
+    // decides for everyone else — true here would let a viewer drag.
+    draggable: view.drawnUp?.has(person.id) ? false : undefined,
+    hidden: view.hidden?.has(person.id) ?? false,
     data: {
       node: person,
       selected,
@@ -151,6 +169,7 @@ export function toJunctionNodes(
   people: FlowNode[],
   junctions: Junction[],
   highlighted: Set<string> | null = null,
+  hidden: Set<string> | null = null,
 ): JunctionFlowNode[] {
   const byId = new Map(people.map((n) => [n.id, n]))
   const nodes: JunctionFlowNode[] = []
@@ -179,6 +198,7 @@ export function toJunctionNodes(
       // so it can land on top of a third. Inline, because React Flow writes
       // pointer-events onto the node wrapper itself and a stylesheet cannot reach it.
       style: { pointerEvents: 'none' },
+      hidden: hidden?.has(junction.id) ?? false,
       data: {
         members: junction.members,
         // Half a couple lit is not the couple: the mark means the two of them,
@@ -271,7 +291,7 @@ export function syncFlowNodes(
    * syncs in one tick and the second sees them already missing, asks for nothing,
    * and the lines stay gone until the page is reloaded.
    */
-  const markers = toJunctionNodes(persons, junctions, view.highlighted).map((marker) => {
+  const markers = toJunctionNodes(persons, junctions, view.highlighted, view.hidden).map((marker) => {
     const old = before.get(marker.id)
     return old?.measured ? { ...marker, measured: old.measured } : marker
   })

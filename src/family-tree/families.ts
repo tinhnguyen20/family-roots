@@ -183,7 +183,7 @@ export function parentsNoteOf(graph: FamilyGraph, family: Family): ParentLine[] 
 }
 
 /** "Maya", "Maya and Miguel", "Maya, Miguel and Pia". */
-function inWords(names: string[]): string {
+export function inWords(names: string[]): string {
   if (names.length <= 1) return names[0] ?? ''
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }

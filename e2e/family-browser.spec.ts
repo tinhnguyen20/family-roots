@@ -185,3 +185,58 @@ test.describe('going up', () => {
     expectWhole(seen, HANAS)
   })
 })
+
+test.describe('grandparents and partners with the family', () => {
+  // By the name each lit box carries in full: a long name is broken over two
+  // lines on the box itself.
+  const lit = (page: Page) =>
+    page
+      .locator('.ft-node:not(.ft-node--dimmed) .ft-node-name')
+      .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('title') ?? '').sort())
+  const expectLit = async (page: Page, names: string[]) => expect.poll(() => lit(page)).toEqual([...names].sort())
+  const toggle = (page: Page, name: string) => page.getByRole('button', { name })
+
+  const KHAI = 'Nguyễn Thị Minh Khai'
+  const BART = 'Bartholomew Cunningham'
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/editor-harness.html?clan')
+    await next(page).click()
+    await expect(bar(page)).toContainText('1 of 3')
+  })
+
+  // Lena's parents, Hana and Hugo, stand 900px to the right over their other
+  // children. Drawn above her for as long as the toggle is on, and saved
+  // nowhere: the tree is the same afterwards as before.
+  test('grandparents are drawn above the family and partners lit, and nothing is saved', async ({ page }) => {
+    const saved = await page.getByTestId('committed').innerText()
+
+    await toggle(page, 'Show grandparents').click()
+    await expect(toggle(page, 'Show grandparents')).toHaveAttribute('aria-pressed', 'true')
+
+    const family = ['Leo', 'Lena', 'Olga', KHAI, BART, 'Hana', 'Hugo']
+    await expectLit(page, family)
+    const seen = await settledLayout(page, family)
+    expectWhole(seen, family)
+    const [leo, lena, , khai, bart, hana, hugo] = seen.people
+    for (const grandparent of [khai, bart, hana, hugo]) expect(grandparent.bottom).toBeLessThan(Math.min(leo.top, lena.top))
+    // Over Lena, not five boxes off to the right where Hana is saved.
+    const centre = (box: Box) => (box.left + box.right) / 2
+    expect(Math.abs(centre(hana) - centre(lena))).toBeLessThan(lena.width)
+
+    // Up to Hana's family: the toggle stays on, and partners bring in the
+    // people Lena and Mark are married to.
+    await grandparent(page, 'Hana').click()
+    await toggle(page, 'Show partners').click()
+    const hanas = ['Hana', 'Hugo', 'Lena', 'Mark', 'Nora', 'Quinn', 'Gus', 'Greta', 'Leo', 'Mia']
+    await expectLit(page, hanas)
+    expectWhole(await settledLayout(page, hanas), hanas)
+
+    await toggle(page, 'Show grandparents').click()
+    await toggle(page, 'Show partners').click()
+    await expectLit(page, ['Hana', 'Hugo', 'Lena', 'Mark', 'Nora', 'Quinn'])
+
+    await expect(page.getByTestId('commits')).toHaveText('none')
+    await expect(page.getByTestId('committed')).toHaveText(saved)
+  })
+})

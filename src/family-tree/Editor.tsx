@@ -30,9 +30,7 @@ import { junctionsOf } from './anchors'
 import {
   bottomFamiliesOf,
   describeFamily,
-  familyBox,
   familyById,
-  familyMembers,
   parentsNoteOf,
   placeInWords,
   type Family,
@@ -51,6 +49,8 @@ import { READABLE_ZOOM, viewportShowing, type Covered } from './framing'
 import { SNAP_THRESHOLD, generationsOf, guideLinesOf } from './generationGuides'
 import { snapToConnections } from './connectionSnap'
 import { localGuidesVisibilityStore } from './guidesVisibility'
+import { familyViewOf, leftOutOf, switchedInWords, type ViewSwitches } from './familyView'
+import { localFamilyViewSwitchesStore } from './familyViewSwitches'
 import { listYears } from './personDates'
 import { SEARCH_LIMIT, searchPeople } from './personSearch'
 import { personSummary } from './personSummary'
@@ -74,6 +74,9 @@ const recentPeople = localRecentStore()
 
 /** One store for the session, the same reasoning as `recentPeople` above. */
 const guidesVisibility = localGuidesVisibilityStore()
+
+/** One store for the session, the same reasoning again. */
+const familyViewSwitches = localFamilyViewSwitchesStore()
 
 /** How long the canvas takes to travel to a family: long enough to see which way it went. */
 const FRAME_MS = 250
@@ -303,6 +306,10 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // further out: put back when the family is let go, it would make the same
   // jump from wherever the canvas had been left.
   const [minZoom, setMinZoom] = useState(MIN_ZOOM)
+  // The family view's two switches: bring the parents' parents and the
+  // children's partners in with the family. A display preference remembered on
+  // this device, like the grid, and kept through every step and every climb.
+  const [switches, setSwitches] = useState<ViewSwitches>(() => familyViewSwitches.read())
 
   /**
    * The canvas has been taken somewhere other than the family in focus, so a
@@ -348,12 +355,20 @@ function FlowCanvas(ft: FlowCanvasProps) {
   //
   // Whoever is selected is never faded by the family: the person being read
   // about stays legible, from inside it or not.
+  // The family in focus as the canvas shows it: the family, and whoever the
+  // switches bring in beside it (see ./familyView).
+  const familyView = useMemo(() => (focus ? familyViewOf(ft.graph, focus, switches) : null), [ft.graph, focus, switches])
+  // Where it borrows a position or puts somebody out of sight, only while the
+  // family is what the canvas is showing: a relative is picked from the tree as
+  // it really stands, and the view comes back when picking ends.
+  const shownView = familyView && !isPicking ? familyView : null
+
   const familyLit = useMemo(() => {
-    if (!focus) return null
-    const members = familyMembers(focus)
+    if (!familyView) return null
+    const members = new Set(familyView.lit)
     if (selectedId) members.add(selectedId)
     return members
-  }, [focus, selectedId])
+  }, [familyView, selectedId])
 
   const lit = useMemo(
     () => (isPicking && pickable && openFor ? new Set([...pickable, openFor]) : familyLit),
@@ -377,15 +392,53 @@ function FlowCanvas(ft: FlowCanvasProps) {
     [photos, treeId],
   )
 
-  const view = useMemo<NodeView>(
-    () => ({ selectedId, canEdit: canUseChips, offerParent, choice: chipChoice, highlighted: lit, photoOf }),
-    [selectedId, canUseChips, offerParent, chipChoice, lit, photoOf],
-  )
-
   // One marker per sibling group, so two parents draw one line down to their
   // children rather than two overlapping ones. Derived, never stored: junctions
   // reach neither the Tree nor the server.
   const junctions = useMemo(() => junctionsOf(ft.graph), [ft.graph])
+
+  // The people as they are drawn on this screen: where they stand, but for
+  // anyone the family view has drawn up into the row above. Everything the
+  // canvas draws is built from this; nothing that commits ever reads it — a
+  // drop, auto-layout and the session all go by personNodes.
+  const drawnPeople = useMemo(() => {
+    if (!shownView || shownView.drawnAt.size === 0) return personNodes
+    return personNodes.map((p) => {
+      const at = shownView.drawnAt.get(p.id)
+      return at ? { ...p, x: at.x, y: at.y } : p
+    })
+  }, [personNodes, shownView])
+
+  // The lines, as the relationships make them, off the people as drawn.
+  const builtEdges = useMemo(
+    () => toFlowEdges(relationEdges, junctions, drawnPeople),
+    [relationEdges, junctions, drawnPeople],
+  )
+  // What the view leaves off the canvas while it lasts: lines that would stretch
+  // from a drawn-up box to somewhere off it, and the markers on them.
+  const leftOut = useMemo(
+    () => (shownView ? leftOutOf(shownView, junctions, builtEdges) : null),
+    [shownView, junctions, builtEdges],
+  )
+  const drawnUp = useMemo(() => (shownView ? new Set(shownView.drawnAt.keys()) : undefined), [shownView])
+  const hiddenOnCanvas = useMemo(
+    () => (shownView && leftOut ? new Set([...shownView.hidden, ...leftOut.markers]) : undefined),
+    [shownView, leftOut],
+  )
+
+  const view = useMemo<NodeView>(
+    () => ({
+      selectedId,
+      canEdit: canUseChips,
+      offerParent,
+      choice: chipChoice,
+      highlighted: lit,
+      photoOf,
+      drawnUp,
+      hidden: hiddenOnCanvas,
+    }),
+    [selectedId, canUseChips, offerParent, chipChoice, lit, photoOf, drawnUp, hiddenOnCanvas],
+  )
 
   // Whether the generation grid is on. A personal display preference, not tree data —
   // the same category as sidebarOpen/query further down, but declared here because
@@ -410,7 +463,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // waiting for the drop. The tree stays the source of truth — syncFlowNodes folds it
   // back in whenever the people change (load, undo, auto-layout, a remote edit).
   const [nodes, setNodes] = useState<FlowNode[]>(() => {
-    const people = personNodes.map((n) => toFlowNode(n, view, handlers))
+    const people = drawnPeople.map((n) => toFlowNode(n, view, handlers))
     return [...people, ...toJunctionNodes(people, junctions)]
   })
 
@@ -420,16 +473,16 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // reaching the nodes takes the couple's line, and their children's, off the
   // canvas. One list, one gate. Safe to run during render because everything
   // here is memoized per snapshot: there is no new junction list to loop on.
-  const [syncedFrom, setSyncedFrom] = useState({ personNodes, relationEdges, junctions, view, handlers })
+  const [syncedFrom, setSyncedFrom] = useState({ drawnPeople, relationEdges, junctions, view, handlers })
   if (
-    syncedFrom.personNodes !== personNodes ||
+    syncedFrom.drawnPeople !== drawnPeople ||
     syncedFrom.relationEdges !== relationEdges ||
     syncedFrom.junctions !== junctions ||
     syncedFrom.view !== view ||
     syncedFrom.handlers !== handlers
   ) {
-    setSyncedFrom({ personNodes, relationEdges, junctions, view, handlers })
-    setNodes((prev) => syncFlowNodes(prev, personNodes, junctions, view, handlers))
+    setSyncedFrom({ drawnPeople, relationEdges, junctions, view, handlers })
+    setNodes((prev) => syncFlowNodes(prev, drawnPeople, junctions, view, handlers))
   }
 
   // A marker is positioned from the two people it sits between, so it has to be put
@@ -448,10 +501,24 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // Only a lone person snaps. With several dragged together, each would pull towards
   // where the others were a frame ago, and the group would shear apart.
   const gridYs = useMemo(() => (showGuides ? guideLines.map((line) => line.y) : []), [showGuides, guideLines])
+  //
+  // A snap is committed, so it is taken against the tree as it really stands:
+  // anyone the family view has drawn up is put back first, and the markers
+  // between them with them, or a parent dropped near their drawn-up parents
+  // would be saved under a place nobody stands.
   const snapped = useCallback(
-    (id: string, position: { x: number; y: number }, boxes: FlowNode[]) =>
-      snapToConnections(id, position, boxes, relationEdges, junctions, SNAP_THRESHOLD, gridYs),
-    [relationEdges, junctions, gridYs],
+    (id: string, position: { x: number; y: number }, boxes: FlowNode[]) => {
+      const real = drawnUp
+        ? repositionJunctions(
+            boxes.map((box) => {
+              const saved = box.type === 'person' && drawnUp.has(box.id) ? ft.graph.person(box.id) : undefined
+              return saved ? { ...box, position: { x: saved.x, y: saved.y } } : box
+            }),
+          )
+        : boxes
+      return snapToConnections(id, position, real, relationEdges, junctions, SNAP_THRESHOLD, gridYs)
+    },
+    [relationEdges, junctions, gridYs, drawnUp, ft.graph],
   )
   const onNodesChange = useCallback(
     (changes: NodeChange<FlowNode>[]) =>
@@ -471,10 +538,13 @@ function FlowCanvas(ft: FlowCanvasProps) {
 
   // Two steps, and the order is the point: what the lines are comes off the
   // relationships, and the highlight is a reading laid over the result.
-  const edges = useMemo<Edge[]>(
-    () => withEdgeHighlight(toFlowEdges(relationEdges, junctions, personNodes), junctions, lit),
-    [relationEdges, junctions, personNodes, lit],
-  )
+  // A third, while the family view lasts: lines it leaves out are hidden.
+  const edges = useMemo<Edge[]>(() => {
+    const highlighted = withEdgeHighlight(builtEdges, junctions, lit)
+    return leftOut && leftOut.lines.size > 0
+      ? highlighted.map((edge) => (leftOut.lines.has(edge.id) ? { ...edge, hidden: true } : edge))
+      : highlighted
+  }, [builtEdges, junctions, lit, leftOut])
 
   const sel = personNodes.find((n) => n.id === selectedId) ?? null
 
@@ -786,10 +856,11 @@ function FlowCanvas(ft: FlowCanvasProps) {
    */
   const frameFocus = useEffectEvent(() => {
     const canvas = canvasRef.current
-    if (!focus || !canvas) return
+    if (!familyView || !canvas) return
     const viewport = viewportShowing(
-      // Off the tree's committed positions, like the order of the stops.
-      familyBox(graph, focus),
+      // Everyone the family view lights, where it draws them: off the tree's
+      // committed positions but for anyone drawn up.
+      familyView.box,
       { width: canvas.clientWidth, height: canvas.clientHeight },
       coveredOf(canvas),
     )
@@ -848,6 +919,21 @@ function FlowCanvas(ft: FlowCanvasProps) {
   }
 
   const endFocus = useCallback(() => setFocusId(null), [])
+
+  /**
+   * Turn one of the family view's switches. Remembered on this device, and the
+   * canvas frames the family again round whoever it now lights, and follows it
+   * through a resize as a step does.
+   */
+  const flipSwitch = (which: keyof ViewSwitches) => {
+    const next = { ...switches, [which]: !switches[which] }
+    setSwitches(next)
+    familyViewSwitches.write(next)
+    if (!focus) return
+    setFrameRequest((n) => n + 1)
+    setFamilyFollowsResize(true)
+    setAnnouncement(switchedInWords(graph, familyViewOf(graph, focus, next), which, next[which]))
+  }
 
   const { addExistingChild } = ft
 
@@ -1456,6 +1542,8 @@ function FlowCanvas(ft: FlowCanvasProps) {
                   onPrevious={previousFamily}
                   onNext={nextFamily}
                   onReturn={() => stepTo(placeIndex)}
+                  switches={focus ? switches : null}
+                  onSwitch={flipSwitch}
                 />
               )}
             </div>
