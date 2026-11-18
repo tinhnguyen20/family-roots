@@ -36,3 +36,15 @@ access panel", "Checks before the crop opens", "The crop", and "What the browser
   mark recorded, then with `me=` the control is on their own entry only and no other field is
   editable, and `taken=` offers nothing. One phone test in the `mobile` project: the sheet's
   control, the full-sheet crop, pinch, use photo. Everything else goes in unit tests.
+
+## Found while building tickets 05 and 06
+
+- Session: `setPhotoFromPicture(personId, picture): Promise<boolean>`, `removePhoto(personId)`,
+  `markSelf(personId | null): Promise<'ok' | 'taken' | 'failed'>`. Why a save failed is in
+  `state.error`, already worded by `photoFailureSentence`. A 409 on a mark does not add the person
+  to `takenPersonIds`.
+- Put the photo control on `EditPanel`'s `.ft-edit-photo` slot, using `PortraitSlot` and `Portrait`
+  from `PortraitSlot.tsx`. Assert on `data-portrait="photo|initial"`.
+- Harness: `?photo` seeds `/trees/t-harness/photos/seeded`, and `?photo=<value>` seeds any value.
+  Under `?apply`, an address set by a command renders once the spec answers its read with
+  `page.route`. The readout reads like `setPhoto ann image/jpeg 1358B 320x320`.

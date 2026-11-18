@@ -1,7 +1,7 @@
 ---
 title: "Client: photo loader and portrait slots everywhere"
 spec: docs/specs/person-photos.md
-status: open
+status: done
 blocked_by: [05]
 ---
 
