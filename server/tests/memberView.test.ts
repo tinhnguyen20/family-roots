@@ -9,7 +9,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { membersAsSeenBy } from '../src/lib/memberView.js'
+import { membersAsSeenBy, peopleMarkedByOthers } from '../src/lib/memberView.js'
 
 const MEMBERS = [
   { userId: 'admin', role: 'ADMIN' as const, user: { name: 'Brave Otter 42', phone: '+15550000001' } },
@@ -43,4 +43,28 @@ test('every member is still listed with their name and role', () => {
       { userId: 'viewer', name: 'Calm Heron 17', role: 'VIEWER' },
     ],
   )
+})
+
+// Who marked whom stays between a member and the admins (spec: person-photos.md,
+// "The mark"). Opening a tree tells everyone which people are taken, and nobody
+// which account took them.
+const MARKED = [
+  { ...MEMBERS[0], personId: 'p-grandma' },
+  { ...MEMBERS[1], personId: null },
+  { ...MEMBERS[2], personId: 'p-me' },
+]
+
+test('the member list says nothing about who marked whom', () => {
+  for (const viewer of ['admin', 'editor', 'viewer']) {
+    for (const row of membersAsSeenBy(MARKED, viewer)) {
+      assert.equal('personId' in row, false)
+      assert.equal(JSON.stringify(row).includes('p-'), false)
+    }
+  }
+})
+
+test('the people taken are the ones other members marked, with no accounts attached', () => {
+  assert.deepEqual(peopleMarkedByOthers(MARKED, 'viewer'), ['p-grandma'])
+  assert.deepEqual(peopleMarkedByOthers(MARKED, 'admin'), ['p-me'])
+  assert.deepEqual(peopleMarkedByOthers(MARKED, 'editor'), ['p-grandma', 'p-me'])
 })
