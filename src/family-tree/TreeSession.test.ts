@@ -13,6 +13,7 @@ import assert from 'node:assert/strict'
 import { describeKinship } from './familyGraph'
 import { TreeSession, type TreeTransport } from './TreeSession'
 import type { Role } from './permissions'
+import { refusalSentence } from './photoCheck'
 import type { UnionKind } from './relations'
 import type { PersonNode, RelationEdge, UnionEdge } from './types'
 
@@ -35,8 +36,24 @@ interface Recorded {
   args: unknown[]
 }
 
+/** The tree every fake transport serves, and the one its photo addresses name. */
+const TREE_ID = 't1'
+
+/** A rejection shaped like the ApiError apiFetch throws: a status, and a 400's code. */
+const refusal = (status: number, code?: string) =>
+  Object.assign(new Error(`refused with ${status}`), { status, ...(code ? { code } : {}) })
+
 function fakeTransport(
-  initial: { name?: string; nodes?: PersonNode[]; edges?: RelationEdge[]; role?: Role } = {},
+  initial: {
+    name?: string
+    nodes?: PersonNode[]
+    edges?: RelationEdge[]
+    role?: Role
+    /** The person this member has marked as themselves. */
+    me?: string | null
+    /** People other members have marked. */
+    taken?: string[]
+  } = {},
 ) {
   const tree = {
     name: initial.name ?? 'Tree',
@@ -45,15 +62,25 @@ function fakeTransport(
     // Most of these tests are about what a session does when it may write, so
     // the fake hands out an editor unless a test is about the other case.
     role: initial.role ?? ('editor' as Role),
+    me: initial.me ?? null,
+    taken: initial.taken ?? [],
   }
 
   const calls: Recorded[] = []
   const queued: Array<() => void> = []
   let paused = false
   let failNext = false
+  /** One method's next call rejects with this, whatever else is called first. */
+  const failures = new Map<string, unknown>()
   let ids = 0
+  let photos = 0
 
-  function settle<T>(value: T): Promise<T> {
+  function settle<T>(value: T, method?: string): Promise<T> {
+    if (method && failures.has(method)) {
+      const err = failures.get(method)
+      failures.delete(method)
+      return Promise.reject(err)
+    }
     if (failNext) {
       failNext = false
       return Promise.reject(new Error('transport failed'))
@@ -72,6 +99,7 @@ function fakeTransport(
         nodes: tree.nodes.map((n) => ({ ...n })),
         edges: tree.edges.map((e) => ({ ...e })),
         role: tree.role,
+        marks: { mine: tree.me, taken: [...tree.taken] },
       })
     },
     createPerson: (patch) => {
@@ -80,7 +108,7 @@ function fakeTransport(
     },
     updatePerson: (personId, patch) => {
       record('updatePerson', personId, patch)
-      return settle(undefined)
+      return settle(undefined, 'updatePerson')
     },
     updatePositions: (positions) => {
       record('updatePositions', positions)
@@ -117,6 +145,17 @@ function fakeTransport(
       record('rename', name)
       return settle(undefined)
     },
+    uploadPhoto: (picture) => {
+      record('uploadPhoto', picture)
+      return settle(`/trees/${TREE_ID}/photos/ph${++photos}`, 'uploadPhoto')
+    },
+    markSelf: (personId) => {
+      record('markSelf', personId)
+      return settle(personId, 'markSelf').then((marked) => {
+        tree.me = marked
+        return marked
+      })
+    },
   }
 
   return {
@@ -127,6 +166,10 @@ function fakeTransport(
     },
     failNextCall: () => {
       failNext = true
+    },
+    /** The next call to `method` rejects with `err`; calls to anything else go through. */
+    failNextCallTo: (method: 'uploadPhoto' | 'updatePerson' | 'markSelf', err: unknown = refusal(500)) => {
+      failures.set(method, err)
     },
     setRole: (role: Role) => {
       tree.role = role
@@ -164,7 +207,7 @@ const posOf = (session: TreeSession, id: string) => {
 }
 
 async function loadedSession(fake: ReturnType<typeof fakeTransport>) {
-  const session = new TreeSession(fake.transport, { renameDebounceMs: 0, fieldDebounceMs: 0 })
+  const session = new TreeSession(fake.transport, { treeId: TREE_ID, renameDebounceMs: 0, fieldDebounceMs: 0 })
   await session.load()
   return session
 }
@@ -229,7 +272,7 @@ test('load replaces remote state', async () => {
 
 test('a rename typed while the load is in flight is not clobbered by it', async () => {
   const fake = fakeTransport({ name: 'New family tree' })
-  const session = new TreeSession(fake.transport, { renameDebounceMs: 0 })
+  const session = new TreeSession(fake.transport, { treeId: TREE_ID, renameDebounceMs: 0 })
 
   fake.pause()
   const loading = session.load()
@@ -341,7 +384,7 @@ test('undo restores the previous tree name', async () => {
 test('a failed load surfaces an error instead of throwing', async () => {
   const fake = fakeTransport()
   fake.failNextCall()
-  const session = new TreeSession(fake.transport)
+  const session = new TreeSession(fake.transport, { treeId: TREE_ID })
 
   await session.load()
 
@@ -1178,7 +1221,7 @@ test('a tree whose role is not known yet reports no role, and gates on none', as
   // the session has nothing to check against — renaming a tree you just made
   // happens while its first load is still in flight.
   const fake = fakeTransport({ nodes: [person('ann')], name: 'New family tree' })
-  const session = new TreeSession(fake.transport, { renameDebounceMs: 0 })
+  const session = new TreeSession(fake.transport, { treeId: TREE_ID, renameDebounceMs: 0 })
 
   assert.equal(session.snapshot().role, null)
 
@@ -1563,4 +1606,288 @@ test('Ann, Bob, their children, and Ann’s earlier relationship all read back',
   assert.equal(describeKinship(graph.relationshipBetween(tony!, bob!)), 'step-parent')
   assert.equal(describeKinship(graph.relationshipBetween(tony!, tyler!)), 'parent')
   assert.deepEqual(graph.mrca(bobby!, tony!)?.ancestors.map(name), ['Ann'])
+})
+
+// ── Photos ────────────────────────────────────────────────────────
+
+/** A picture as the crop hands it over. The session never looks inside it. */
+const picture = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })
+
+const photoOf = (session: TreeSession, id: string) => session.snapshot().nodes.find((n) => n.id === id)?.photoUrl
+
+/** Uploads and person writes, in order, without the picture itself. */
+const photoWrites = (fake: ReturnType<typeof fakeTransport>) =>
+  fake.calls
+    .filter((c) => c.method === 'uploadPhoto' || c.method === 'updatePerson')
+    .map((c) => [c.method, ...c.args.filter((a) => !(a instanceof Blob))])
+
+test('setting a photo uploads the picture once and then writes its address, alone', async () => {
+  const fake = fakeTransport({ nodes: [person('ann')] })
+  const session = await loadedSession(fake)
+  const chosen = picture()
+
+  assert.equal(await session.setPhotoFromPicture('ann', chosen), true)
+
+  assert.deepEqual(photoWrites(fake), [
+    ['uploadPhoto'],
+    ['updatePerson', 'ann', { photoUrl: '/trees/t1/photos/ph1' }],
+  ])
+  assert.equal(fake.calls.find((c) => c.method === 'uploadPhoto')?.args[0], chosen, 'the picture was not what was sent')
+  assert.equal(photoOf(session, 'ann'), '/trees/t1/photos/ph1')
+})
+
+test('undo of a first photo leaves no photo, and writes the field alone', async () => {
+  const fake = fakeTransport({ nodes: [person('ann', { name: 'Ann' })] })
+  const session = await loadedSession(fake)
+
+  await session.setPhotoFromPicture('ann', picture())
+  await session.undo()
+
+  assert.equal(photoOf(session, 'ann'), '')
+  assert.deepEqual(photoWrites(fake).at(-1), ['updatePerson', 'ann', { photoUrl: '' }])
+  assert.equal(session.snapshot().canUndo, false)
+})
+
+test('replacing a photo writes the new address, and undo puts the old one back', async () => {
+  const fake = fakeTransport({ nodes: [person('ann', { photoUrl: '/trees/t1/photos/old' })] })
+  const session = await loadedSession(fake)
+
+  await session.setPhotoFromPicture('ann', picture())
+  assert.equal(photoOf(session, 'ann'), '/trees/t1/photos/ph1')
+
+  await session.undo()
+  assert.equal(photoOf(session, 'ann'), '/trees/t1/photos/old')
+  assert.deepEqual(photoWrites(fake).at(-1), ['updatePerson', 'ann', { photoUrl: '/trees/t1/photos/old' }])
+})
+
+test('removing a photo writes an empty field at once, not after the typing delay', async () => {
+  const fake = fakeTransport({ nodes: [person('ann', { photoUrl: '/trees/t1/photos/old' })] })
+  // A typing delay long enough that a debounced write could not have gone yet.
+  const session = new TreeSession(fake.transport, { treeId: TREE_ID, fieldDebounceMs: 60_000 })
+  await session.load()
+
+  session.removePhoto('ann')
+
+  assert.equal(photoOf(session, 'ann'), '', 'the photo is still showing')
+  assert.deepEqual(photoWrites(fake), [['updatePerson', 'ann', { photoUrl: '' }]])
+  session.dispose()
+})
+
+test('a failed upload writes nothing, says why, and answers that it failed', async () => {
+  const fake = fakeTransport({ nodes: [person('ann', { photoUrl: '/trees/t1/photos/old' })] })
+  const session = await loadedSession(fake)
+
+  fake.failNextCallTo('uploadPhoto', refusal(400, 'too-small'))
+  assert.equal(await session.setPhotoFromPicture('ann', picture()), false)
+
+  assert.deepEqual(photoWrites(fake), [['uploadPhoto']], 'something was written after a failed upload')
+  assert.equal(photoOf(session, 'ann'), '/trees/t1/photos/old')
+  assert.equal(session.snapshot().error, refusalSentence('too-small'))
+  assert.equal(session.snapshot().canUndo, false)
+})
+
+test('a failed write after a good upload leaves the person as they were', async () => {
+  const fake = fakeTransport({ nodes: [person('ann', { photoUrl: '/trees/t1/photos/old' })] })
+  const session = await loadedSession(fake)
+
+  fake.failNextCallTo('updatePerson', refusal(403))
+  assert.equal(await session.setPhotoFromPicture('ann', picture()), false)
+
+  assert.equal(photoOf(session, 'ann'), '/trees/t1/photos/old')
+  assert.equal(session.snapshot().error, "you can no longer edit this tree, so the photo wasn't saved")
+})
+
+test('a viewer is refused before anything is uploaded', async () => {
+  const fake = fakeTransport({ nodes: [person('ann')], role: 'viewer' })
+  const session = await loadedSession(fake)
+
+  assert.equal(await session.setPhotoFromPicture('ann', picture()), false)
+  session.removePhoto('ann')
+  await fake.flush()
+
+  assert.deepEqual(writes(fake), [])
+  assert.equal(session.snapshot().error, null)
+})
+
+test('a person removed while their upload was in flight gets no write', async () => {
+  const fake = fakeTransport({ nodes: [person('ann'), person('bob')] })
+  const session = await loadedSession(fake)
+
+  fake.pause()
+  const setting = session.setPhotoFromPicture('ann', picture())
+  // A collaborator removes Ann before the upload answers.
+  session.reconcile({ nodes: [person('bob')] })
+  await fake.flush()
+
+  assert.equal(await setting, false)
+  assert.deepEqual(photoWrites(fake), [['uploadPhoto']])
+  assert.equal(session.snapshot().canUndo, false)
+})
+
+test('a marked viewer sets, replaces and undoes their own photo, writing only the photo field', async () => {
+  const fake = fakeTransport({ nodes: [person('ann'), person('bob')], role: 'viewer', me: 'ann' })
+  const session = await loadedSession(fake)
+
+  assert.equal(await session.setPhotoFromPicture('ann', picture()), true)
+  assert.equal(await session.setPhotoFromPicture('ann', picture()), true)
+  assert.equal(photoOf(session, 'ann'), '/trees/t1/photos/ph2')
+
+  await session.undo()
+  assert.equal(photoOf(session, 'ann'), '/trees/t1/photos/ph1')
+  await session.undo()
+  assert.equal(photoOf(session, 'ann'), '')
+
+  const patches = fake.calls.filter((c) => c.method === 'updatePerson').map((c) => c.args[1])
+  assert.deepEqual(patches, [
+    { photoUrl: '/trees/t1/photos/ph1' },
+    { photoUrl: '/trees/t1/photos/ph2' },
+    { photoUrl: '/trees/t1/photos/ph1' },
+    { photoUrl: '' },
+  ])
+})
+
+test('a marked viewer is refused before uploading for anyone else', async () => {
+  const fake = fakeTransport({ nodes: [person('ann'), person('bob', { photoUrl: '/trees/t1/photos/his' })], role: 'viewer', me: 'ann' })
+  const session = await loadedSession(fake)
+
+  assert.equal(await session.setPhotoFromPicture('bob', picture()), false)
+  session.removePhoto('bob')
+  await fake.flush()
+
+  assert.deepEqual(writes(fake), [])
+  assert.equal(photoOf(session, 'bob'), '/trees/t1/photos/his')
+})
+
+// ── "This is me" ──────────────────────────────────────────────────
+
+test('the member’s person and the people others have marked come off the load', async () => {
+  const fake = fakeTransport({ nodes: [person('ann'), person('bob'), person('cara')], me: 'ann', taken: ['bob'] })
+  const session = await loadedSession(fake)
+
+  assert.equal(session.snapshot().marks.mine, 'ann')
+  assert.deepEqual(session.snapshot().marks.taken, ['bob'])
+})
+
+test('a mark is moved, then cleared, and neither is a step undo takes back', async () => {
+  const fake = fakeTransport({ nodes: [person('ann'), person('bob')], role: 'viewer', me: 'ann' })
+  const session = await loadedSession(fake)
+
+  assert.equal(await session.markSelf('bob'), 'ok')
+  assert.equal(session.snapshot().marks.mine, 'bob')
+
+  assert.equal(await session.markSelf(null), 'ok')
+  assert.equal(session.snapshot().marks.mine, null)
+
+  assert.deepEqual(
+    fake.calls.filter((c) => c.method === 'markSelf').map((c) => c.args[0]),
+    ['bob', null],
+  )
+  assert.equal(session.snapshot().canUndo, false)
+})
+
+test('marking yourself gives a viewer the photo on that person and no other', async () => {
+  const fake = fakeTransport({ nodes: [person('ann'), person('bob')], role: 'viewer' })
+  const session = await loadedSession(fake)
+
+  assert.equal(await session.setPhotoFromPicture('ann', picture()), false, 'a viewer with no mark changed a photo')
+  await session.markSelf('ann')
+
+  assert.equal(await session.setPhotoFromPicture('ann', picture()), true)
+  assert.equal(await session.setPhotoFromPicture('bob', picture()), false)
+})
+
+test('a person someone else has just marked is reported as taken, and nothing changes', async () => {
+  const fake = fakeTransport({ nodes: [person('ann'), person('bob')], me: 'ann' })
+  const session = await loadedSession(fake)
+
+  fake.failNextCallTo('markSelf', refusal(409))
+  assert.equal(await session.markSelf('bob'), 'taken')
+
+  assert.equal(session.snapshot().marks.mine, 'ann')
+  assert.equal(session.snapshot().error, 'someone else has just said this is them')
+})
+
+test('a mark the server would not make is reported as failed', async () => {
+  // A person added moments ago is not in Postgres yet, which the server answers with a 400.
+  const fake = fakeTransport({ nodes: [person('ann')] })
+  const session = await loadedSession(fake)
+
+  fake.failNextCallTo('markSelf', refusal(400))
+  assert.equal(await session.markSelf('ann'), 'failed')
+
+  assert.equal(session.snapshot().marks.mine, null)
+  assert.notEqual(session.snapshot().error, null)
+})
+
+test('the member’s person is cleared when they remove that person', async () => {
+  const fake = fakeTransport({ nodes: [person('ann'), person('bob')], me: 'ann' })
+  const session = await loadedSession(fake)
+
+  await session.apply({ kind: 'removePerson', personId: 'ann' })
+  assert.equal(session.snapshot().marks.mine, null)
+
+  // Undo brings the person back without the mark: it was the member's, and it went.
+  await session.undo()
+  assert.equal(session.snapshot().marks.mine, null)
+})
+
+test('the member’s person is cleared when a collaborator removes that person', async () => {
+  const fake = fakeTransport({ nodes: [person('ann'), person('bob')], me: 'ann', taken: ['bob'] })
+  const session = await loadedSession(fake)
+
+  session.reconcile({ nodes: [person('bob')] })
+  assert.equal(session.snapshot().marks.mine, null)
+
+  session.reconcile({ nodes: [] })
+  assert.deepEqual(session.snapshot().marks.taken, [], 'a removed person is still reported as marked')
+})
+
+test('a person restored by undo keeps their photo', async () => {
+  const fake = fakeTransport({ nodes: [person('ann', { name: 'Ann', photoUrl: '/trees/t1/photos/hers' })] })
+  const session = await loadedSession(fake)
+
+  await session.apply({ kind: 'removePerson', personId: 'ann' })
+  await session.undo()
+
+  const restored = session.snapshot().nodes.find((n) => n.name === 'Ann')
+  assert.equal(restored?.photoUrl, '/trees/t1/photos/hers')
+  assert.equal((fake.calls.find((c) => c.method === 'createPerson')?.args[0] as PersonNode).photoUrl, '/trees/t1/photos/hers')
+})
+
+test('a photo field that is not an address in this tree goes out empty, on a re-create and on an update', async () => {
+  // Rows written before the server checked the field can hold a link to anywhere,
+  // which the server now refuses outright: the person would not come back at all.
+  const fake = fakeTransport({
+    nodes: [
+      person('ann', { name: 'Ann', photoUrl: 'https://example.com/ann.jpg' }),
+      person('bob', { photoUrl: '/trees/other/photos/his' }),
+    ],
+  })
+  const session = await loadedSession(fake)
+
+  await session.apply({ kind: 'removePerson', personId: 'ann' })
+  await session.undo()
+  await session.apply({ kind: 'updatePerson', personId: 'bob', patch: { name: 'Bob', photoUrl: '/trees/other/photos/his' } })
+  await session.apply({ kind: 'updatePersonField', personId: 'bob', patch: { photoUrl: 'javascript:alert(1)' } })
+  await fake.flush()
+
+  const created = fake.calls.find((c) => c.method === 'createPerson')?.args[0] as Partial<PersonNode>
+  assert.equal(created.name, 'Ann')
+  assert.equal(created.photoUrl, '')
+  assert.deepEqual(
+    fake.calls.filter((c) => c.method === 'updatePerson').map((c) => c.args[1]),
+    [{ name: 'Bob', photoUrl: '' }, { photoUrl: '' }],
+  )
+})
+
+test('undo of a removed photo puts it back', async () => {
+  const fake = fakeTransport({ nodes: [person('ann', { photoUrl: '/trees/t1/photos/old' })] })
+  const session = await loadedSession(fake)
+
+  session.removePhoto('ann')
+  await fake.flush()
+  await session.undo()
+
+  assert.equal(photoOf(session, 'ann'), '/trees/t1/photos/old')
+  assert.deepEqual(photoWrites(fake).at(-1), ['updatePerson', 'ann', { photoUrl: '/trees/t1/photos/old' }])
 })

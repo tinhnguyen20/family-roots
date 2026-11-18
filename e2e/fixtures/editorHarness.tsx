@@ -8,6 +8,7 @@ import { Editor } from '../../src/family-tree/Editor'
 import { FamilyGraph } from '../../src/family-tree/familyGraph'
 import type { ActiveUser } from '../../src/family-tree/activeUsers'
 import { can as roleCan, type Permission, type Role } from '../../src/family-tree/permissions'
+import { photoFailureSentence } from '../../src/family-tree/photoCheck'
 import type { UseFamilyTree } from '../../src/family-tree/useFamilyTree'
 import type { PersonNode, RelationEdge, TreeState } from '../../src/family-tree/types'
 import type { UnionKind } from '../../src/family-tree/relations'
@@ -84,6 +85,47 @@ const PRESENT_USERS: ActiveUser[] = [
  * of what the canvas has to get right. So: same harness, two behaviours.
  */
 const APPLY = new URLSearchParams(window.location.search).has('apply')
+
+/**
+ * Photos. Photo reads are the spec's to answer (`page.route` on the address);
+ * nothing here fetches one.
+ *
+ *  - `?photo` gives the first person a photo address in this tree, PHOTO_SEEDED.
+ *    `?photo=<value>` gives them that value instead, for a field that is not an
+ *    address (a full URL written before addresses existed).
+ *  - `?photoFail` makes setting a photo fail, the way a refused upload does: it
+ *    answers false and puts the reason where the session puts it, `state.error`.
+ *  - `?me=<personId>` is the person this member has marked as themselves.
+ *  - `?taken=<personId>` is a person some other member has marked.
+ *
+ * The three photo commands are recorded in the actions readout, a photo with its
+ * type, byte size and pixel dimensions: `setPhoto ann image/jpeg 1234B 320x320`,
+ * `removePhoto ann`, `markSelf ann` (or `markSelf none`). Under `?apply` they are
+ * also applied: a set photo gets the address PHOTO_ADDRESS_PREFIX + a counter.
+ * The last picture handed to set-photo is `window.lastPhoto`, for a spec to
+ * read its pixels.
+ */
+const PARAMS = new URLSearchParams(window.location.search)
+const PHOTO = PARAMS.has('photo')
+const PHOTO_FAIL = PARAMS.has('photoFail')
+const ME = PARAMS.get('me') || null
+const TAKEN = PARAMS.getAll('taken').filter(Boolean)
+
+const HARNESS_TREE_ID = 't-harness'
+const PHOTO_ADDRESS_PREFIX = `/trees/${HARNESS_TREE_ID}/photos/`
+const PHOTO_SEEDED = PARAMS.get('photo') || `${PHOTO_ADDRESS_PREFIX}seeded`
+
+/** "320x320", or "?x?" when the browser cannot open the picture. */
+async function pixelSize(picture: Blob): Promise<string> {
+  try {
+    const bitmap = await createImageBitmap(picture)
+    const size = `${bitmap.width}x${bitmap.height}`
+    bitmap.close()
+    return size
+  } catch {
+    return '?x?'
+  }
+}
 
 /**
  * `?sides` seeds three generations either side of one child: two families at the
@@ -370,7 +412,9 @@ const SEEDS: Array<{ on: boolean; people: PersonNode[]; edges: RelationEdge[] }>
 ]
 
 const SEED = SEEDS.find((seed) => seed.on) ?? { on: true, people: [ADA], edges: [] }
-const SEED_PEOPLE = SEED.people
+const SEED_PEOPLE = PHOTO
+  ? SEED.people.map((p, i) => (i === 0 ? { ...p, photoUrl: PHOTO_SEEDED } : p))
+  : SEED.people
 const SEED_EDGES = SEED.edges
 
 /** Mirrors TreeSession's generation/sibling offsets closely enough to lay out. */
@@ -535,6 +579,47 @@ function Harness() {
     setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, ...patch } : n)))
   }, [])
 
+  // The photo commands, as useFamilyTree exposes them. Recorded always, applied
+  // under ?apply, the way updateNode is.
+  const [myPersonId, setMyPersonId] = useState<string | null>(ME)
+  const [error, setError] = useState<string | null>(null)
+  const photos = useRef(0)
+
+  const setPhotoFromPicture = useCallback(
+    async (id: string, picture: Blob) => {
+      // Kept for a spec to look inside: which part of a picture was cropped
+      // shows only in its pixels.
+      Object.assign(window, { lastPhoto: picture })
+      note(`setPhoto ${id} ${picture.type || '-'} ${picture.size}B ${await pixelSize(picture)}`)
+      if (PHOTO_FAIL) {
+        setError(photoFailureSentence(null, 'photo'))
+        return false
+      }
+      if (APPLY) {
+        const address = `${PHOTO_ADDRESS_PREFIX}h${++photos.current}`
+        setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, photoUrl: address } : n)))
+      }
+      return true
+    },
+    [note],
+  )
+  const removePhoto = useCallback(
+    (id: string) => {
+      note(`removePhoto ${id}`)
+      if (APPLY) setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, photoUrl: '' } : n)))
+    },
+    [note],
+  )
+  const markSelf = useCallback(
+    async (id: string | null) => {
+      note(`markSelf ${id ?? 'none'}`)
+      if (id !== null && TAKEN.includes(id)) return 'taken' as const
+      if (APPLY) setMyPersonId(id)
+      return 'ok' as const
+    },
+    [note],
+  )
+
   // One per snapshot, the way TreeSession hands one out: rebuilding it every render
   // would make everything derived from it — the junctions between parents included —
   // look new on every keystroke.
@@ -544,7 +629,7 @@ function Harness() {
   const state: TreeState = {
     route: 'editor',
     treeName: PRESENT ? 'The Nguyễn and Cunningham Family Tree' : 'Harness Tree',
-    treeId: 't-harness',
+    treeId: HARNESS_TREE_ID,
     shareRole: 'Can edit',
     selectedId,
     role: ROLE,
@@ -553,8 +638,9 @@ function Harness() {
     nodes,
     edges,
     loading: false,
-    error: null,
+    error,
     treeGone: GONE ? 'deleted' : null,
+    marks: { mine: myPersonId, taken: TAKEN },
   }
 
   const noop = () => {}
@@ -576,6 +662,9 @@ function Harness() {
     addPerson: noop,
     removeNode,
     updateNode,
+    setPhotoFromPicture,
+    removePhoto,
+    markSelf,
     setUnionKind: (unionId: string, kind: UnionKind) => note(`setKind ${unionId} ${kind}`),
     addUnionWith: (partnerId: string, kind: UnionKind) => note(`addUnion ${partnerId} ${kind}`),
     removeUnion: (unionId: string) => note(`removeUnion ${unionId}`),

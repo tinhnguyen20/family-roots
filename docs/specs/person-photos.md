@@ -2,6 +2,7 @@
 title: Photos for the people in a tree
 labels: [ready-for-agent]
 created: 2026-10-10
+revised: 2026-11-18
 ---
 
 ## Problem Statement
@@ -21,6 +22,11 @@ And because relatives I have only met through an invite link can edit my tree, I
 that whatever they upload is really a picture, cannot run anywhere, and is seen only by the
 family.
 
+Most relatives would rather put up their own face than wait for me to find a picture of them.
+Many of them were invited to view, not to edit, and the app has no idea which person in the
+tree is which account, so today there is no way for someone to say "that box is me" and give
+it their photo.
+
 ## Solution
 
 - **Someone who can edit presses the photo slot** in a person's entry and chooses a JPEG or
@@ -31,7 +37,13 @@ family.
   the hatched placeholder is drawn today.
 - **Everyone in the tree sees it at once**, without reloading.
 - **A photo can be changed or removed**, and undo takes either back.
-- **People who can only view or comment see the photos** and are offered no way to change them.
+- **Anyone in a tree can mark one person as themselves** by pressing "This is me" in that
+  person's entry. Whoever starts a tree is marked as the person it starts with.
+- **Everyone can set their own photo.** Someone who can only view or comment gets the photo
+  control on their own person, and on nobody else. They can change that photo and nothing else
+  about that person.
+- **People who can only view or comment see every other photo** and are offered no way to
+  change them.
 - **Only members of the tree can load a photo.** A photo's address is useless to anyone else.
 - **Only real JPEG and PNG pictures are accepted.** Anything else is refused with a reason,
   and what is stored is a small picture the server made itself, never the file that was sent.
@@ -174,64 +186,128 @@ family.
 56. As someone who can edit, I want to add, change and remove photos, so that filling in the
     tree includes its faces.
 57. As an admin, I want to do the same, so that my role is never less than an editor's.
-58. As a viewer, I want to see every photo and be offered no way to change one, so that I am
-    shown only what my role allows.
+58. As a viewer, I want to see every photo and be offered no way to change one except my own,
+    so that I am shown only what my role allows.
 59. As a commenter, I want the same as a viewer, so that commenting does not quietly include
     editing.
 60. As the person who started a tree, I want the server to refuse a photo from someone who
-    may not edit, whatever their browser offers them, so that the rule does not depend on the
-    interface.
+    may not edit, unless it is for the person they marked as themselves, whatever their
+    browser offers them, so that the rule does not depend on the interface.
 61. As someone whose role was lowered while the crop was open, I want the save refused and to
     be told, so that I am not left believing it worked.
 
+### Marking yourself
+
+62. As anyone in a tree, I want a "This is me" control in a person's entry, so that I can say
+    which box is me.
+63. As a viewer or a commenter, I want "This is me" offered to me too, so that I do not need
+    to be able to edit to put my own face up.
+64. As anyone in a tree, I want to be marked as only one person in a tree, so that the tree
+    never thinks I am two people.
+65. As anyone in a tree, I want marking a different person to move my mark there, so that a
+    wrong press is fixed with one more.
+66. As anyone in a tree, I want "This isn't me" on the person I marked, so that I can take the
+    mark back.
+67. As anyone in a tree, I want a person someone else has already marked not to be offered to
+    me, so that two accounts can never claim one person.
+68. As someone who pressed "This is me" at the same moment as another relative, I want to be
+    told the person has just been taken, so that I am not left believing I marked them.
+69. As anyone in a tree, I want my own entry to say that this is me, so that I can see the mark
+    took.
+70. As the person who starts a tree, I want to be marked as the person it starts with, so that
+    I do not need to mark myself in a tree I made.
+71. As someone who belongs to several trees, I want my mark in each tree to be separate, so
+    that marking myself in one tree changes nothing in another.
+72. As anyone in a tree, I want my mark to stay put when I sign out and back in, or open the
+    tree on another device, so that I mark myself once.
+
+### Your own photo
+
+73. As a viewer or a commenter, I want the photo slot in my own entry to be the same control an
+    editor has, so that adding my photo works the way it does for everyone.
+74. As a viewer or a commenter, I want every other field of my own entry to stay as it is for
+    me now, so that marking myself does not quietly let me edit my own dates or relationships.
+75. As a viewer or a commenter, I want undo to take back a photo I set for myself, so that undo
+    means the same thing for me as for an editor.
+76. As a viewer or a commenter, I want to be told if my mark was taken away while I was
+    cropping, so that I am not left believing my photo was saved.
+77. As an editor, I want to keep setting anyone's photo, my own included, whether or not I
+    marked myself, so that marking is never needed to edit.
+78. As the person who started a tree, I want the server to refuse anything but the photo from
+    a viewer or a commenter, even on the person they marked, so that marking cannot be used to
+    rewrite someone.
+
+### Marks and the people behind them
+
+79. As an admin, I want to see which person each member marked, in the list of who has access,
+    so that I can spot a relative who marked the wrong box.
+80. As an admin, I want to clear a member's mark, so that a wrong or mischievous mark can be
+    undone without asking them.
+81. As anyone in a tree, I want who marked whom kept between me and the admins, so that the
+    tree does not show my account beside my box to every relative.
+82. As anyone in a tree, I want my mark cleared when the person I marked is removed, so that I
+    am not marked as nobody.
+83. As anyone in a tree, I want undo of that removal to bring the person back without my mark,
+    so that I choose to mark them again and nothing reattaches behind my back.
+84. As someone who leaves a tree or is removed from it, I want my mark to go with my access,
+    so that the person is free to be marked by someone else.
+
 ### Privacy
 
-62. As the person who started a tree, I want a photo loadable only by members of that tree,
+85. As the person who started a tree, I want a photo loadable only by members of that tree,
     so that a face is never visible to someone I did not invite.
-63. As a member of a tree, I want a photo's address to show nothing to someone outside the
+86. As a member of a tree, I want a photo's address to show nothing to someone outside the
     tree who gets hold of it, so that a pasted link does not leak a relative.
-64. As someone adding a photo, I want where and when it was taken stripped out, so that I do
+87. As someone adding a photo, I want where and when it was taken stripped out, so that I do
     not share a home address by sharing a face.
-65. As a member of a tree, I want opening a person never to make my browser contact a server
+88. As a member of a tree, I want opening a person never to make my browser contact a server
     outside the app, so that nobody can use a photo to see who is looking and from where.
-66. As an admin, I want deleting a tree to delete every photo in it, so that deleting a tree
+89. As an admin, I want deleting a tree to delete every photo in it, so that deleting a tree
     means what it says.
 
 ### Safety of uploads
 
-67. As the person who started a tree, I want only real JPEG and PNG pictures accepted, checked
+90. As the person who started a tree, I want only real JPEG and PNG pictures accepted, checked
     on the server and not only in the browser, so that the check cannot be skipped.
-68. As the person who started a tree, I want a file whose contents do not match what it claims
+91. As the person who started a tree, I want a file whose contents do not match what it claims
     to be refused, so that a script named like a picture is not stored.
-69. As the person who started a tree, I want every stored photo to be a picture the server
+92. As the person who started a tree, I want every stored photo to be a picture the server
     made itself from the pixels, so that nothing hidden in an uploaded file survives.
-70. As the person who started a tree, I want an uploaded file never to be saved under a name
+93. As the person who started a tree, I want an uploaded file never to be saved under a name
     or a path the uploader chose, so that an upload cannot land somewhere it could be run.
-71. As a member of a tree, I want a photo always delivered as a picture and nothing else, so
+94. As a member of a tree, I want a photo always delivered as a picture and nothing else, so
     that my browser can never be made to treat one as a page or a script.
-72. As the operator, I want an upload over the size limit cut off while it is arriving, so
+95. As the operator, I want an upload over the size limit cut off while it is arriving, so
     that one request cannot fill the server's memory.
-73. As the operator, I want a small file that unpacks into an enormous picture refused before
+96. As the operator, I want a small file that unpacks into an enormous picture refused before
     it is unpacked, so that one upload cannot exhaust the server.
-74. As the operator, I want uploads limited per person and per tree, so that one account
+97. As the operator, I want uploads limited per person and per tree, so that one account
     cannot fill the database.
-75. As the operator, I want the role checked before any of the upload is read, so that
+98. As the operator, I want the role checked before any of the upload is read, so that
     someone who may not edit cannot make the server do the work.
 
 ### Cost and operations
 
-76. As the operator, I want each stored photo to be a few tens of kilobytes, so that ten
+99. As the operator, I want each stored photo to be a few tens of kilobytes, so that ten
     thousand photos is a fraction of a gigabyte.
-77. As the operator, I want photos stored without a new service to run, so that the app
-    deploys the way it does today.
-78. As the operator, I want where the bytes live kept behind one small interface, so that
-    moving them to object storage later is a new adapter and not a rewrite.
-79. As the operator, I want photos to work with several server instances, so that photos do
-    not undo the work that made the server scale out.
-80. As the operator, I want photos in the same backup as the tree they belong to, so that
-    restoring a database restores its faces.
-81. As someone recovering a deleted person from the event log, I want their photo still
-    there, so that the recovery in the project notes still gives back the whole person.
+100. As the operator, I want photos stored without a new service to run, so that the app
+     deploys the way it does today.
+101. As the operator, I want where the bytes live kept behind one small interface, so that
+     moving them to object storage later is a new adapter and not a rewrite.
+102. As the operator, I want photos to work with several server instances, so that photos do
+     not undo the work that made the server scale out.
+103. As the operator, I want photos in the same backup as the tree they belong to, so that
+     restoring a database restores its faces.
+104. As someone recovering a deleted person from the event log, I want their photo still
+     there, so that the recovery in the project notes still gives back the whole person.
+105. As the operator, I want every stored photo guaranteed under a fixed size, whatever was
+     uploaded, so that the per-tree ceiling bounds the bytes and not just the count.
+106. As the operator, I want the upload limit to hold however many server instances run, so
+     that adding instances does not raise it.
+107. As the operator, I want a browser to fetch a photo from the server once and never again,
+     so that faces seen every day cost the database nothing.
+108. As the operator, I want image processing unable to crowd out sign-in, so that a burst of
+     uploads does not slow everyone's sign-in.
 
 ## Implementation Decisions
 
@@ -247,19 +323,64 @@ family.
 - **Photo intake**: the server module that turns uploaded bytes into a stored photo or a
   refusal.
 - **Photo store**: the interface behind which the bytes live.
+- **Mark**: a member's statement that one person in the tree is them. Made with "This is me",
+  taken back with "This isn't me".
+- **Your person**: the person a member has marked. A member has at most one per tree.
+- Interface copy says "account", never "user", as the product description settles.
 
 ### Permissions
 
-- No new permission. Adding, changing and removing a photo is the existing permission to edit
-  a person's own details, which editors and admins hold and viewers and commenters do not.
-- The server requires the editor role or above to upload, and to write a photo address to a
-  person. Reading a photo requires only membership of its tree.
-- The interface asks the permissions module, as everything else does. Nothing compares roles.
+- Adding, changing and removing a photo on anyone is the existing permission to edit a
+  person's own details, which editors, admins and the owner hold and viewers and commenters do
+  not.
+- Two new permissions, both on the lowest rung of the role ladder so every role holds them:
+  - **mark yourself**: make, move and take back your own mark;
+  - **edit your own photo**: add, change and remove the photo on your person, and nothing
+    else on them.
+  They are permissions and not hard-wired, so a future role can be denied them.
+- One small pure answer in the client permissions module: may this member change this
+  person's photo? Yes if they may edit people, or if they may edit their own photo and this is
+  their person. The entry and the session both ask it. Nothing compares roles.
+- The server keeps one pure policy beside the existing member policy, taking the caller's
+  role, whether the person is the caller's person, and which fields a person write touches.
+  The editor role and above may write anything. Below it, only a write that touches the photo
+  field alone, on the caller's own person, is allowed.
+- Reading a photo requires only membership of its tree.
+
+### The mark
+
+- **Stored on the membership.** A member's row in the tree gains an optional person. It is
+  unique, so one person is marked by at most one member, and the member row is unique per tree
+  and account, so a member marks at most one person. Removing the person clears the mark;
+  removing the member removes it with them.
+- The server checks the person is in the same tree as the membership. The database cannot
+  express that on its own.
+- **It is membership data, not tree content.** Marking writes no tree event, touches neither
+  the live document nor the event log, and is not broadcast to collaborators. It is read and
+  written over HTTP only, alongside the member's role.
+- **Who sees it.** A member learns their own person when they open a tree, beside their role.
+  Admins see every member's person in the access list. Nobody else is told who marked whom.
+- **Undo does not cover it.** Marking is not a tree edit, so the editor's undo neither makes
+  nor takes back a mark. Undoing the removal of a marked person restores the person without
+  the mark, because the mark was the member's and was cleared, not the person's.
+- **A new tree** marks its creator as the person it starts with, in the same transaction that
+  creates both. Existing trees start with no marks.
+- **Recovery.** A mark is not in the event log, so recovering a deleted person from it does
+  not bring their mark back. The member marks again.
 
 ### What is stored
 
 - One normalized picture per upload: a square JPEG, at most 320 pixels a side, in sRGB, with
-  no metadata, at a quality around 80. In practice 15 to 25 KB.
+  no metadata, at a quality around 80, encoded with the library's mozjpeg setting. In practice
+  15 to 25 KB.
+- **Compression is the JPEG encode, and it is enforced, not hoped for.** Every stored photo is
+  one the server encoded, so its size follows from its pixel size and quality. A stored photo
+  is never larger than 64 KB. Measured with sharp 0.34 on 2026-11-18, the worst case (pure
+  noise, 320 a side) is about 55 KB with mozjpeg at 80 and about 64 KB without it, so the cap is
+  a guarantee and does not affect real photos. If an encode still comes out over the cap, intake
+  encodes once more at quality 60. If that is still over, it refuses the picture as
+  unreadable. Nothing over the cap is ever written.
+- Postgres compression plays no part in this. See "Bytes in Postgres" under Schema.
 - 320 is chosen against the largest place a photo is drawn (44 CSS pixels, so 132 device
   pixels on a 3x phone) with room for a larger view later.
 - The uploaded file is never stored and never served. Only the picture the server made is.
@@ -268,15 +389,27 @@ family.
 ### Schema
 
 - **A photo record** per stored photo: its id, the tree it belongs to, who uploaded it, its
-  byte size, its width and height, and when it was created. Indexed by tree. Deleted with its
-  tree by cascade.
+  byte size, its width and height, and when it was created. Indexed by tree, and by uploader
+  and creation time for the rate limit (see Limits). Deleted with its tree by cascade.
 - **A photo bytes record**, in a table of its own, keyed by the photo id and holding only the
   bytes. Deleted with its photo by cascade. Only the Postgres store adapter reads or writes it.
 - The bytes are kept apart for two reasons. An ordinary query for photo records can never
   drag megabytes along by accident, and moving the bytes to object storage later means
   retiring one table and nothing else.
 - The uploader is a plain id, as the event log's actor is, not a relation.
+- **Photo bytes sit apart from every table the app reads often.** The account table, the
+  membership table's role checks, the person table and the live document never carry or join
+  photo bytes. Only the photo read route and the Postgres store adapter touch the bytes table.
+- **Bytes in Postgres.** The bytes column is a plain bytes column (`bytea`) with its storage
+  set to EXTERNAL: kept out of the row, with no compression attempt. The default storage
+  (EXTENDED) would make Postgres try to compress each value before moving it out of the row.
+  On a JPEG that attempt always fails, because the data is already compressed, so it only
+  costs CPU on every write. The size win is the JPEG encode in intake, never Postgres.
+  Prisma's schema cannot express a column's storage, so the migration that creates the table
+  sets it with one hand-written statement.
 - **The person table does not change.** The existing photo field keeps its name and its type.
+- **The membership table gains the mark**: an optional person, unique, cleared when that person
+  is removed. See "The mark".
 - Photo ids are generated the same way person ids are. They are not secrets: reading is
   gated by membership, not by the id being hard to guess.
 
@@ -310,10 +443,19 @@ no response, no database: that is what makes it testable as a table. In order:
 6. **Normalize.** Apply the orientation the file asks for. Flatten any transparency onto
    white. Crop to a centred square if it is not one. Scale down to at most 320. Convert to
    sRGB. Encode as JPEG with every piece of metadata left out.
+7. **Size.** The encoded picture must be within the stored cap, with the one retry described
+   in "What is stored".
 
-- The library is `sharp`. It is the only new server dependency. Where the library allows its
-  loaders to be restricted, restrict them to JPEG and PNG, as a second barrier behind the
-  signature check.
+- The library is `sharp`. It is the only new server dependency. Its loaders are restricted to
+  JPEG and PNG with its `block` and `unblock` controls, as a second barrier behind the signature
+  check. sharp 0.34.5 has these controls (checked 2026-11-18). Intake also hands the library
+  the pixel cap as its own input limit.
+- **Intake is bounded per instance.** sharp runs on Node's shared pool of worker threads,
+  which defaults to four. `argon2` password hashing runs on the same pool, so unbounded image
+  work would slow sign-in. Each instance runs at most two intakes at once, with one library
+  thread each. An upload that finds both slots busy waits briefly, then gets a 503 with when to
+  try again. The library's in-memory cache of decoded images is turned off, so memory after an
+  intake goes back to what it was before.
 - The refusals have stable codes, because the client turns them into sentences: not a JPEG or
   PNG; type does not match contents; too many bytes; too many pixels; too small; unreadable.
 - Nothing in intake writes to disk, runs a command, or uses a name from the request.
@@ -323,10 +465,21 @@ no response, no database: that is what makes it testable as a table. In order:
 - Upload byte cap: 2 MB. The app's own crop sends tens of kilobytes; this is headroom, not a
   target.
 - Pixel cap on what is decoded: 4 megapixels. The app's own crop sends at most 640 by 640.
-- Stored size: 320 pixels a side.
+- Stored size: 320 pixels a side, and at most 64 KB.
 - Uploads per person: 30 in any 15 minutes, counted per signed-in person and not per address,
   since a family often shares one.
-- Stored photos per tree: 5,000. At 25 KB that bounds one tree at about 125 MB.
+  - **Counted in Postgres, not in memory.** The existing limiters use `express-rate-limit`'s
+    default store, which counts in each instance's own memory. With several instances that
+    would let one person upload 30 times the instance count. This limit is a count of that
+    person's photo records created in the last 15 minutes, read through the uploader and
+    creation-time index. That count is exact across instances and needs no new store. Redis
+    was not used because the app's Redis use fails open, so the limit would disappear when
+    Redis is down.
+  - It counts stored photos, which is what fills the database. Refused uploads do no storing,
+    and the intake slots bound the CPU they cost.
+- Stored photos per tree: 5,000. At a typical 25 KB that is about 125 MB for one tree, and the
+  64 KB cap bounds it at about 320 MB.
+- Concurrent intakes per instance: 2.
 
 ### API contracts
 
@@ -335,11 +488,15 @@ no response, no database: that is what makes it testable as a table. In order:
   form. There is therefore no filename, no field name and no form parser anywhere in the path.
   - Order of work: authenticate; check the role; check the rate limit and the tree's ceiling;
     only then read the body, under the byte cap; then intake; then the store; then the record.
+  - The role check passes for the editor role and above, and for a member below it who has a
+    person. The upload is not tied to a person yet, so the attach step is where "only your own"
+    is enforced.
   - Success is a 201 carrying the photo address.
-  - Not a member: 404, as every tree route answers. Member below editor: 403.
+  - Not a member: 404, as every tree route answers. Member below editor with no person: 403.
   - Declared type is neither JPEG nor PNG: 415. Body over the cap: 413.
   - Intake refused it: 400 with the refusal's code.
-  - Rate limit reached: 429 with when to try again. Tree at its ceiling: 409.
+  - Rate limit reached: 429 with when to try again. Tree at its ceiling: 409. Both intake
+    slots busy: 503 with when to try again.
 - **Read a photo.** A GET of the photo address.
   - Requires membership of the tree, at any role. Not a member, or no such photo in that
     tree: 404. A photo is looked up by its id and its tree together, so one tree's member
@@ -347,12 +504,39 @@ no response, no database: that is what makes it testable as a table. In order:
   - The response is always typed `image/jpeg`. The type comes from the server, never from
     anything stored about the upload.
   - It carries: no content sniffing; a content security policy that allows nothing and
-    sandboxes the response; inline disposition; and private, immutable caching for a year.
-    Immutable is true because a new upload always gets a new address.
+    sandboxes the response; inline disposition; and `Cache-Control: private, max-age=31536000,
+    immutable`. Immutable is true because a new upload always gets a new address. A browser
+    that has a photo never asks for it again, so it never revalidates. No ETag or
+    Last-Modified is sent, because there is nothing to revalidate.
+  - **It must not vary by Authorization.** The access token changes whenever it is refreshed.
+    Varying the cache on it would discard every cached photo at each refresh. The browser's
+    cache is private to the browser profile, and the client only asks for addresses in a tree
+    the member has just opened, so it does not need the token as part of the cache key.
+  - A refusal (404) carries `Cache-Control: no-store`, so someone who joins a tree later is
+    never served a cached refusal.
+  - One database round trip on a miss: the photo is looked up by id and tree, joined to its
+    bytes, and only when the caller is a member of that tree.
 - **Create and update a person.** The photo field stops being free text. It is accepted only
   when it is empty or is the address of a photo that exists in that same tree. Anything else
   is a 400. Create needs the rule as much as update does, because undoing a removal re-creates
   the person with the photo they had.
+- **Update a person: who may.** The route's own role check drops from editor to any member,
+  and the server's person-write policy decides the rest. A member below editor gets a 403 for
+  any write that is not the photo field alone on their own person. Creating and removing
+  people, moving them, and every relationship route stay at editor.
+- **Open a tree.** The response gains the caller's person, or none, beside their role, and the
+  bare list of people other members have marked, with no accounts attached.
+- **Mark yourself.** A PUT to the tree's "me", whose body names a person or none.
+  - Any member. Not a member: 404.
+  - A person not in this tree: 400. A person another member has marked: 409, which is also
+    what the loser of two simultaneous marks gets, from the uniqueness rule.
+  - Naming a different person moves the mark. Naming none clears it. Success is a 200 with
+    the person now marked, or none.
+- **The access list.** Each member in the admin's list of who has access carries their person,
+  or none, with that person's name.
+- **Clear a member's mark.** The existing admin route that changes a member also accepts
+  clearing their person. It does not accept setting one: an admin cannot mark someone as a
+  person on their behalf.
 
 ### The photo address
 
@@ -402,7 +586,19 @@ no response, no database: that is what makes it testable as a table. In order:
   so that undo restores whatever was there before, including nothing.
 - Removing a photo needs no new command. It is the existing immediate person update with an
   empty photo. It must not go down the debounced path that typed fields use.
-- The new command is gated by the permission to edit a person, like its neighbours.
+- The new command, and removing a photo, are gated by the permissions module's "may change
+  this person's photo", not by the plain permission to edit a person. For a viewer or a
+  commenter that means their own person only, and the immediate person update carries the
+  photo field alone, which is the only write the server will take from them.
+- Undo of a photo change replays an update of the photo field alone, so a viewer can undo
+  their own. If the server refuses it, because the mark was cleared in between, it fails the
+  way any refused save does.
+- **The session knows the member's person.** It is read with the role when the tree opens.
+  The session gains one command, mark yourself as a person or as nobody, which goes through
+  the transport and updates the session's own record once the server agrees. A 409 is
+  reported as the person having been taken. A mark is not pushed onto the undo stack.
+- The session's record of the member's person is cleared when that person is removed from the
+  tree, whether locally or by a collaborator, mirroring what the database does.
 - A failed upload changes nothing, reports through the session's existing error channel, and
   tells its caller it failed, so the crop can stay open.
 - The session checks the person still exists when the upload returns. If they have gone, the
@@ -410,11 +606,12 @@ no response, no database: that is what makes it testable as a table. In order:
 
 ### The React adapter over the session
 
-- It gains two operations: set a person's photo from a picture, which answers whether it
-  worked, and remove a person's photo.
-- The editor harness's stubbed adapter grows the same two, and writes them to its actions
-  readout with the picture's type, byte size and pixel dimensions, as it records every other
-  command.
+- It gains three operations: set a person's photo from a picture, which answers whether it
+  worked; remove a person's photo; and mark yourself as a person or as nobody. It exposes the
+  member's person.
+- The editor harness's stubbed adapter grows the same three, and writes them to its actions
+  readout, with the picture's type, byte size and pixel dimensions for a photo, as it records
+  every other command.
 
 ### Loading photos in the client
 
@@ -430,6 +627,24 @@ no response, no database: that is what makes it testable as a table. In order:
   size with and without a photo, so nothing moves.
 - A new address for the same person is simply a different address: the slot shows the initial
   or the old photo until the new one is ready.
+- **The bytes fetch must use the browser's cache.** It does not set a cache mode that bypasses
+  the HTTP cache. That cache, filled under the immutable header, is what makes a photo seen
+  yesterday cost no request today. The in-memory copy only covers the life of one editor.
+
+### Photos and the API's origin
+
+- In development the app reaches the API through the dev server's proxy, on the same origin.
+  The container setup serves the app and the API on different origins.
+- On a different origin, the bearer header makes every photo read a CORS request that needs a
+  preflight. Browsers keep preflight results per address and for a short time (5 seconds by
+  default, at most 2 hours in Chromium). So reopening a tree of 300 people sends 300 preflight
+  requests to the API before the cached photos can be used. Preflights never reach Postgres,
+  because the CORS middleware answers them, but they do cost a round trip per photo.
+- **Recommended deployment: serve the API under the app's own origin**, as the dev proxy
+  already does. Photo reads are then same-origin, need no preflight, and come straight from
+  the browser cache.
+- Where the API stays on another origin, the CORS setup sends the longest preflight lifetime
+  browsers honour (two hours), and the extra round trip is accepted.
 
 ### Where photos are drawn
 
@@ -446,12 +661,35 @@ no response, no database: that is what makes it testable as a table. In order:
 
 ### The photo control in the entry
 
-- For someone who may edit a person, the portrait slot is a control. Empty, its accessible
-  name says it adds a photo and for whom; pressed, it opens the device's file picker,
-  restricted to JPEG and PNG.
+- For someone who may change this person's photo (an editor on anyone, anyone else on their
+  own person), the portrait slot is a control. Empty, its accessible name says it adds a photo
+  and for whom; pressed, it opens the device's file picker, restricted to JPEG and PNG.
 - With a photo, pressing it offers two things in place: choose another, and remove. Choosing
   another opens the picker. Remove acts at once, with no confirmation, because undo exists.
-- For a reader the slot is not a control. It shows the photo, or the initial, and nothing else.
+- For anyone else the slot is not a control. It shows the photo, or the initial, and nothing
+  else.
+
+### "This is me" in the entry
+
+- Every member is offered "This is me" in the entry of a person nobody has marked, as a quiet
+  text control near the name, not a primary button. It is not on the canvas.
+- On their own person the entry says this is them and offers "This isn't me" in its place.
+- On a person someone else has marked, nothing is offered and nothing is said. The member is
+  not told who it is, or that anyone has.
+- That last rule needs the session to know which people are taken without knowing by whom.
+  The tree response carries the ids of people other members have marked, as a bare list, so
+  that the control is not offered on a person the server would refuse.
+- Pressing "This is me" acts at once. A 409 puts a sentence in place saying someone else has
+  just said this is them.
+- For a viewer or a commenter, marking themselves turns the photo slot on their own entry into
+  the photo control as soon as the server agrees, with nothing else in the entry changing.
+
+### Marks in the access panel
+
+- Admins see each member's person by name in the list of who has access, or nothing for a
+  member who has not marked anyone.
+- Beside a person there is a control to clear the mark. It acts at once, like changing a
+  role does there today.
 - The picker is asked for JPEG and PNG only. On iPhones this is also what makes the system
   hand over a JPEG in place of its own HEIC format. That is the understood behaviour and has
   not been checked on a device; check it.
@@ -509,12 +747,13 @@ no response, no database: that is what makes it testable as a table. In order:
 
 ### Documents to bring up to date as part of this work
 
-- The product description: photos move out of its open decisions, and editing a person now
-  includes their photo.
+- The product description: photos move out of its open decisions, editing a person now
+  includes their photo, and every role can mark itself and set its own photo.
 - The design system: the Person Box and Person Entry entries describe a photo in the portrait
-  slot, and the crop gets an entry of its own.
+  slot and the "This is me" control, and the crop gets an entry of its own.
 - The project notes on recovering deleted data: a recovered person's photo address still
-  resolves, because photos outlive the people who carried them.
+  resolves, because photos outlive the people who carried them; a mark is not in the event log
+  and does not come back.
 
 ## Testing Decisions
 
@@ -541,6 +780,8 @@ not be thinned.
   JPEG that asks to be rotated, which comes out upright.
 - Every accepted picture comes out as a JPEG, in sRGB, with no metadata. One fixture carries
   a camera position going in and must carry none coming out.
+- Every accepted picture comes out at 64 KB or less. One fixture is the worst case, a large
+  picture of pure noise, and must come out under the cap. This pins "compression is enforced".
 - Refused as not a JPEG or PNG: a GIF, a WebP, an SVG, an HTML page, a PDF, an empty body, and
   plain text, each sent declared as a JPEG.
 - Refused as a mismatch: a PNG declared as a JPEG, and the reverse.
@@ -583,12 +824,17 @@ about the control, the checks, the crop and the display is tested here. No serve
     shows the initial;
   - a photo field that is not an address, such as a full URL, shows the initial and causes no
     request to that URL;
-  - pressing an existing photo offers change and remove, and remove records the removal.
+  - pressing an existing photo offers change and remove, and remove records the removal;
+  - a viewer is offered "This is me" on an unmarked person, and pressing it records one mark;
+  - a viewer who is marked has the photo control on their own entry and on nobody else's, and
+    no other field of their own entry becomes editable;
+  - a person someone else has marked offers no "This is me".
 - Covered on a phone, in the project that runs the touch specs: the control in the sheet, the
   crop as a full sheet, pinch to zoom, "use photo".
-- Harness changes: record the two new adapter operations; under the existing "apply" flag
+- Harness changes: record the three new adapter operations; under the existing "apply" flag
   also apply them, so a spec can watch a photo appear and go; a flag that seeds one person
-  with a photo address; a flag that makes saving fail.
+  with a photo address; a flag that makes saving fail; a flag that seeds the member's person,
+  and one that seeds a person as marked by someone else.
 - Photo reads are answered by the spec itself, by fulfilling the request for a photo address
   with a few bytes of JPEG. Prior art for answering API calls in a spec: the sign-in, rename
   and dashboard deletion specs.
@@ -607,7 +853,11 @@ about the control, the checks, the crop and the display is tested here. No serve
   uploaded; a person removed while the upload was in flight getting no write; a person
   restored by undo keeping their photo; removal going out at once and not after the typing
   delay.
-- The in-memory transport grows the upload operation and a way to make it fail.
+- Also covered: a marked viewer setting, replacing and undoing their own photo, each write
+  carrying the photo field alone; a marked viewer refused before uploading for anyone else; a
+  mark moved, cleared, and refused as taken; the member's person cleared when that person is
+  removed, by them or by a collaborator.
+- The in-memory transport grows the upload and mark operations and a way to make each fail.
 - Prior art: the session's existing tests for an immediate person update, its undo, a failed
   save, and a viewer being refused.
 
@@ -615,15 +865,55 @@ about the control, the checks, the crop and the display is tested here. No serve
 
 The module that decides whether a chosen file may be cropped is tested as a table: each
 reason, each accepted case, and a sentence for every refusal code the server can send. This
-sits with the session tests as plain TypeScript run the same way, and is not a fourth seam.
+sits with the session tests as plain TypeScript run the same way, and is not a new seam.
+
+### The two permission answers (node:test)
+
+Both are pure and tested as tables, beside the existing tests of the module each lives in,
+not as a new seam:
+
+- the client's "may change this person's photo", for every role, own person or not, marked or
+  not;
+- the server's person-write policy, for every role, own person or not, and patches that touch
+  the photo alone, the photo and something else, something else alone, and nothing.
+
+### Seam 4: the photo routes against real instances (integration script, new)
+
+A script in the style of the existing access and tree-deletion integration scripts. It starts
+its own API instances on ports none of the other scripts use (4015 and 4016), makes its own
+accounts and trees, and cleans up exactly those, before it asserts, so a failing run still
+tidies up. It never opens an existing tree. It gets its own npm script beside the others.
+
+It pins what only the real routes can show:
+
+- the role is checked before the body is read: an oversized upload from a viewer with no
+  person gets a 403, not a 413;
+- a non-member reading a photo gets a 404, and a member of one tree reading another tree's
+  photo by its id gets a 404;
+- a photo is served as a JPEG with no sniffing, the locked-down content security policy, and
+  exactly `private, max-age=31536000, immutable`, with no Vary on Authorization, whatever was
+  uploaded; a refused read is `no-store`;
+- the per-person upload limit holds across both instances: uploads split between 4015 and
+  4016 are refused at the 31st, not at 31 per instance;
+- the bytes column's storage is EXTERNAL, read from the database catalogue, so a regenerated
+  migration cannot quietly drop it;
+- a person write accepts an empty photo and an address in the same tree, and refuses a full
+  URL and another tree's address;
+- a marked viewer can upload and attach a photo to their own person, and is refused a photo
+  on anyone else and any other field on themselves;
+- marking a person someone else has marked gets a 409; marking another person moves the mark;
+- removing a marked person clears the mark, and removing the member frees the person;
+- deleting the tree deletes its photos and their bytes.
+
+The owner added this seam on 2026-11-11. On 2026-10-10 the routes were left untested; the
+integration-script pattern has appeared since.
 
 ### Not tested here
 
-- The upload and read routes against the running stack. The owner chose the three seams above
-  on 2026-10-10. What the routes add over intake is ordering and status codes; the session
-  tests and intake tests cover the behaviour on either side.
-- If a spec is ever pointed at the real server for this, it must create its own tree and
-  delete it, and must never open an existing one. The project notes say why.
+- The upload and read routes in a browser against the running stack. Seam 4 covers them from
+  the server side; the harness covers the browser.
+- If a browser spec is ever pointed at the real server for this, it must create its own tree
+  and delete it, and must never open an existing one. The project notes say why.
 
 ### Running them
 
@@ -640,15 +930,19 @@ sits with the session tests as plain TypeScript run the same way, and is not a f
 - More than one photo per person, a gallery, captions, or photos of couples and events.
 - A larger view of a photo when it is pressed.
 - HEIC, WebP, GIF, AVIF and SVG as uploads.
-- Photos for the people signed in. The circles showing who is present keep their colours and
-  initials.
+- A photo on the account itself. The circles showing who is present keep their colours and
+  initials, even for a member whose person has a photo.
+- An admin marking a person on someone else's behalf, for a relative who will not do it
+  themselves. Admins can only clear a mark.
+- Showing members who marked whom, such as an account's name on a person's box.
+- Letting a marked viewer or commenter edit anything about their person but the photo.
 - Object storage, a content delivery network, signed links and public links. See the notes.
 - Deleting photos that nothing points at before their tree is deleted.
 - Scanning pictures for what they show, and any moderation of content.
 - Exporting or downloading a tree's photos.
 - Using photos anywhere outside the editor, such as the dashboard.
-- Checking the upload and read routes against the running stack.
-- New roles or permissions.
+- Checking the upload and read routes from a browser against the running stack.
+- New roles. (Two new permissions are in scope; see Permissions.)
 
 ## Further Notes
 
@@ -666,8 +960,11 @@ check them before choosing a host.
 | Disk volume on the server | A mounted volume and its own backups | No | The volume | Lost on redeploy without a volume; a volume pins the app to one machine |
 | Managed image service | An account with a third party | Yes | Priced per image or per transformation | Family faces held by a third party; private delivery is often a paid feature |
 | Inside the tree document | None | Yes | None | Every photo travels in every sync and every load |
+| On the person row (base64 text or bytes) | None | Yes | As Postgres | Every photo travels in every sync and every event-log row |
+| Postgres large objects | None | Yes | As Postgres | Nothing deletes them with their tree; they need their own cleanup |
 
-- **Postgres** was chosen by the owner on 2026-10-10. Nothing new is deployed, it behaves the
+- **Postgres** was chosen by the owner on 2026-10-10 and confirmed again on 2026-11-11, when
+  the options were laid out a second time. Nothing new is deployed, it behaves the
   same on a laptop and on a host, it works with several instances, deleting a tree deletes its
   photos by cascade, and photos share the tree's backup. The live document's state is already
   stored as bytes in Postgres, so the pattern is not new here. It is the most expensive per
@@ -685,6 +982,32 @@ check them before choosing a host.
   what such a service is for.
 - **Inside the tree document** was rejected because 300 people with photos would add about
   6 MB to every first sync, to the stored document, and to each event that touched a photo.
+- **On the person row** is the same mistake by another route. The person's fields are what the
+  event log records and the live document carries, so the bytes would travel exactly as they
+  would inside the document. It is why the photo field holds an address and the bytes live in
+  a table of their own.
+- **Postgres large objects** were rejected. They exist for values far larger than 20 KB, are
+  read and written through their own interface, and are not removed by a cascade, so deleting
+  a tree would leave its photos behind unless a cleanup job found them.
+- A 20 KB value in an ordinary bytes column is moved out of the row by Postgres automatically
+  (its "TOAST" storage), which is the right place for it. A JPEG is already compressed, so
+  Postgres's own compression gains nothing on it. It is tempting to think a bytes column
+  "handles compression". For photos it does not. Postgres would spend CPU on every write
+  trying, and then store the value uncompressed. That is why the column is set to EXTERNAL
+  (out of the row, no attempt) and why the size guarantee lives in intake.
+
+### What the cache does and does not do
+
+- Postgres is read for a photo at most once per browser, per photo. After that, the
+  immutable header means the browser does not ask again, for a year or until its cache is
+  cleared. Replacing a photo makes a new address, so nothing stale is ever served.
+- A member removed from a tree keeps whatever photos their browser already cached. The app
+  will not show them, because it will not open that tree for them, but the bytes stay in the
+  browser profile until they age out. This is the cost of caching privately and for good, and
+  it is accepted. A shared family computer has the same exposure for any page it has shown.
+- On a cache miss the cost is one indexed query that returns about 20 KB. Opening a new tree
+  of several hundred people costs several hundred such queries, spread out by the loader's
+  limit on concurrent fetches, and only once per browser.
 
 ### Why photos are not public links
 
@@ -725,7 +1048,22 @@ may hold.
 - **Photos outlive people.** Removing a person does not delete their photo, on purpose.
   Deleting the tree does.
 - **A role lowered mid-crop.** The session refuses before uploading if it already knows; the
-  server refuses otherwise. Either way the crop stays open and says so.
+  server refuses otherwise. Either way the crop stays open and says so. A mark cleared by an
+  admin mid-crop is the same case for a viewer.
+- **A viewer's upload that is never attached.** A viewer with a person can upload a picture
+  and not attach it, as an editor can. It costs a stored photo nobody points at, bounded by the
+  same rate limit and per-tree ceiling. Attaching is where "only your own" is enforced.
+- **A mark on the wrong person.** Any member can mark any unmarked person, so a relative can
+  mark the wrong box, or one that is not them, and put a photo on it. Their write is still
+  only a photo, an editor can change it back, and an admin can clear the mark. Nothing heavier
+  (approval of marks, proof of identity) is proposed for a family tree.
+- **The bare list of taken people** tells a member that someone has marked a person, not who.
+  It is read when the tree opens and can go stale; the 409 is what keeps marks unique.
+- **The iPhone app.** Its spec puts adding photos off until this ships. Nothing here needs
+  changing for it: the upload is raw bytes with a content type, the photo is read through the
+  same authenticated request, and the mark is two fields on responses it already reads.
+- **The owner.** The owner role, added after this spec was first written, is above editor, so
+  everything said of editors and admins holds for the owner.
 - **Old bundles.** A browser tab loaded before this ships keeps working. It sends an empty
   photo on create, which is still accepted. It does not know what an address is, so in the
   entry of a person who has since been given a photo it shows a broken image until the tab is
@@ -736,9 +1074,17 @@ may hold.
 
 ### Not checked
 
-- That an iPhone hands over a JPEG when the picker asks for JPEG and PNG only.
-- That the image library's loaders can be restricted in the version installed.
+- That an iPhone hands over a JPEG when the picker asks for JPEG and PNG only (story 3). This
+  needs a device.
+- In a browser, the 409 sentence, "someone else has just said this is them". The offline harness
+  cannot make a 409 on a person it still offers. Its wording is unit-tested in `photoCheck.test.ts`.
+- In a browser, the crop closing when its person is removed. It closes because the entry
+  unmounts, which no browser test watches.
 - The prices in the table.
+- The preflight lifetimes browsers other than Chromium honour, for a deployment that keeps the
+  API on another origin.
+- (Checked 2026-11-18: sharp 0.34.5 can restrict its loaders, with `block` and `unblock`. Its
+  worst-case 320 pixel encode is about 55 KB with mozjpeg at quality 80.)
 
 ### There is no issue tracker
 

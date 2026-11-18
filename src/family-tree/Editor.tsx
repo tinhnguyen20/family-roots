@@ -3,7 +3,7 @@ import { applyNodeChanges, ControlButton, Controls, Panel, ReactFlow, ReactFlowP
 import '@xyflow/react/dist/style.css'
 import { LeaveTreeButton } from './AccessPanel'
 import { CalendarView } from './CalendarView'
-import { EditPanel } from './EditPanel'
+import { EditPanel, type EntryPhoto } from './EditPanel'
 import { RemovePersonDialog } from './RemovePersonDialog'
 import { partnerIn, type FamilyGraph } from './familyGraph'
 import type { ChildRow, CoParentOption, DescendantsEditorProps } from './DescendantsEditor'
@@ -48,11 +48,17 @@ import {
   type NodeView,
 } from './flowNodes'
 import { READABLE_ZOOM, viewportShowing, type Covered } from './framing'
-import { SNAP_THRESHOLD, generationsOf, guideLinesOf, snapY } from './generationGuides'
+import { SNAP_THRESHOLD, generationsOf, guideLinesOf } from './generationGuides'
+import { snapToConnections } from './connectionSnap'
 import { localGuidesVisibilityStore } from './guidesVisibility'
 import { listYears } from './personDates'
 import { SEARCH_LIMIT, searchPeople } from './personSearch'
 import { personSummary } from './personSummary'
+import { mayChangePhoto } from './permissions'
+import { photoAddressFor } from './photoAddress'
+import { selfMarkOffer } from './selfMark'
+import { PhotoLoaderProvider, PortraitSlot } from './PortraitSlot'
+import { useLoadedPhotos } from './usePhotos'
 import { pressable } from './pressable'
 import { localRecentStore } from './recentPeople'
 import { NODE_H, NODE_W, type PersonNode as PersonNodeData } from './types'
@@ -154,6 +160,11 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // their name has been typed back.
   const [removingId, setRemovingId] = useState<string | null>(null)
 
+  // Whether a photo is being cropped. The crop is a modal of the entry's own;
+  // while it is open the canvas's document-level keys stand down (keysAway
+  // below), so Delete pressed for the crop can never ask to remove a person.
+  const [cropOpen, setCropOpen] = useState(false)
+
   // Two questions, asked once per render and answered only by ./permissions:
   // may this person change who is in the tree, and may they change how those
   // people are related. Every control below is gated on one of them.
@@ -244,7 +255,10 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // list must not remove whoever is still selected underneath, and "/" must not
   // put the caret in a search box nobody can see. The canvas is kept exactly as
   // it was, so they come back with it.
-  const keysAway = calendarShown
+  //
+  // Likewise while a photo is being cropped: the arrows, + and − and Escape are
+  // the crop's, and Delete and Backspace are nobody's.
+  const keysAway = calendarShown || cropOpen
 
   // Put away at render rather than in an effect, the way the sidebar answers a
   // new selection further down: a question that no longer stands must not be
@@ -340,9 +354,26 @@ function FlowCanvas(ft: FlowCanvasProps) {
     [isPicking, pickable, openFor, familyLit],
   )
 
+  // Every face on the canvas, asked of the editor's photo loader here rather
+  // than by the boxes: a person box is handed its photo and fetches nothing.
+  // Only fields that are a photo in this tree are ever asked for.
+  const treeId = state.treeId
+  const photoAddresses = useMemo(
+    () => [...new Set(personNodes.map((p) => photoAddressFor(p.photoUrl, treeId)).filter((a) => a !== null))],
+    [personNodes, treeId],
+  )
+  const photos = useLoadedPhotos(photoAddresses)
+  const photoOf = useCallback(
+    (person: PersonNodeData) => {
+      const address = photoAddressFor(person.photoUrl, treeId)
+      return address ? (photos.get(address) ?? null) : null
+    },
+    [photos, treeId],
+  )
+
   const view = useMemo<NodeView>(
-    () => ({ selectedId, canEdit: canUseChips, offerParent, choice: chipChoice, highlighted: lit }),
-    [selectedId, canUseChips, offerParent, chipChoice, lit],
+    () => ({ selectedId, canEdit: canUseChips, offerParent, choice: chipChoice, highlighted: lit, photoOf }),
+    [selectedId, canUseChips, offerParent, chipChoice, lit, photoOf],
   )
 
   // One marker per sibling group, so two parents draw one line down to their
@@ -398,27 +429,38 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // A marker is positioned from the two people it sits between, so it has to be put
   // back after every change React Flow makes to them — a drag frame included.
   //
-  // The grid snap lands here too, on whichever person node's position just changed:
-  // this runs on every pointer move, the same frame the live position already tracks
-  // the cursor on, so the node visually jumps onto a line as it nears one, live,
-  // rather than only on drop. The authoritative snap — the one `moveNode` commits —
-  // is applied again in `onNodeDragStop` below: React Flow's own end-of-drag position
-  // can be a render ahead of this list, so this copy is a visual best-effort, not the
+  // The snaps land here too, on the person whose position just changed: onto a line
+  // that would run straight (a lone parent over their child, a child under their
+  // parents' marker, a partner's row) and onto the generation grid while it is shown.
+  // This runs on every pointer move, the same frame the live position already tracks
+  // the cursor on, so the node visually jumps into line as it nears one, live, rather
+  // than only on drop. The authoritative snap — the one `moveNode` commits — is
+  // applied again in `onNodeDragStop` below: React Flow's own end-of-drag position can
+  // be a render ahead of this list, so this copy is a visual best-effort, not the
   // thing depended on for correctness.
+  //
+  // Only a lone person snaps. With several dragged together, each would pull towards
+  // where the others were a frame ago, and the group would shear apart.
+  const gridYs = useMemo(() => (showGuides ? guideLines.map((line) => line.y) : []), [showGuides, guideLines])
+  const snapped = useCallback(
+    (id: string, position: { x: number; y: number }, boxes: FlowNode[]) =>
+      snapToConnections(id, position, boxes, relationEdges, junctions, SNAP_THRESHOLD, gridYs),
+    [relationEdges, junctions, gridYs],
+  )
   const onNodesChange = useCallback(
     (changes: NodeChange<FlowNode>[]) =>
       setNodes((ns) => {
         const next = applyNodeChanges(changes, ns)
-        if (!showGuides || guideLines.length === 0) return repositionJunctions(next)
         const moved = new Set(changes.filter((c) => c.type === 'position').map((c) => c.id))
-        const snapped = next.map((node) =>
-          node.type === 'person' && moved.has(node.id)
-            ? { ...node, position: { ...node.position, y: snapY(node.position.y, guideLines, SNAP_THRESHOLD) } }
-            : node,
+        if (moved.size !== 1) return repositionJunctions(next)
+        const [id] = moved
+        return repositionJunctions(
+          next.map((node) =>
+            node.type === 'person' && node.id === id ? { ...node, position: snapped(id, node.position, next) } : node,
+          ),
         )
-        return repositionJunctions(snapped)
       }),
-    [showGuides, guideLines],
+    [snapped],
   )
 
   // Two steps, and the order is the point: what the lines are comes off the
@@ -429,6 +471,25 @@ function FlowCanvas(ft: FlowCanvasProps) {
   )
 
   const sel = personNodes.find((n) => n.id === selectedId) ?? null
+
+  // The entry's photo control and "This is me", for whoever is open. Who may
+  // change a photo is ./permissions' question, asked with the member's own
+  // person: an editor on anyone, anyone else on themselves alone.
+  const { setPhotoFromPicture, removePhoto, markSelf } = ft
+  const entryPhoto: EntryPhoto | null = sel && {
+    mayChange: !state.treeGone && state.role !== null && mayChangePhoto(state.role, sel.id, state.marks.mine),
+    onSet: (picture) => setPhotoFromPicture(sel.id, picture),
+    onRemove: () => removePhoto(sel.id),
+    onCropChange: setCropOpen,
+  }
+  const entrySelfMark = sel && {
+    offer: selfMarkOffer({
+      personId: sel.id,
+      marks: state.marks,
+      mayMark: can('markSelf'),
+    }),
+    onMark: (mine: boolean) => markSelf(mine ? sel.id : null),
+  }
 
   const { graph, setUnionKind, addUnionWith, removeUnion, addChildToUnion, addChildToPerson } = ft
   const { addParent, removeParent } = ft
@@ -602,7 +663,11 @@ function FlowCanvas(ft: FlowCanvasProps) {
           .filter((person): person is PersonNodeData => person !== undefined && person.name.trim() !== '')
           .filter((person) => !offered || offered.has(person.id))
           .map((person) => ({ id: person.id, name: person.name, match: null, matchedNickname: null, approximate: false }))
-    return rows.map((row) => ({ ...row, detail: personSummary(graph, row.id, selectedId) }))
+    return rows.map((row) => ({
+      ...row,
+      detail: personSummary(graph, row.id, selectedId),
+      photoUrl: graph.person(row.id)?.photoUrl ?? '',
+    }))
   }, [found, offered, recentIds, graph, selectedId])
 
   /**
@@ -1088,6 +1153,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
    */
   const sheetSearch = (
     <SearchPanel
+      treeId={state.treeId}
       query={query}
       rows={[]}
       heading={null}
@@ -1131,7 +1197,13 @@ function FlowCanvas(ft: FlowCanvasProps) {
             }
           }}
         >
-          <div className="ft-member-avatar" />
+          <PortraitSlot
+            className="ft-member-portrait"
+            photoUrl={m.photoUrl}
+            treeId={state.treeId}
+            name={m.name}
+            initial={false}
+          />
           <span className="ft-member-name">{m.name}</span>
           <span className="ft-member-dates">{listYears(m)}</span>
         </div>
@@ -1179,11 +1251,15 @@ function FlowCanvas(ft: FlowCanvasProps) {
               {sel ? (
                 <EditPanel
                   sel={sel}
+                  treeId={state.treeId}
                   readOnly={!canEditPeople}
                   parents={parents}
                   siblings={siblings}
                   partners={partners}
                   descendants={descendants}
+                  photo={entryPhoto!}
+                  selfMark={entrySelfMark!}
+                  failure={state.error}
                   onChange={handleSelChange}
                   onRemove={() => setRemovingId(sel.id)}
                   onClose={() => ft.selectNode(null)}
@@ -1211,13 +1287,14 @@ function FlowCanvas(ft: FlowCanvasProps) {
           if (n.type !== 'person') return
           if (!recordPick(n.id)) ft.selectNode(n.id)
         }}
-        onNodeDragStop={(_, n) => {
+        onNodeDragStop={(_, n, dragged) => {
           if (n.type !== 'person') return
           // React Flow's own drag-end position, not the (possibly already-snapped)
           // entry in `nodes` above: the two can be a render apart, and this is the
-          // one commit that has to be right regardless of that timing.
-          const y = showGuides && guideLines.length > 0 ? snapY(n.position.y, guideLines, SNAP_THRESHOLD) : n.position.y
-          ft.moveNode(n.id, n.position.x, y)
+          // one commit that has to be right regardless of that timing. Everyone
+          // else's place is read from `nodes`, where nobody else has moved.
+          const { x, y } = dragged.length === 1 ? snapped(n.id, n.position, nodes) : n.position
+          ft.moveNode(n.id, x, y)
         }}
         // One thing per click, like Escape in the search box, so nobody loses
         // two things at once: the first click on the paper puts away whatever
@@ -1332,6 +1409,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
 
       {!isMobile && (
         <SearchPanel
+          treeId={state.treeId}
           query={query}
           rows={searchRows}
           heading={searching ? null : 'recently viewed'}
@@ -1390,11 +1468,15 @@ function FlowCanvas(ft: FlowCanvasProps) {
               (sel && (
                 <EditPanel
                   sel={sel}
+                  treeId={state.treeId}
                   readOnly={!canEditPeople}
                   parents={parents}
                   siblings={siblings}
                   partners={partners}
                   descendants={descendants}
+                  photo={entryPhoto!}
+                  selfMark={entrySelfMark!}
+                  failure={state.error}
                   onChange={handleSelChange}
                   onRemove={() => setRemovingId(sel.id)}
                   onClose={() => ft.selectNode(null)}
@@ -1525,9 +1607,13 @@ export function Editor(ft: UseFamilyTree) {
         </div>
       )}
 
-      <ReactFlowProvider>
-        <FlowCanvas {...ft} calendarShown={view === 'calendar'} onShowTree={showTree} onPickingChange={setPicking} />
-      </ReactFlowProvider>
+      {/* One photo loader for as long as the editor is open, shared by every
+          portrait slot in it; closing the editor lets its photos go. */}
+      <PhotoLoaderProvider>
+        <ReactFlowProvider>
+          <FlowCanvas {...ft} calendarShown={view === 'calendar'} onShowTree={showTree} onPickingChange={setPicking} />
+        </ReactFlowProvider>
+      </PhotoLoaderProvider>
     </div>
   )
 }

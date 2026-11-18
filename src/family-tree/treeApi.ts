@@ -2,7 +2,7 @@ import { apiFetch } from '../auth/api'
 import { roleFromWire, wireOf, type Role, type WireRole } from './permissions'
 import { normalizePerson, type RawPerson } from './person'
 import { normalizeEdge, type NewEdge, type UnionPatch } from './relations'
-import type { EdgeKind, PersonNode, RelationEdge } from './types'
+import type { EdgeKind, Marks, PersonNode, RelationEdge } from './types'
 
 /** SPOUSE is what rows written before unions existed say; the server still sends it. */
 type BackendEdgeKind = 'UNION' | 'PARENT' | 'SPOUSE'
@@ -52,6 +52,7 @@ export interface TreeDetail {
   nodes: PersonNode[]
   edges: RelationEdge[]
   myRole: Role
+  marks: Marks
   members: TreeMemberDTO[]
 }
 
@@ -92,6 +93,8 @@ export async function getTree(treeId: string): Promise<TreeDetail> {
     edges: EdgeDTO[]
     members: TreeMemberDTO[]
     myRole: WireRole
+    myPersonId?: string | null
+    takenPersonIds?: string[]
   }>(`/trees/${treeId}`)
   return {
     id: t.id,
@@ -99,8 +102,33 @@ export async function getTree(treeId: string): Promise<TreeDetail> {
     nodes: t.persons.map(toPersonNode),
     edges: t.edges.map(toRelationEdge),
     myRole: roleFromWire(t.myRole),
+    // The wire's myPersonId and takenPersonIds, absent from a server older than
+    // marks: nobody has marked anybody there.
+    marks: { mine: t.myPersonId ?? null, taken: t.takenPersonIds ?? [] },
     members: t.members,
   }
+}
+
+/**
+ * Store a picture in this tree: its raw bytes, typed by the Blob (image/jpeg or
+ * image/png), never a form. Resolves with the photo address the server minted.
+ */
+export async function uploadPhoto(treeId: string, picture: Blob): Promise<string> {
+  const { address } = await apiFetch<{ address: string }>(`/trees/${treeId}/photos`, {
+    method: 'POST',
+    body: picture,
+    headers: { 'Content-Type': picture.type },
+  })
+  return address
+}
+
+/** Mark a person as this member ("This is me"), or nobody. Resolves with the person now marked. */
+export async function markSelf(treeId: string, personId: string | null): Promise<string | null> {
+  const marked = await apiFetch<{ personId: string | null }>(`/trees/${treeId}/me`, {
+    method: 'PUT',
+    body: JSON.stringify({ personId }),
+  })
+  return marked.personId
 }
 
 export function updateTreeName(treeId: string, name: string): Promise<void> {
@@ -204,17 +232,25 @@ export interface MemberSummary {
   /** Null for an account that signs in only by email. Its email is never sent in its place. */
   phoneLast4: string | null
   role: Role
+  /** The person they marked as themselves ("This is me"), or null. Admins see it to spot a wrong box. */
+  person: { id: string; name: string } | null
 }
 
 export async function listMembers(treeId: string): Promise<MemberSummary[]> {
   const { members } = await apiFetch<{ members: (Omit<MemberSummary, 'role'> & { role: WireRole })[] }>(
     `/trees/${treeId}/members`,
   )
-  return members.map((m) => ({ ...m, role: roleFromWire(m.role) }))
+  // `person ?? null`: a server from before marks sends no field at all.
+  return members.map((m) => ({ ...m, role: roleFromWire(m.role), person: m.person ?? null }))
 }
 
 export function updateMemberRole(treeId: string, userId: string, role: Role): Promise<void> {
   return apiFetch(`/trees/${treeId}/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ role: wireOf(role) }) })
+}
+
+/** Clears the person a member marked as themselves. An admin may only clear a mark, never set one. */
+export function clearMemberMark(treeId: string, userId: string): Promise<void> {
+  return apiFetch(`/trees/${treeId}/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ personId: null }) })
 }
 
 /** Takes someone's access away. Passing your own id is leaving the tree. */

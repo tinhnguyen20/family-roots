@@ -69,7 +69,25 @@ export interface TreeState {
    * from it. Null while it is still theirs.
    */
   treeGone: 'deleted' | 'removed' | null
+  /** Who is marked as whom, as far as this member may know. */
+  marks: Marks
 }
+
+/**
+ * The "This is me" marks a member is told about when a tree opens: their own,
+ * and the bare list of people other members have marked. Who marked whom is
+ * between a member and the admins, so `taken` never says by whom. Membership
+ * data, not tree content: no event, no undo.
+ */
+export interface Marks {
+  /** The person this member has marked as themselves, or null. */
+  mine: string | null
+  /** People other members have marked. */
+  taken: readonly string[]
+}
+
+/** Before a tree has loaded, and on a server older than marks: nobody has marked anybody. */
+export const NO_MARKS: Marks = { mine: null, taken: [] }
 
 export const NODE_W = 140
 /** Tall enough for a name over two lines plus the dates under it. */

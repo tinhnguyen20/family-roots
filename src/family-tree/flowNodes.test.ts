@@ -105,6 +105,15 @@ test('with no highlight nobody is dimmed', () => {
   assert.equal(toFlowNode(person('p1'), view(null), handlers).data.dimmed, false)
 })
 
+test("a box is handed the photo the editor has fetched for that person, and otherwise nothing", () => {
+  const photoOf = (p: PersonNode) => (p.id === 'p1' ? 'blob:ada' : null)
+  const withPhotos: NodeView = { ...view(null), photoOf }
+
+  assert.equal(toFlowNode(person('p1'), withPhotos, handlers).data.photo, 'blob:ada')
+  assert.equal(toFlowNode(person('p2'), withPhotos, handlers).data.photo, null)
+  assert.equal(toFlowNode(person('p1'), view(null), handlers).data.photo, null)
+})
+
 test('a highlight dims everyone outside it and nobody inside it', () => {
   const lit = new Set(['p1'])
 

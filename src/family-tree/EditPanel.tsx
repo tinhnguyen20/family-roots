@@ -15,15 +15,14 @@ import {
   type DateParts,
 } from './personDates'
 import { separatorAfter } from './personEntry'
+import { PhotoControl } from './PhotoControl'
 import { pressable } from './pressable'
+import type { SelfMarkOffer } from './selfMark'
+import { SelfMarkLine } from './SelfMarkLine'
 import { SEXES, SEX_LIST, sexOf } from './sex'
 import { SiblingsEditor, type SiblingsEditorProps } from './SiblingsEditor'
 import { TrashIcon } from './TrashIcon'
 import type { PersonNode } from './types'
-
-function initialOf(name: string) {
-  return (name || '?').trim()[0] || '?'
-}
 
 type PersonPatch = Partial<Pick<PersonNode, 'name' | 'nicknames' | 'birth' | 'death' | 'notes' | 'photoUrl' | 'sex'>>
 
@@ -425,8 +424,18 @@ function YearBlank({
   )
 }
 
+export interface EntryPhoto {
+  mayChange: boolean
+  onSet: (picture: Blob) => Promise<boolean>
+  onRemove: () => void
+  /** Told when the crop opens and closes. */
+  onCropChange: (open: boolean) => void
+}
+
 interface EditPanelProps {
   sel: PersonNode
+  /** The tree being viewed, which their photo must belong to for the entry to show it. */
+  treeId: string
   /**
    * A reader gets the same entry as plain sentences: nothing to press but the
    * names, and nothing said about what nobody recorded. The kin clauses below
@@ -442,6 +451,15 @@ interface EditPanelProps {
   partners: PartnerEditorProps
   /** Likewise for children, which is the only place in the entry one is added. */
   descendants: DescendantsEditorProps
+  /**
+   * Their photo, and whether this member may change it — which is not the same
+   * question as readOnly: a viewer may change the photo on their own person.
+   */
+  photo: EntryPhoto
+  /** "This is me" for this person and this member (./selfMark). */
+  selfMark: { offer: SelfMarkOffer; onMark: (mine: boolean) => Promise<'ok' | 'taken' | 'failed'> }
+  /** Why the last photo save or mark failed, as the session words it. */
+  failure: string | null
   onChange: (patch: PersonPatch) => void
   /** Asks, and only asks: the editor answers with the dialog that wants their name. */
   onRemove: () => void
@@ -465,11 +483,15 @@ interface EditPanelProps {
  */
 export function EditPanel({
   sel,
+  treeId,
   readOnly,
   parents,
   siblings,
   partners,
   descendants,
+  photo,
+  selfMark,
+  failure,
   onChange,
   onRemove,
   onClose,
@@ -555,9 +577,22 @@ export function EditPanel({
   return (
     <div className="ft-edit-panel" ref={panel}>
       <div className="ft-edit-header">
-        <div className="ft-edit-photo">
-          {sel.photoUrl ? <img src={sel.photoUrl} alt={sel.name} /> : initialOf(sel.name)}
-        </div>
+        {/* The photo field is never an image's source as it stands: the slot
+            asks whether it is a photo in this tree, and shows the initial if not.
+            Keyed on the person, so a refusal or a crop for one is not left
+            standing for the next. */}
+        <PhotoControl
+          key={`photo-${sel.id}`}
+          personId={sel.id}
+          name={sel.name}
+          photoUrl={sel.photoUrl}
+          treeId={treeId}
+          mayChange={photo.mayChange}
+          onSetPhoto={photo.onSet}
+          onRemovePhoto={photo.onRemove}
+          failure={failure}
+          onCropChange={photo.onCropChange}
+        />
         <div className="ft-entry-title">
           <div className="ft-entry-nameline">
             {readOnly && !sel.name.trim() ? (
@@ -592,6 +627,7 @@ export function EditPanel({
             onChange={(nicknames) => onChange({ nicknames })}
             {...state('nicknames')}
           />
+          <SelfMarkLine key={`self-${sel.id}`} offer={selfMark.offer} onMark={selfMark.onMark} failure={failure} />
         </div>
         {/* Up here with ✕ rather than in a row of its own at the foot: in the
             phone's sheet the header stays pinned, so it is in reach however

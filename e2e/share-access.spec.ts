@@ -32,9 +32,10 @@ async function mockApi(page: Page): Promise<Sent> {
   const links = [
     { id: 'inv-old', role: 'VIEWER', expiresAt: WEEK, maxUses: 10, useCount: 3, createdBy: { userId: COUSIN, name: 'Cousin Mai' } },
   ]
-  const members = [
-    { userId: ME, name: PRIMARY.name, phoneLast4: '0000', role: 'OWNER', joinedAt: WEEK },
-    { userId: COUSIN, name: 'Cousin Mai', phoneLast4: '0002', role: 'EDITOR', joinedAt: WEEK },
+  const members: Array<Record<string, unknown> & { userId: string; person: { id: string; name: string } | null }> = [
+    { userId: ME, name: PRIMARY.name, phoneLast4: '0000', role: 'OWNER', joinedAt: WEEK, person: null },
+    // Mai has said which box she is: an admin sees it, and may clear it.
+    { userId: COUSIN, name: 'Cousin Mai', phoneLast4: '0002', role: 'EDITOR', joinedAt: WEEK, person: { id: 'p-mai', name: 'Mai Tran' } },
   ]
 
   await page.route('**/api/**', (route: Route) => {
@@ -69,6 +70,12 @@ async function mockApi(page: Page): Promise<Sent> {
       return route.fulfill({ status: 204, body: '' })
     }
     const removed = path.match(new RegExp(`^/trees/${TREE}/members/([^/]+)$`))
+    if (removed && method === 'PATCH') {
+      sent.push(`PATCH ${path} ${request.postData()}`)
+      const member = members.find((m) => m.userId === removed[1])!
+      member.person = null
+      return json({ userId: member.userId, role: member.role, personId: null })
+    }
     if (removed && method === 'DELETE') {
       sent.push(`DELETE ${path}`)
       members.splice(members.findIndex((m) => m.userId === removed[1]), 1)
@@ -95,6 +102,14 @@ test('the share screen lists who has access, and takes it back', async ({ page }
   await expect(panel.getByTestId('link-inv-old')).toContainText('3 of 10 joins used')
   // The owner is the one person who cannot leave.
   await expect(panel.getByTestId('leave-tree')).toHaveCount(0)
+
+  // Whom Mai marked as herself, by name; nothing for the owner, who marked nobody.
+  await expect(cousin.getByTestId(`mark-${COUSIN}`)).toContainText('is Mai Tran')
+  await expect(owner.getByTestId(`mark-${ME}`)).toHaveCount(0)
+  await cousin.getByRole('button', { name: /^clear the person/ }).click()
+  await expect(cousin.getByTestId(`mark-${COUSIN}`)).toHaveCount(0)
+  expect(sent).toEqual([`PATCH /trees/${TREE}/members/${COUSIN} {"personId":null}`])
+  sent.length = 0
 
   await panel.getByTestId('link-inv-old').getByText('revoke').click()
   await expect(panel.getByTestId('link-inv-old')).toHaveCount(0)

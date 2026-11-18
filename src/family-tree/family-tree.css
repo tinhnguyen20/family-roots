@@ -1214,6 +1214,19 @@ button.ft-link-button {
   color: var(--ft-ink-soft);
 }
 
+/* Whom a member said they are, and the word that clears it: pressable, so it
+   carries the wavy underline, and room enough round it for a finger. */
+.ft-access-clear {
+  cursor: pointer;
+  display: inline-block;
+  padding: 4px 2px;
+  margin: -4px 0;
+  color: var(--ft-ink);
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #b9b9b0;
+}
+
 .ft-access-fixed {
   padding: 10px 4px;
   font-family: var(--ft-script);
@@ -1505,7 +1518,7 @@ button.ft-link-button {
   pointer-events: none;
 }
 
-.ft-node-avatar {
+.ft-node-portrait {
   width: 30px;
   height: 30px;
   flex: none;
@@ -2483,10 +2496,28 @@ button.ft-link-button {
   color: var(--ft-ink-soft);
 }
 
-.ft-edit-photo img {
+/* A portrait slot (./PortraitSlot): whichever box above it is drawn in — the
+   entry's, a person box's, a row's — holds the hatched initial until the photo
+   has arrived, then the photo, cropped to fill the same box. The photo lies
+   inside the box's own outline, so the box is the same size with or without. */
+.ft-portrait {
+  position: relative;
+  overflow: hidden;
+}
+
+.ft-portrait-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* The entry's empty slot is dashed, the mark for something not filled in. A
+   photo is a fact, so once there is one its outline is solid ink. */
+.ft-edit-photo.ft-portrait--photo {
+  border-style: solid;
+  border-color: #2b2b2b;
 }
 
 /* The bin beside ✕: the way into removing this person. Drawn in red pen and
@@ -2687,7 +2718,7 @@ button.ft-link-button {
   color: var(--ft-ink-soft);
 }
 
-.ft-member-avatar {
+.ft-member-portrait {
   width: 24px;
   height: 24px;
   flex: none;
@@ -3472,4 +3503,252 @@ button.ft-link-button {
   letter-spacing: 0.04em;
   color: var(--ft-ink-soft);
   text-transform: uppercase;
+}
+
+/* ── a person's photo ───────────────────────────────────────────────────────
+   For someone who may change it, the entry's portrait slot is a control
+   (./PhotoControl): empty, it opens the picker; with a photo, it offers
+   "choose another" and "remove" in place, on a small inked card under it. */
+.ft-photo-control {
+  position: relative;
+  flex: none;
+}
+
+.ft-photo-slot {
+  cursor: pointer;
+  border-radius: 10px;
+  transition: translate var(--ft-press);
+}
+
+@media (hover: hover) {
+  .ft-photo-slot:hover {
+    translate: -1px -1px;
+  }
+
+  .ft-photo-slot:hover .ft-edit-photo:not(.ft-portrait--photo) {
+    border-color: var(--ft-ink-soft);
+  }
+}
+
+.ft-photo-slot:active {
+  translate: 1px 1px;
+}
+
+.ft-photo-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -4px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+  padding: 6px;
+  border: 2px solid var(--ft-ink);
+  border-radius: 13px 10px 14px 9px / 9px 14px 10px 13px;
+  background: #fdfdfb;
+  box-shadow: 3px 3px 0 rgba(43, 43, 43, 0.14);
+}
+
+.ft-photo-menu-item {
+  cursor: pointer;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-family: var(--ft-script);
+  font-size: 17px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+}
+
+.ft-photo-menu-item--remove {
+  color: var(--ft-danger);
+}
+
+@media (hover: hover) {
+  .ft-photo-menu-item:hover {
+    background: #f1efe8;
+  }
+}
+
+/* Why a chosen file was refused: a line of its own under the whole header, in
+   red pen, like a refused date. It is there only while there is something to say. */
+.ft-edit-header {
+  flex-wrap: wrap;
+}
+
+.ft-photo-refusal {
+  order: 10;
+  flex-basis: 100%;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ft-danger);
+}
+
+/* "This is me": a quiet word under the name, with the wavy underline that
+   marks a word you can press. Not a button: it is not what the entry is for. */
+.ft-entry-self {
+  margin-top: 3px;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ft-ink-soft);
+}
+
+.ft-entry-self-press {
+  cursor: pointer;
+  color: var(--ft-ink);
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #b9b9b0;
+}
+
+.ft-entry-self-said {
+  color: var(--ft-danger);
+}
+
+.ft-sheet .ft-entry-self {
+  font-size: 17px;
+}
+
+/* ── the crop ───────────────────────────────────────────────────────────────
+   A dialog over the editor on a wide screen, a full-height sheet on a phone.
+   A real modal like the remove dialog, in ink rather than red: nothing is lost
+   here. The picture sits under a square frame drawn with the portrait's
+   rounded corners, in dashed gold because until "use photo" it is only a
+   suggestion; what is outside the frame is dimmed, not hidden, so a face can
+   be found in a group. */
+.ft-crop-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  color: var(--ft-ink);
+}
+
+.ft-crop-dialog::backdrop {
+  background: rgba(43, 43, 43, 0.32);
+}
+
+.ft-crop-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: inherit;
+  overflow-y: auto;
+  padding: 20px 20px 18px;
+  border: 2.5px solid var(--ft-ink);
+  border-radius: 18px 14px 20px 12px / 12px 20px 14px 18px;
+  background: #fdfdfb;
+  box-shadow: 5px 5px 0 rgba(43, 43, 43, 0.14);
+}
+
+.ft-crop-title {
+  font-family: var(--ft-script);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.ft-crop-stage {
+  position: relative;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid var(--ft-ink);
+  border-radius: 12px 9px 13px 8px / 8px 13px 9px 12px;
+  background: #e9e9e4;
+}
+
+.ft-crop-area {
+  cursor: grab;
+}
+
+.ft-crop-area:active {
+  cursor: grabbing;
+}
+
+/* The library draws the shade round the frame as the frame's own shadow, in
+   its text colour; it is ink here, over paper. */
+.ft-crop-frame.ft-crop-frame {
+  border: 2.5px dashed var(--ft-gold);
+  border-radius: 22%;
+  color: rgba(43, 43, 43, 0.55);
+}
+
+.ft-crop-frame:focus-visible {
+  outline: 2.5px dashed #fdfdfb;
+  outline-offset: -8px;
+}
+
+.ft-crop-zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-crop-zoom input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--ft-gold-deep);
+}
+
+.ft-root .ft-crop-zoom input:focus-visible {
+  outline: 2.5px dashed var(--ft-gold-deep);
+  outline-offset: 3px;
+}
+
+/* Why a save did not go through. A line kept open for it, so nothing jumps. */
+.ft-crop-failure {
+  min-height: 1.3em;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ft-danger);
+}
+
+.ft-crop-actions {
+  margin-top: 0;
+}
+
+.ft-crop-actions .ft-button {
+  flex: 1;
+}
+
+.ft-crop-actions .ft-link-underline {
+  margin-top: 0;
+}
+
+/* On a phone the crop is the whole screen: the picture as big as it can be,
+   the slider and the buttons under the thumb. */
+.ft-sheet .ft-crop-dialog {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+}
+
+.ft-sheet .ft-crop-sheet {
+  height: 100%;
+  max-height: none;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  border-width: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ft-sheet .ft-crop-stage {
+  margin-top: auto;
+}
+
+.ft-sheet .ft-crop-actions {
+  margin-bottom: auto;
 }

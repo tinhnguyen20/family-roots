@@ -29,12 +29,34 @@ export interface AuthMethods {
   email: boolean
 }
 
+/** What a failed response's JSON body may say beyond its `error`. */
+export interface ApiErrorDetail {
+  /** Why a 400 refused: a photo upload's refusal code, spelled as the server spells it. */
+  code?: string
+  /** When to try again, from a 429's or 503's body (never the header, which another origin hides). */
+  retryAfterSeconds?: number
+}
+
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  code?: string
+  retryAfterSeconds?: number
+  constructor(status: number, message: string, detail: ApiErrorDetail = {}) {
     super(message)
     this.status = status
+    if (detail.code !== undefined) this.code = detail.code
+    if (detail.retryAfterSeconds !== undefined) this.retryAfterSeconds = detail.retryAfterSeconds
   }
+}
+
+/** An ApiError out of a failed response, reading what its body says when it is JSON. */
+async function errorFrom(res: Response): Promise<ApiError> {
+  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null
+  const message = typeof body?.error === 'string' ? body.error : res.statusText
+  return new ApiError(res.status, message, {
+    ...(typeof body?.code === 'string' ? { code: body.code } : {}),
+    ...(typeof body?.retryAfterSeconds === 'number' ? { retryAfterSeconds: body.retryAfterSeconds } : {}),
+  })
 }
 
 let accessToken: string | null = null
@@ -91,13 +113,22 @@ async function doRefresh(): Promise<AuthUser | null> {
   return data.user
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+/**
+ * One authenticated request, retried once with a refreshed token after a 401.
+ * Rejects with an ApiError for anything but a 2xx.
+ *
+ * A string body is JSON. Any other body (a Blob) is sent with its own type: a
+ * Blob's type is what fetch puts in Content-Type when nothing here overrides it.
+ * No `cache` mode is set, so a GET goes through the browser's HTTP cache, which
+ * is what keeps a photo seen yesterday from costing a request today.
+ */
+async function send(path: string, init: RequestInit): Promise<Response> {
   const run = (token: string | null) =>
     fetch(`${API_BASE}${path}`, {
       ...init,
       credentials: 'include',
       headers: {
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...init.headers,
       },
@@ -109,10 +140,22 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     res = await run(accessToken)
   }
 
-  if (!res.ok) {
-    const body = await res.json().catch(() => null)
-    throw new ApiError(res.status, body?.error ?? res.statusText)
-  }
+  if (!res.ok) throw await errorFrom(res)
+  return res
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await send(path, init)
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
+}
+
+/**
+ * The bytes at an API path, such as a photo address, read with the signed-in
+ * person's credentials. An image tag cannot send the bearer header, so photos
+ * are fetched with this and shown from what it returns.
+ */
+export async function apiFetchBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+  const res = await send(path, init)
+  return res.blob()
 }

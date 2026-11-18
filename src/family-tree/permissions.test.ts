@@ -18,9 +18,11 @@ import {
   can,
   grantableBy,
   labelOf,
+  mayChangePhoto,
   roleFromWire,
   wireOf,
   type Permission,
+  type Role,
 } from './permissions'
 
 test('a viewer may read the tree and change nothing in it', () => {
@@ -138,4 +140,43 @@ test('the picker offers the roles you may hand out, up to your own and never own
 
 test('an unknown permission is refused rather than granted', () => {
   assert.equal(can('admin', 'launchTheMissiles' as Permission), false)
+})
+
+test('every role may mark itself and change its own photo', () => {
+  // On the lowest rung, so a viewer can put their own face up without being
+  // able to edit anyone. Permissions rather than hard-wired, so a future role
+  // can be denied them.
+  for (const role of ROLE_LIST) {
+    assert.equal(can(role, 'markSelf'), true, `${role} and markSelf`)
+    assert.equal(can(role, 'editOwnPhoto'), true, `${role} and editOwnPhoto`)
+  }
+})
+
+test("who may change a person's photo: an editor on anyone, anyone else on their own person", () => {
+  // [role, the person, the member's person, may change it]
+  const table: [Role, string, string | null, boolean][] = [
+    ['viewer', 'ana', 'ana', true],
+    ['viewer', 'ana', 'ben', false],
+    ['viewer', 'ana', null, false],
+    ['commenter', 'ana', 'ana', true],
+    ['commenter', 'ana', 'ben', false],
+    ['commenter', 'ana', null, false],
+    ['editor', 'ana', 'ana', true],
+    ['editor', 'ana', 'ben', true],
+    ['editor', 'ana', null, true],
+    ['admin', 'ana', 'ana', true],
+    ['admin', 'ana', 'ben', true],
+    ['admin', 'ana', null, true],
+    ['owner', 'ana', 'ana', true],
+    ['owner', 'ana', 'ben', true],
+    ['owner', 'ana', null, true],
+  ]
+  for (const [role, personId, myPersonId, expected] of table) {
+    assert.equal(
+      mayChangePhoto(role, personId, myPersonId),
+      expected,
+      `${role} on ${personId}, marked as ${myPersonId ?? 'nobody'}`,
+    )
+  }
+  assert.deepEqual([...new Set(table.map(([role]) => role))], ROLE_LIST, 'the table covers every role')
 })
