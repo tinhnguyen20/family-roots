@@ -681,6 +681,7 @@ function Harness() {
     cycleRole: noop,
     setTreeName: noop,
     startCreate: async () => {},
+    openSharing: noop,
     openTree: noop,
     joinAndOpen: noop,
   } as unknown as UseFamilyTree

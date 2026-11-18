@@ -56,8 +56,11 @@ The path through the product, read from the build:
    and is sent a link to confirm the address. "Forgot password?" emails a link
    that sets a new one.
 2. **Dashboard:** the trees this person belongs to, each with their role on it.
-   From here they open a tree, start a new one, change the name collaborators
-   see them by, or (as an admin) delete a tree. Their account shows the phone
+   From here they open a tree, open its sharing (as anyone who may invite),
+   start a new one, change the name collaborators see them by, leave a tree
+   (anyone but its owner), or (as an admin) delete a tree. Leaving and deleting
+   happen here and nowhere else; the owner asked for that on 2026-11-18. Their
+   account shows the phone
    number and email they sign in with; they can add the one they lack, or
    change their password. Until an email is confirmed, a note says by what day
    and what happens if it never is.

@@ -19,7 +19,6 @@ interface AccessPanelProps {
   myUserId: string | null
   /** The link in the share box above, so a newly made one is listed here too. */
   sharedLinkId: string | null
-  onLeave: () => Promise<void>
 }
 
 const DAY_MS = 86_400_000
@@ -30,14 +29,13 @@ function expiresIn(expiresAt: string, now: number): string {
 }
 
 /**
- * Who can get into this tree, and taking that back: the people in it, the
- * links still working, and leaving it. Each part shows only to someone the
- * server would let use it.
+ * Who can get into this tree, and taking that back: the people in it and the
+ * links still working. Each part shows only to someone the server would let use
+ * it. Leaving a tree is not here: it is done from the list of trees.
  */
-export function AccessPanel({ treeId, myRole, myUserId, sharedLinkId, onLeave }: AccessPanelProps) {
+export function AccessPanel({ treeId, myRole, myUserId, sharedLinkId }: AccessPanelProps) {
   const manages = myRole !== null && can(myRole, 'manageMembers')
   const shares = myRole !== null && can(myRole, 'invite')
-  const mayLeave = myRole !== null && can(myRole, 'leaveTree')
 
   const [members, setMembers] = useState<MemberSummary[] | null>(null)
   const [links, setLinks] = useState<InviteSummary[] | null>(null)
@@ -46,7 +44,6 @@ export function AccessPanel({ treeId, myRole, myUserId, sharedLinkId, onLeave }:
   const [error, setError] = useState<string | null>(null)
   // Taking access away is two presses: the first asks, the second does it.
   const [removingId, setRemovingId] = useState<string | null>(null)
-  const [leaveArmed, setLeaveArmed] = useState(false)
   /** Bumped after every change made here, to read the lists again. */
   const [version, setVersion] = useState(0)
 
@@ -94,21 +91,7 @@ export function AccessPanel({ treeId, myRole, myUserId, sharedLinkId, onLeave }:
     void act(() => removeMember(treeId, member.userId), 'Could not remove them')
   }
 
-  async function pressLeave() {
-    if (!leaveArmed) {
-      setLeaveArmed(true)
-      return
-    }
-    setError(null)
-    try {
-      await onLeave()
-    } catch {
-      setLeaveArmed(false)
-      setError('Could not leave this tree')
-    }
-  }
-
-  if (!manages && !shares && !mayLeave) return null
+  if (!manages && !shares) return null
 
   return (
     <div className="ft-access" data-testid="access-panel">
@@ -180,37 +163,11 @@ export function AccessPanel({ treeId, myRole, myUserId, sharedLinkId, onLeave }:
         </section>
       )}
 
-      {mayLeave && (
-        <div className="ft-access-leave" data-testid="leave-tree" {...pressable(() => void pressLeave())}>
-          {leaveArmed ? 'Leave this tree? Press again to leave.' : 'Leave this tree'}
-        </div>
-      )}
-
       {error && (
         <p className="ft-error" role="alert" style={{ marginTop: 10 }}>
           {error}
         </p>
       )}
-    </div>
-  )
-}
-
-/**
- * Where Share would be, for someone who may not share: a viewer's only way out
- * of a tree, since the share screen and its panel are not theirs to open.
- */
-export function LeaveTreeButton({ onLeave }: { onLeave: () => Promise<void> }) {
-  const [armed, setArmed] = useState(false)
-  const press = () => {
-    if (!armed) {
-      setArmed(true)
-      return
-    }
-    onLeave().catch(() => setArmed(false))
-  }
-  return (
-    <div className="ft-share-btn" data-testid="leave-tree" {...pressable(press)}>
-      {armed ? 'Leave? Tap again' : 'Leave tree'}
     </div>
   )
 }

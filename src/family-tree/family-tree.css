@@ -849,6 +849,74 @@ button.ft-link-button {
   color: var(--ft-ink-soft);
 }
 
+/* A row with Share on it. The row and the button are siblings in one item, the
+   button laid over the row's right end; the row keeps room for it so a long
+   name wraps before it rather than running underneath. */
+.ft-tree-item {
+  position: relative;
+}
+
+.ft-tree-row--shareable {
+  padding-right: 92px;
+}
+
+/* An inked button sitting on the row, on the gold wash: the highlighter's
+   colour, so it reads as the editor's gold Share, but only a wash of it, since
+   the dashboard's one full gold thing is "New family tree". Centred with auto margins,
+   not a translate, which the press below owns. Drawn 34px tall; the press it
+   takes is 44px, the size of a fingertip. */
+.ft-tree-share {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 14px;
+  height: 34px;
+  margin: auto 0;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border: 2px solid var(--ft-ink);
+  border-radius: 10px 8px 11px 7px / 7px 11px 8px 10px;
+  background: #fff7d6;
+  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.12);
+  font-family: var(--ft-script);
+  font-size: 17px;
+  line-height: 1;
+  color: var(--ft-ink);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    translate var(--ft-press),
+    box-shadow var(--ft-press),
+    background-color var(--ft-press);
+}
+
+.ft-tree-share::before {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+
+@media (hover: hover) {
+  .ft-tree-share:hover {
+    background: #fbe9a6;
+    translate: -1px -1px;
+    box-shadow: 3px 3px 0 rgba(43, 43, 43, 0.14);
+  }
+
+  /* The button is drawn on the row, so it rises with the row under the pointer
+     rather than being left a pixel behind. */
+  .ft-tree-item:has(> .ft-tree-row:hover) > .ft-tree-share:not(:hover) {
+    translate: -1px -1px;
+  }
+}
+
+.ft-tree-share:active,
+.ft-tree-item:has(> .ft-tree-row:active) > .ft-tree-share {
+  translate: 1px 1px;
+  box-shadow: 1px 1px 0 rgba(43, 43, 43, 0.12);
+}
+
 .ft-dash-hint {
   margin: 0 0 8px;
   font-family: var(--ft-mono);
@@ -865,20 +933,43 @@ button.ft-link-button {
   gap: 12px;
 }
 
-.ft-dash-delete {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+.ft-dash-hint--quiet {
+  color: var(--ft-ink-soft);
 }
 
-.ft-dash-delete .ft-button,
+/* Leave and Delete, on one row. Each takes half while both are offered; armed,
+   one takes the row and a cancel stands beside it. */
+.ft-dash-exits {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ft-dash-exits .ft-button,
 .ft-confirm-row .ft-button {
   flex: 1;
   padding: 11px;
   font-size: 18px;
 }
 
-.ft-dash-delete .ft-link-underline,
+.ft-dash-exits .ft-button {
+  white-space: nowrap;
+}
+
+/* Two buttons on one row of a phone: each line stays one line, so the pair
+   keeps one height. The bin glyph gives up its room before the words do. */
+@media (max-width: 480px) {
+  .ft-dash-exits .ft-button {
+    padding: 11px 8px;
+    font-size: 17px;
+  }
+
+  .ft-dash-exits .ft-dash-glyph {
+    display: none;
+  }
+}
+
+.ft-dash-exits .ft-link-underline,
 .ft-confirm-row .ft-link-underline,
 .ft-dash-head .ft-link-underline {
   margin-top: 0;
@@ -895,6 +986,14 @@ button.ft-link-button {
 .ft-choice--secondary.ft-choice--armed:hover {
   border-color: #a23b3b;
   box-shadow: 3px 3px 0 rgba(162, 59, 59, 0.18);
+}
+
+/* The tree chosen to leave. Pointed at, not about to be destroyed: framed in
+   gold, the colour of the current selection, rather than in red. */
+.ft-choice--secondary.ft-choice--chosen,
+.ft-choice--secondary.ft-choice--chosen:hover {
+  border-color: #c9a227;
+  box-shadow: 3px 3px 0 rgba(201, 162, 39, 0.28);
 }
 
 /* A tree this person may open but not delete, while the picker is armed. Not
@@ -959,6 +1058,26 @@ button.ft-link-button {
   background: #a23b3b;
   color: #fdfdfb;
   border-color: #7d2d2d;
+}
+
+/* The way into leaving a tree, before one has been picked. Ink, not red:
+   leaving takes away only this person's own access, and nothing in the tree. */
+.ft-button--quiet {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .ft-button--quiet:hover {
+    background: #f1efe8;
+    box-shadow: 3px 3px 0 rgba(43, 43, 43, 0.12);
+  }
+}
+
+/* Leaving, armed: a plain white button, the next thing to press once a tree is
+   chosen. Never gold; that stays "New family tree". */
+.ft-button--plain {
+  background: #fff;
 }
 
 /* The way into deleting, before anything has been picked. Outlined, so the
@@ -1235,21 +1354,10 @@ button.ft-link-button {
 }
 
 .ft-access-remove,
-.ft-access-leave {
-  cursor: pointer;
-  color: var(--ft-danger);
-}
-
 .ft-access-remove {
   padding: 10px 6px;
   font-family: var(--ft-mono);
   font-size: 11px;
-}
-
-.ft-access-leave {
-  margin-top: 16px;
-  font-family: var(--ft-script);
-  font-size: 16px;
 }
 
 /* editor */

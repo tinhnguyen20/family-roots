@@ -31,7 +31,10 @@ interface FakeTree {
 const OWNED: FakeTree = { id: 't-owned', name: 'Hoang Family Tree', role: 'OWNER' }
 const SHARED: FakeTree = { id: 't-shared', name: 'Tran Family Tree', role: 'EDITOR' }
 
-/** Every DELETE the page got as far as sending, newest last. */
+/**
+ * Every DELETE the page got as far as sending, newest last: a tree's id for a
+ * deleted tree, `leave <treeId>` for leaving one.
+ */
 type DeleteLog = string[]
 
 /**
@@ -81,6 +84,13 @@ async function signInWith(
     return onDelete.status === 204
       ? route.fulfill({ status: 204, body: '' })
       : route.fulfill({ status: onDelete.status, json: onDelete.body ?? { error: 'nope' } })
+  })
+
+  // Leaving a tree: this person's own membership, DELETE /trees/:id/members/:userId.
+  await page.route('**/api/trees/*/members/*', (route) => {
+    if (route.request().method() !== 'DELETE') return route.fulfill({ status: 500, json: { error: 'not mocked' } })
+    deleted.push(`leave ${route.request().url().split('/').at(-3)}`)
+    return route.fulfill({ status: 204, body: '' })
   })
 
   await page.goto('/')
@@ -163,4 +173,29 @@ test.describe('deleting a tree', () => {
     // leaving the dashboard at all is the behaviour under test here.
     await expect(page.getByText('Your family trees')).toBeHidden()
   })
+})
+
+test('leaving: Leave sits beside Delete, the owner cannot pick their own tree, and only the chosen tree is left', async ({ page }) => {
+  const deleted = await signInWith(page, [OWNED, SHARED])
+  const leave = page.getByTestId('leave-tree-btn')
+
+  // On one row with Delete.
+  const [leaveBox, deleteBox] = [await leave.boundingBox(), await deleteButton(page).boundingBox()]
+  expect(Math.abs(leaveBox!.y - deleteBox!.y)).toBeLessThan(2)
+
+  await leave.click()
+  await expect(deleteButton(page)).toBeHidden()
+  await expect(row(page, OWNED)).toContainText('its owner cannot leave it')
+  await row(page, OWNED).click()
+  await expect(leave).toHaveAttribute('aria-disabled', 'true')
+  await leave.click({ force: true })
+  await expectNothingDeleted(page, deleted)
+
+  await row(page, SHARED).click()
+  await expect(page.getByTestId('leave-hint')).toContainText(`leave “${SHARED.name}”`)
+  await leave.click()
+
+  await expect(row(page, SHARED)).toBeHidden()
+  await expect(row(page, OWNED)).toBeVisible()
+  expect(deleted).toEqual([`leave ${SHARED.id}`])
 })

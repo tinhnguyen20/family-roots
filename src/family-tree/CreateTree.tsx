@@ -10,6 +10,8 @@ interface CreateTreeProps {
   /** Which link the box below is showing, for the panel to point out. */
   sharedLinkId: string | null
   treeName: string
+  /** A tree made a moment ago, rather than one opened to share from the dashboard or the editor. */
+  isNew: boolean
   /** The role the invite link grants, not the role the person holds. */
   inviteRole: Role
   /** What tapping the role steps through: what this person may hand out. */
@@ -23,7 +25,6 @@ interface CreateTreeProps {
   onCycleRole: () => void
   onCopyLink: () => void
   onOpenEditor: () => void
-  onLeave: () => Promise<void>
 }
 
 export function CreateTree({
@@ -32,6 +33,7 @@ export function CreateTree({
   myUserId,
   sharedLinkId,
   treeName,
+  isNew,
   inviteRole,
   inviteRoles,
   shareLink,
@@ -42,7 +44,6 @@ export function CreateTree({
   onCycleRole,
   onCopyLink,
   onOpenEditor,
-  onLeave,
 }: CreateTreeProps) {
   return (
     <div className="ft-screen">
@@ -50,9 +51,11 @@ export function CreateTree({
         <div className="ft-back" onClick={onBack}>
           ← back
         </div>
-        <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--ft-script)', fontSize: 26, color: '#2b2b2b' }}>New family tree</h3>
+        <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--ft-script)', fontSize: 26, color: '#2b2b2b' }}>
+          {isNew ? 'New family tree' : 'Share this tree'}
+        </h3>
         <p style={{ margin: '0 0 20px', fontFamily: 'var(--ft-mono)', fontSize: 11, color: 'var(--ft-ink-soft)' }}>
-          name it, then share one link to invite everyone
+          {isNew ? 'name it, then share one link to invite everyone' : 'one link invites people in; below, who can still get in'}
         </p>
 
         <label className="ft-label">TREE NAME</label>
@@ -94,7 +97,7 @@ export function CreateTree({
         </div>
 
         {treeId && (
-          <AccessPanel treeId={treeId} myRole={myRole} myUserId={myUserId} sharedLinkId={sharedLinkId} onLeave={onLeave} />
+          <AccessPanel treeId={treeId} myRole={myRole} myUserId={myUserId} sharedLinkId={sharedLinkId} />
         )}
 
         <div className="ft-button" style={{ marginTop: 22 }} onClick={onOpenEditor}>

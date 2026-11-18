@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Route, TreeState, Viewport } from './types'
 import { FamilyGraph } from './familyGraph'
-import { createInvite, createTree, joinTree, removeMember, revokeInvite } from './treeApi'
+import { createInvite, createTree, joinTree, revokeInvite } from './treeApi'
 import { TreeSession, type PersonPatch, type Position, type RelativeKind } from './TreeSession'
 import { DEFAULT_ROLE, can as roleCan, grantableBy, type Permission, type Role } from './permissions'
 import type { UnionKind } from './relations'
@@ -23,14 +23,20 @@ interface UiState {
   inviteRole: Role
   selectedId: string | null
   viewport?: Viewport
+  /** The share screen is showing a tree made a moment ago, not one that was already there. */
+  newTree: boolean
 }
+
+/** What a new invite link grants until someone taps the role: every sharer may hand it out. */
+const DEFAULT_INVITE_ROLE: Role = 'editor'
 
 function initialUi(route: Route = 'landing'): UiState {
   return {
     route,
     treeId: '',
-    inviteRole: 'editor',
+    inviteRole: DEFAULT_INVITE_ROLE,
     selectedId: null,
+    newTree: false,
   }
 }
 
@@ -142,8 +148,8 @@ export function useFamilyTree(startRoute: Route = 'landing') {
 
   const go = useCallback(
     (route: Route) => {
-      // Nothing to come back to. startCreate reuses treeId, so a deleted one left
-      // here would have the next "new tree" invite people into the old one.
+      // Nothing to come back to: a deleted tree's id is not left lying here for
+      // the share screen or the editor to pick up again.
       const left = session.snapshot().gone ? { treeId: '' } : {}
       setJoinError(null)
       setUi((s) => ({ ...s, ...left, route, selectedId: null }))
@@ -342,13 +348,35 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       })
   }, [ui.route, ui.treeId, ui.inviteRole, mustConfirmEmail, ensureInvite])
 
+  /**
+   * Makes a new tree and shows its share screen. Always a new one: the tree
+   * last opened is still in `ui.treeId`, and "New family tree" must not hand
+   * back its links. The id is cleared at once so the screen never shows that
+   * tree's link or its people while the new one is being made.
+   */
   const startCreate = useCallback(async () => {
-    setUi((s) => ({ ...s, route: 'create' }))
-    if (!ui.treeId) {
-      const created = await createTree('New family tree')
-      setUi((s) => ({ ...s, treeId: created.id }))
-    }
-  }, [ui.treeId])
+    setUi((s) => ({ ...s, route: 'create', treeId: '', inviteRole: DEFAULT_INVITE_ROLE, newTree: true }))
+    const created = await createTree('New family tree')
+    setUi((s) => ({ ...s, treeId: created.id }))
+  }, [])
+
+  /**
+   * The share screen for a tree that already exists: its invite link and who
+   * has access. Opened from the editor's Share and from a row on the dashboard.
+   * Arriving from another tree, the link's role starts again from the default,
+   * since the role picked there may be more than this person may grant here.
+   */
+  const openSharing = useCallback((treeId: string) => {
+    setJoinError(null)
+    setUi((s) => ({
+      ...s,
+      treeId,
+      route: 'create',
+      selectedId: null,
+      newTree: false,
+      inviteRole: s.treeId === treeId ? s.inviteRole : DEFAULT_INVITE_ROLE,
+    }))
+  }, [])
 
   const openTree = useCallback((treeId: string) => {
     setJoinError(null)
@@ -404,15 +432,6 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     })
   }, [inviteRoles, ui.inviteRole, ui.treeId, mustConfirmEmail, ensureInvite])
 
-  /** Takes this person out of the tree. Afterwards it is gone for them, like a deleted one. */
-  const myId = user?.id
-  const leaveTree = useCallback(async () => {
-    if (!myId || !ui.treeId) return
-    await removeMember(ui.treeId, myId)
-    session.treeGone('removed')
-    go('dashboard')
-  }, [myId, ui.treeId, session, go])
-
   return {
     state,
     graph,
@@ -450,9 +469,9 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     inviteRoles,
     sharedLinkId: link?.treeId === ui.treeId ? link.id : null,
     joinError,
-    leaveTree,
     setTreeName,
     startCreate,
+    openSharing,
     openTree,
     joinAndOpen,
   }
