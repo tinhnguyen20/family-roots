@@ -27,7 +27,14 @@ const WEEK = new Date(Date.now() + 7 * 86_400_000).toISOString()
 /** Every request that took something away, as "METHOD path". */
 type Sent = string[]
 
-async function mockApi(page: Page): Promise<Sent> {
+/** Trees the dashboard lists, beside the one "New family tree" makes. */
+interface ListedTree {
+  id: string
+  name: string
+  role: 'OWNER' | 'ADMIN' | 'EDITOR' | 'COMMENTER' | 'VIEWER'
+}
+
+async function mockApi(page: Page, listed: ListedTree[] = []): Promise<Sent> {
   const sent: Sent = []
   const links = [
     { id: 'inv-old', role: 'VIEWER', expiresAt: WEEK, maxUses: 10, useCount: 3, createdBy: { userId: COUSIN, name: 'Cousin Mai' } },
@@ -48,7 +55,7 @@ async function mockApi(page: Page): Promise<Sent> {
     if (path === '/auth/dev-login') {
       return json({ accessToken: FAKE_TOKEN, user: { id: ME, phone: PRIMARY.phone, name: PRIMARY.name, email: null, emailConfirmed: false, confirmBy: null } })
     }
-    if (path === '/trees' && method === 'GET') return json({ trees: [] })
+    if (path === '/trees' && method === 'GET') return json({ trees: listed.map((t) => ({ ...t, updatedAt: WEEK })) })
     if (path === '/trees' && method === 'POST') {
       return json({ id: TREE, name: 'New family tree', role: 'OWNER', updatedAt: WEEK }, 201)
     }
@@ -100,8 +107,8 @@ test('the share screen lists who has access, and takes it back', async ({ page }
   await expect(owner.getByText('remove')).toHaveCount(0)
   await expect(panel.getByTestId('link-inv-new')).toContainText('(the link above)')
   await expect(panel.getByTestId('link-inv-old')).toContainText('3 of 10 joins used')
-  // The owner is the one person who cannot leave.
-  await expect(panel.getByTestId('leave-tree')).toHaveCount(0)
+  // Leaving is done from the list of trees, never from here.
+  await expect(page.getByTestId('leave-tree')).toHaveCount(0)
 
   // Whom Mai marked as herself, by name; nothing for the owner, who marked nobody.
   await expect(cousin.getByTestId(`mark-${COUSIN}`)).toContainText('is Mai Tran')
@@ -121,6 +128,33 @@ test('the share screen lists who has access, and takes it back', async ({ page }
   await cousin.getByText('remove them?').click()
   await expect(cousin).toHaveCount(0)
   expect(sent).toEqual([`DELETE /trees/${TREE}/invites/inv-old`, `DELETE /trees/${TREE}/members/${COUSIN}`])
+})
+
+test('Share on a dashboard row opens that tree\'s links, and New family tree still makes a new one', async ({ page }) => {
+  const sent = await mockApi(page, [
+    { id: TREE, name: 'Hoang Family Tree', role: 'OWNER' },
+    { id: 't-viewed', name: 'Tran Family Tree', role: 'VIEWER' },
+  ])
+  await page.goto('/')
+  await page.getByText('Sign in to a tree').click()
+  await page.getByTestId(`dev-login-btn-${PRIMARY.key}`).click()
+
+  // A viewer may not share, so their row offers nothing to press but the tree.
+  await expect(page.getByTestId('tree-share-t-viewed')).toHaveCount(0)
+  await page.getByTestId(`tree-share-${TREE}`).click()
+
+  await expect(page.getByRole('heading', { name: 'Share this tree' })).toBeVisible()
+  await expect(page.getByTestId('access-panel').getByTestId(`member-${COUSIN}`)).toBeVisible()
+  // Share went to the links, not into the tree, and made no tree.
+  await expect(page.locator('.ft-editor')).toHaveCount(0)
+  expect(sent).toEqual([])
+
+  // Back on the list, the tree just shared is not what "New family tree" hands back.
+  await page.getByText('← back').click()
+  const created = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/trees')
+  await page.getByText('＋ New family tree').click()
+  await created
+  await expect(page.getByRole('heading', { name: 'New family tree' })).toBeVisible()
 })
 
 test('a link that no longer works lands on the dashboard and says why', async ({ page }) => {

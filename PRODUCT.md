@@ -56,8 +56,11 @@ The path through the product, read from the build:
    and is sent a link to confirm the address. "Forgot password?" emails a link
    that sets a new one.
 2. **Dashboard:** the trees this person belongs to, each with their role on it.
-   From here they open a tree, start a new one, change the name collaborators
-   see them by, or (as an admin) delete a tree. Their account shows the phone
+   From here they open a tree, open its sharing (as anyone who may invite),
+   start a new one, change the name collaborators see them by, leave a tree
+   (anyone but its owner), or (as an admin) delete a tree. Leaving and deleting
+   happen here and nowhere else; the owner asked for that on 2026-11-18. Their
+   account shows the phone
    number and email they sign in with; they can add the one they lack, or
    change their password. Until an email is confirmed, a note says by what day
    and what happens if it never is.
@@ -87,6 +90,11 @@ The path through the product, read from the build:
      children at a time: each is brought whole onto the screen and lit, with a
      note saying whose children its parents are and a way up to that family.
    - See who else is in the tree right now.
+   - Share the tree from the top bar (anyone who may invite) without leaving
+     it: a dialog shows the invite link and the role it grants, with copy and,
+     on a phone, the phone's own share sheet. "Manage tree’s access" goes on
+     to the share screen for who is in and which links still work. The owner
+     asked for this on 2026-11-18.
    - Switch from the tree to the **Calendar** in the top bar: the birthdays and
      death anniversaries in the year ahead, a month at a time from today, each
      marked 🎂 or 🕊️. Living shows the birthdays of the people still alive,

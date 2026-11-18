@@ -60,3 +60,51 @@ test.describe('blanks', () => {
     await expect(actions(page)).toHaveText('none')
   })
 })
+
+test.describe('the panel follows the selection', () => {
+  test.beforeEach(({ page }) => page.goto('/editor-harness.html?family'))
+
+  /** A point on the bare paper: nobody's box and none of the controls floating over it. */
+  async function paperPoint(page: Page) {
+    const point = await page.evaluate(() => {
+      const pane = document.querySelector('.react-flow__pane')!.getBoundingClientRect()
+      for (let y = pane.top + 40; y < pane.bottom - 40; y += 30) {
+        for (let x = pane.right - 40; x > pane.left + 40; x -= 30) {
+          if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return { x, y }
+        }
+      }
+      return null
+    })
+    expect(point).not.toBeNull()
+    return point!
+  }
+
+  test('another person swaps the entry, a click away folds it, and nobody moves on screen', async ({ page }) => {
+    const sidebar = page.locator('.ft-sidebar')
+    const name = blank(page, 'name')
+    const bystander = async () => (await node(page, 'Ada').boundingBox())!.x
+
+    // The first opening may make room for the people it would cover; nothing
+    // after it moves anyone.
+    await select(page, 'Ann')
+    await expect(name).toHaveValue(/Ann/)
+    const settled = await bystander()
+
+    // Someone else: the panel stays open and is about them now.
+    await node(page, 'Cara').click()
+    await expect(name).toHaveValue(/Cara/)
+    await expect(sidebar).toHaveCSS('width', '320px')
+    expect(Math.abs((await bystander()) - settled)).toBeLessThan(1.5)
+
+    // The paper: the entry goes, the sidebar folds, and the tree stays where it was.
+    const { x, y } = await paperPoint(page)
+    await page.mouse.click(x, y)
+    await expect(panel(page)).toHaveCount(0)
+    await expect(sidebar).toHaveCSS('width', '28px')
+    expect(Math.abs((await bystander()) - settled)).toBeLessThan(1.5)
+
+    // And opening it again on someone finds the room already made.
+    await select(page, 'Dan')
+    expect(Math.abs((await bystander()) - settled)).toBeLessThan(1.5)
+  })
+})

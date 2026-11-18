@@ -56,6 +56,10 @@ export interface TreeState {
   treeId: string
   /** What the signed-in person may do here, or null until the tree has loaded. */
   role: Role | null
+  /** The share screen is showing a tree made a moment ago, not one that was already there. */
+  newTree: boolean
+  /** The share dialog is open over the editor. */
+  sharing: boolean
   /** The role a freshly minted invite link grants — not this person's own. */
   inviteRole: Role
   selectedId: string | null

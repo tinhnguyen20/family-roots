@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { applyNodeChanges, ControlButton, Controls, Panel, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type NodeChange } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { LeaveTreeButton } from './AccessPanel'
 import { CalendarView } from './CalendarView'
 import { EditPanel, type EntryPhoto } from './EditPanel'
 import { RemovePersonDialog } from './RemovePersonDialog'
+import { ShareDialog } from './ShareDialog'
 import { partnerIn, type FamilyGraph } from './familyGraph'
 import type { ChildRow, CoParentOption, DescendantsEditorProps } from './DescendantsEditor'
 import type { ParentCandidate, ParentRow, ParentsEditorProps } from './ParentsEditor'
@@ -88,6 +88,11 @@ const MIN_ZOOM = 0.4
  * canvas waits for the last.
  */
 const RESIZE_SETTLE_MS = 120
+
+/** How far inside the canvas's edges people are kept when the sidebar opens, in screen pixels. */
+const SIDEBAR_CLEARANCE = 24
+/** A person's box before React Flow has measured it; see DESIGN.md, Person Box. */
+const PERSON_WIDTH = 140
 
 /** What stands along the top of the canvas: search, the hint, or both. */
 const TOP_LINE = '.ft-search-field, .ft-hint'
@@ -257,8 +262,9 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // it was, so they come back with it.
   //
   // Likewise while a photo is being cropped: the arrows, + and − and Escape are
-  // the crop's, and Delete and Backspace are nobody's.
-  const keysAway = calendarShown || cropOpen
+  // the crop's, and Delete and Backspace are nobody's. And while the share
+  // dialog is up: Escape closes it, and nothing typed there is about a person.
+  const keysAway = calendarShown || cropOpen || state.sharing
 
   // Put away at render rather than in an effect, the way the sidebar answers a
   // new selection further down: a question that no longer stands must not be
@@ -719,11 +725,15 @@ function FlowCanvas(ft: FlowCanvasProps) {
     [state.treeId],
   )
 
+  // The sidebar follows the selection: a person picked opens it on them, another
+  // person picked keeps it open on the new one, and letting go of everybody (a
+  // click on the paper, ✕, a family arrow, the person being removed) folds it
+  // away. The toggle still opens it by hand.
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [prevSelectedId, setPrevSelectedId] = useState(selectedId)
   if (selectedId !== prevSelectedId) {
     setPrevSelectedId(selectedId)
-    if (selectedId) setSidebarOpen(true)
+    setSidebarOpen(selectedId !== null)
   }
 
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
@@ -1079,6 +1089,52 @@ function FlowCanvas(ft: FlowCanvasProps) {
     observer.observe(el)
     return () => observer.disconnect()
   }, [isMobile, selectedId, centerOnPerson])
+
+  // On a wide screen the sidebar sits beside the canvas, so opening and folding
+  // it moves the canvas's left edge by nearly 300px. Left alone, everyone on it
+  // would slide that far with every person picked and every click away, out
+  // from under the pointer. So the view moves the other way as the edge does,
+  // frame by frame through the sidebar's slide, and people stay put on the
+  // screen. Folding never moves anyone.
+  //
+  // Opening may cover someone at the left. Then the tree is carried along at
+  // the sidebar's edge, but only as far as there is room on the right, so it
+  // never pushes someone off that side to uncover someone on this one. The
+  // person just opened is always kept in sight beside their entry. Once the
+  // first opening has made room this way, the next one finds it already made,
+  // and from then on nobody moves at all.
+  const keepPeopleStill = useEffectEvent((shift: number, canvasWidth: number) => {
+    const viewport = instance.getViewport()
+    let x = viewport.x - shift
+    if (shift > 0) {
+      const screenLeft = (n: { position: { x: number } }) => n.position.x * viewport.zoom + x
+      const people = instance.getNodes().filter((n) => n.type === 'person')
+      if (people.length > 0) {
+        const left = Math.min(...people.map(screenLeft))
+        const right = Math.max(...people.map((n) => screenLeft(n) + (n.measured?.width ?? PERSON_WIDTH) * viewport.zoom))
+        const covered = SIDEBAR_CLEARANCE - left
+        const room = canvasWidth - SIDEBAR_CLEARANCE - right
+        if (covered > 0 && room > 0) x += Math.min(covered, room)
+      }
+      const open = selectedId ? instance.getNode(selectedId) : undefined
+      if (open && screenLeft(open) < SIDEBAR_CLEARANCE) x += SIDEBAR_CLEARANCE - screenLeft(open)
+    }
+    if (x !== viewport.x) void instance.setViewport({ ...viewport, x })
+  })
+  useEffect(() => {
+    if (isMobile) return
+    const el = canvasRef.current
+    if (!el) return
+    let edge = el.getBoundingClientRect().left
+    const observer = new ResizeObserver(() => {
+      const now = el.getBoundingClientRect().left
+      const shift = now - edge
+      edge = now
+      if (shift !== 0) keepPeopleStill(shift, el.clientWidth)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [isMobile])
 
   // Frame the family again when the visible canvas changes size: the sheet
   // rising round an entry or falling back to the box, the sidebar opening, the
@@ -1547,12 +1603,15 @@ export function Editor(ft: UseFamilyTree) {
     </div>
   )
 
-  const share = ft.can('invite') ? (
-    <div className="ft-share-btn" {...pressable(() => void ft.startCreate())}>
+  // Leaving and deleting a tree are done from the list of trees, not from in
+  // here: someone who may not share has nothing in this corner. Share opens a
+  // dialog over the canvas rather than leaving it; who has access, and taking
+  // it back, are one link further on, on the share screen.
+  const mayShare = ft.can('invite')
+  const share = mayShare && (
+    <div className="ft-share-btn" aria-haspopup="dialog" {...pressable(ft.openShareDialog)}>
       Share
     </div>
-  ) : (
-    ft.can('leaveTree') && <LeaveTreeButton onLeave={ft.leaveTree} />
   )
 
   return (
@@ -1614,6 +1673,27 @@ export function Editor(ft: UseFamilyTree) {
           <FlowCanvas {...ft} calendarShown={view === 'calendar'} onShowTree={showTree} onPickingChange={setPicking} />
         </ReactFlowProvider>
       </PhotoLoaderProvider>
+
+      {/* Drawn only while this person may still share: a tree deleted, or their
+          access taken away, under the open dialog closes it. */}
+      {state.sharing && mayShare && (
+        <ShareDialog
+          treeName={state.treeName}
+          link={ft.treeLink}
+          inviteRole={state.inviteRole}
+          inviteRoles={ft.inviteRoles}
+          linkCopied={ft.linkCopied}
+          inviteFailed={ft.inviteFailed}
+          mustConfirmEmail={ft.mustConfirmEmail}
+          canSend={isMobile && typeof navigator !== 'undefined' && typeof navigator.share === 'function'}
+          onCycleRole={ft.cycleRole}
+          onCopy={ft.copyLink}
+          onSend={() => void ft.sendLink()}
+          onRetry={ft.retryInvite}
+          onManageAccess={() => ft.openSharing(state.treeId)}
+          onClose={ft.closeShareDialog}
+        />
+      )}
     </div>
   )
 }

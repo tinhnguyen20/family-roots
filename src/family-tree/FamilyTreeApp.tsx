@@ -161,7 +161,12 @@ export function FamilyTreeApp() {
         />
       )}
       {state.route === 'dashboard' && (
-        <Dashboard onCreate={() => void ft.startCreate()} onOpenTree={ft.openTree} notice={ft.joinError} />
+        <Dashboard
+          onCreate={() => void ft.startCreate()}
+          onOpenTree={ft.openTree}
+          onShareTree={ft.openSharing}
+          notice={ft.joinError}
+        />
       )}
       {state.route === 'create' && (
         <CreateTree
@@ -170,6 +175,7 @@ export function FamilyTreeApp() {
           myUserId={auth.user?.id ?? null}
           sharedLinkId={ft.sharedLinkId}
           treeName={state.treeName}
+          isNew={state.newTree}
           inviteRole={state.inviteRole}
           inviteRoles={ft.inviteRoles}
           shareLink={ft.treeLink}
@@ -180,7 +186,6 @@ export function FamilyTreeApp() {
           onCycleRole={ft.cycleRole}
           onCopyLink={ft.copyLink}
           onOpenEditor={() => ft.go('editor')}
-          onLeave={ft.leaveTree}
         />
       )}
       {state.route === 'editor' && <Editor {...ft} />}

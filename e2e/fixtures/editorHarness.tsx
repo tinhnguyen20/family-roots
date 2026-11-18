@@ -112,6 +112,15 @@ const ME = PARAMS.get('me') || null
 const TAKEN = PARAMS.getAll('taken').filter(Boolean)
 
 const HARNESS_TREE_ID = 't-harness'
+
+/**
+ * The share dialog's link. `?noClipboard` stands in for a browser that refuses
+ * the clipboard. Copying, sending and "Manage tree’s access" are recorded in
+ * the actions readout. (No unconfirmed account here: what the dialog shows one
+ * asks the AuthProvider this harness does not have.)
+ */
+const NO_CLIPBOARD = PARAMS.has('noClipboard')
+const HARNESS_LINK = 'http://localhost:5173/?join=harness-token-8f2c41d9e7'
 const PHOTO_ADDRESS_PREFIX = `/trees/${HARNESS_TREE_ID}/photos/`
 const PHOTO_SEEDED = PARAMS.get('photo') || `${PHOTO_ADDRESS_PREFIX}seeded`
 
@@ -486,6 +495,10 @@ function Harness() {
   // TreeSession, and what a spec needs to see is which union each control fired on.
   const [actions, setActions] = useState<string[]>([])
   const note = useCallback((entry: string) => setActions((l) => [...l, entry]), [])
+
+  // The share dialog, open or not, and what it has been asked to do.
+  const [sharing, setSharing] = useState(false)
+  const [linkCopied, setLinkCopied] = useState(false)
   // Stable identities, like useFamilyTree's useCallbacks: the canvas memoizes its
   // node handlers on these, and a fresh closure per render would re-sync the
   // canvas from app state on every keystroke — hiding exactly the bug where the
@@ -634,6 +647,7 @@ function Harness() {
     selectedId,
     role: ROLE,
     inviteRole: 'editor',
+    sharing,
     viewport: { x: 0, y: 0, zoom: 1 },
     nodes,
     edges,
@@ -650,8 +664,10 @@ function Harness() {
     can: (permission: Permission) => (!GONE || permission === 'viewTree') && roleCan(ROLE, permission),
     isMobile: MOBILE,
     activeUsers: PRESENT ? PRESENT_USERS : [],
-    linkCopied: false,
-    treeLink: '',
+    linkCopied,
+    treeLink: HARNESS_LINK,
+    inviteFailed: false,
+    inviteRoles: ['viewer', 'commenter', 'editor'],
     mustConfirmEmail: false,
     rootRef,
     moveNode,
@@ -677,10 +693,23 @@ function Harness() {
     layoutNodes: async () => {},
     setViewport: (v: { x: number; y: number; zoom: number }) =>
       setViewports((l) => [...l, `${Math.round(v.x)},${Math.round(v.y)}@${v.zoom.toFixed(2)}`]),
-    copyLink: noop,
+    copyLink: async () => {
+      note('copyLink')
+      if (NO_CLIPBOARD) return false
+      setLinkCopied(true)
+      return true
+    },
+    sendLink: async () => note('sendLink'),
+    retryInvite: noop,
     cycleRole: noop,
     setTreeName: noop,
     startCreate: async () => {},
+    openSharing: (treeId: string) => {
+      setSharing(false)
+      note(`openSharing ${treeId}`)
+    },
+    openShareDialog: () => setSharing(true),
+    closeShareDialog: () => setSharing(false),
     openTree: noop,
     joinAndOpen: noop,
   } as unknown as UseFamilyTree
