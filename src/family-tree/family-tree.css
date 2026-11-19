@@ -408,14 +408,14 @@ select.ft-input:disabled {
    number field: the border is on the wrapper and turns gold as one. */
 .ft-auth-input {
   display: block;
-  margin: 6px 0 14px;
+  margin: 4px 0 10px;
 }
 
 .ft-password-field {
   display: flex;
   align-items: stretch;
   width: 100%;
-  margin: 6px 0 14px;
+  margin: 4px 0 10px;
   border: 2px solid #2b2b2b;
   border-radius: 9px 7px 10px 8px / 7px 10px 8px 9px;
   background: #fff;
@@ -480,6 +480,19 @@ select.ft-input:disabled {
 }
 
 .ft-auth-offers .ft-link-underline {
+  margin-top: 0;
+}
+
+/* "forgot password?" and "new here? create account" share one line under the button. */
+.ft-auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  margin-top: 12px;
+}
+
+.ft-auth-links .ft-link-underline {
   margin-top: 0;
 }
 

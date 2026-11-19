@@ -221,7 +221,6 @@ test.describe('email sign-up', () => {
 
     await page.goto('/')
     await page.getByText('Sign in to a tree').click()
-    await page.getByTestId('use-email').click()
     await page.getByText('new here? create account').click()
     await page.getByTestId('email-input').fill(EMAIL)
     await page.getByTestId('password-input').fill(PASSWORD)

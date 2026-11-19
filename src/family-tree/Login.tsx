@@ -15,7 +15,7 @@ interface LoginProps {
   onLoggedIn: () => void
   /**
    * Set when coming back from the forgot page: the email form opens again with
-   * this address in it. Null opens on the first method, as usual.
+   * this address in it. Null opens with the field empty.
    */
   returningEmail: string | null
   /** Opens the forgot page with the address typed so far. */
@@ -25,7 +25,7 @@ interface LoginProps {
 export function Login({ onBack, onLoggedIn, returningEmail, onForgot }: LoginProps) {
   const auth = useAuth()
   // Draws only what the server has on; the choice counts only when both are.
-  const [chosen, setChosen] = useState<SignInMethod>(returningEmail === null ? 'phone' : 'email')
+  const [chosen, setChosen] = useState<SignInMethod>('email')
   const view = signInView(useAuthMethods(), chosen)
   const [step, setStep] = useState<'phone' | 'otp'>('phone')
 
