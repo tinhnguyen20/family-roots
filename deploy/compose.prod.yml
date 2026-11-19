@@ -1,0 +1,104 @@
+# Production stack: everything the site needs, in one project, nothing published
+# to the host. Public via cloudfare tunnel
+name: family-roots-prod
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: family_roots
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
+      POSTGRES_DB: family_roots
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U family_roots']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build: ../server
+    restart: unless-stopped
+    # Everything comes from the env file given as `docker compose --env-file ...`;
+    # there is no hardcoded env_file, so the secrets can live anywhere.
+    environment:
+      DATABASE_URL: postgresql://family_roots:${POSTGRES_PASSWORD}@postgres:5432/family_roots
+      REDIS_URL: redis://redis:6379
+      # NODE_ENV is production from the image; do not set it here.
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:?set CLIENT_ORIGIN in the env file}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in the env file}
+      AUTH_METHODS: ${AUTH_METHODS:?set AUTH_METHODS in the env file}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      PURGE_MODE: ${PURGE_MODE:-dry-run}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_VERIFY_SERVICE_SID: ${TWILIO_VERIFY_SERVICE_SID:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    command: sh -c "npx prisma migrate deploy && node dist/index.js"
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/api/health']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  web:
+    # Same-origin build: the browser calls /api on whatever host served it.
+    build:
+      context: ..
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_MODE: production
+    restart: unless-stopped
+
+  tunnel:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
+      - ${TUNNEL_CREDENTIALS_FILE:?set TUNNEL_CREDENTIALS_FILE in the env file}:/etc/cloudflared/credentials.json:ro
+    depends_on:
+      server: { condition: service_healthy }
+      web: { condition: service_started }
+
+  # A pg_dump into BACKUP_DIR on the host every 24h; dumps older than 14 days go.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: family_roots
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: family_roots
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        while true; do
+          f=/backups/family_roots-$$(date +%F-%H%M).sql.gz
+          pg_dump | gzip > "$$f.tmp" && mv "$$f.tmp" "$$f" && echo "wrote $$f"
+          find /backups -name 'family_roots-*.sql.gz' -mtime +14 -delete
+          sleep 86400
+        done
+
+volumes:
+  postgres-data:

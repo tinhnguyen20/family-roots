@@ -58,12 +58,9 @@ export function EmailSignIn({ initialEmail, onSignedIn, onForgot }: EmailSignInP
 
   return (
     <form className="ft-email-form" onSubmit={submit} noValidate>
-      <h3 className="ft-title" style={{ margin: '0 0 4px' }}>
+      <h3 className="ft-title" style={{ margin: '0 0 16px' }}>
         {creating ? 'Create account' : 'Sign in'}
       </h3>
-      <p className="ft-sub" style={{ margin: '0 0 24px' }}>
-        {creating ? 'with your email and a new password' : 'with your email and password'}
-      </p>
 
       <label className="ft-label" htmlFor="ft-email-input">
         EMAIL
@@ -115,13 +112,15 @@ export function EmailSignIn({ initialEmail, onSignedIn, onForgot }: EmailSignInP
         {pending ? (creating ? 'Creating…' : 'Signing in…') : creating ? 'Create account →' : 'Sign in →'}
       </button>
 
-      {!creating && (
-        <div className="ft-link-underline" {...pressable(() => onForgot(email))}>
-          forgot password?
+      <div className="ft-auth-links">
+        {!creating && (
+          <div className="ft-link-underline" {...pressable(() => onForgot(email))}>
+            forgot password?
+          </div>
+        )}
+        <div className="ft-link-underline" {...pressable(() => switchTo(creating ? 'sign-in' : 'create'))}>
+          {creating ? 'have an account? sign in' : 'new here? create account'}
         </div>
-      )}
-      <div className="ft-link-underline" {...pressable(() => switchTo(creating ? 'sign-in' : 'create'))}>
-        {creating ? 'have an account? sign in' : 'new here? create account'}
       </div>
     </form>
   )
