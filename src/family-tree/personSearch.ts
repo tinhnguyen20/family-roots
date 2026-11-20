@@ -27,6 +27,9 @@ import type { PersonNode } from './types'
  *    failure mode of fuzzy search is confidently offering strangers.
  */
 
+/** All a search reads of a person: who they are, and every name they go by. */
+export type Searchable = Pick<PersonNode, 'id' | 'name' | 'nicknames'>
+
 export type MatchTier = 'exact' | 'wordPrefix' | 'substring' | 'typo'
 
 /** The tiers in the order they rank. Data rather than a switch, as SEXES is. */
@@ -279,7 +282,7 @@ interface NameCandidate {
  * Blank entries (nobody has named this person, or a nickname is only spaces)
  * are left out, the same as an unnamed person is left out of `people` entirely.
  */
-function candidatesFor(person: PersonNode): NameCandidate[] {
+function candidatesFor(person: Searchable): NameCandidate[] {
   const all = [
     { text: person.name, isNickname: false, folded: foldWithOffsets(person.name) },
     ...person.nicknames.map((nickname) => ({
@@ -322,7 +325,7 @@ function spellingMatch(
  * dropped.
  */
 export function searchPeople(
-  people: readonly PersonNode[],
+  people: readonly Searchable[],
   query: string,
   limit: number = SEARCH_LIMIT,
 ): PersonSearch {
@@ -333,7 +336,7 @@ export function searchPeople(
   // People whose spelling did not answer on any of their names, kept aside
   // rather than guessed at straight away: a close guess is only ever a last
   // resort.
-  const unmatched: Array<{ person: PersonNode; candidates: NameCandidate[]; order: number }> = []
+  const unmatched: Array<{ person: Searchable; candidates: NameCandidate[]; order: number }> = []
 
   people.forEach((person, order) => {
     const candidates = candidatesFor(person)

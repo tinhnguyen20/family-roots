@@ -133,6 +133,11 @@ and then straight into the tree.
   deadline, from 2026-11-09.
 - **Phone-first.** Every surface has to work on a phone, not merely survive on
   one.
+- **WCAG 2.2 AA.** Every surface, the tree's canvas included, has to meet WCAG
+  2.2 at level AA: usable by keyboard alone, by a screen reader, and by a
+  relative with low vision. A feature that works only with a mouse or only by
+  sight is not finished. The owner set this on 2026-11-19, after a critique
+  found the canvas failing level A (see `.impeccable/critique/`).
 
 ### Read from the build
 
@@ -219,7 +224,6 @@ person is you.
 - **Lunar anniversaries.** Every anniversary falls on the recorded solar date.
   A family that keeps a death by the lunar calendar, as many Vietnamese and
   Chinese families do, will see the wrong day. Nothing has been decided.
-- **Accessibility standard.** None has been set.
 - **Pricing, licensing, and where it is deployed.** Not established.
 
 ## Evidence on Hand

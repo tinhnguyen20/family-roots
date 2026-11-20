@@ -51,9 +51,13 @@ test.describe('partner editing', () => {
     await open(page)
 
     // Ann's existing partners are not offered again
-    await expect(who(page).locator('option')).toHaveText(['＋ a new person', 'Ada', 'Cara', 'Dan'])
+    await who(page).focus()
+    await expect(page.locator('[data-pick-result] .ft-search-name')).toHaveText(['Ada', 'Cara', 'Dan'])
 
-    await who(page).selectOption({ label: 'Ada' })
+    // Type, Enter to choose the first match
+    await who(page).fill('ad')
+    await who(page).press('Enter')
+    await expect(who(page)).toHaveValue('Ada')
     await page.getByLabel('Kind of partnership').selectOption('formerMarriage')
     await page.getByText('Add', { exact: true }).click()
 

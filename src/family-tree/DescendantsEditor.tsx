@@ -1,5 +1,7 @@
 import { Fragment, useState } from 'react'
 import { ClauseDone, ClauseLead, PersonLink, PersonPill, type ClauseState } from './Clause'
+import { PersonPicker } from './PersonPicker'
+import type { PersonChoices } from './personChoices'
 import { childrenByCoParent, separatorAfter } from './personEntry'
 import { pressable } from './pressable'
 
@@ -24,10 +26,14 @@ const ALONE = ''
 export interface DescendantsEditorProps {
   rows: ChildRow[]
   coParents: CoParentOption[]
+  /** Everyone already on the canvas who could be recorded as a child (./candidacy). */
+  candidates: PersonChoices
   /** A reader walks down the tree from here, and adds nobody to it. */
   readOnly: boolean
-  /** A null union records the child under the selected person alone. */
+  /** A new child. A null union records them under the selected person alone. */
   onAddChild: (unionId: string | null) => void
+  /** Someone already on the canvas, recorded as this person's child. */
+  onAddExisting: (childId: string) => void
   onSelect: (personId: string) => void
 }
 
@@ -41,6 +47,11 @@ export interface DescendantsEditorProps {
  * ask. Guessing instead would file a child under the wrong couple, and nothing
  * on screen would say so.
  *
+ * The child can also be someone already on the canvas, found by name. Then
+ * only this person's parentage is recorded and the couple is not asked: the
+ * child may already have their other parent, and guessing one would be the
+ * same silent mistake.
+ *
  * The sentence names the other parent once per couple, and says nothing after a
  * child who has none recorded: an absent "(with …)" is the whole of what is
  * known about them.
@@ -48,21 +59,28 @@ export interface DescendantsEditorProps {
 export function DescendantsEditor({
   rows,
   coParents,
+  candidates,
   readOnly,
   open,
   onOpenChange,
   onAddChild,
+  onAddExisting,
   onSelect,
 }: DescendantsEditorProps & ClauseState) {
   // Null until somebody picks. The default is worked out when it is drawn, not
   // when the panel mounted: a partner added a moment ago is a valid answer and
   // must be the one offered.
   const [unionId, setUnionId] = useState<string | null>(null)
+  const [childId, setChildId] = useState<string | null>(null)
 
   const close = () => {
     setUnionId(null)
+    setChildId(null)
     onOpenChange(false)
   }
+
+  // As below: a chosen child a collaborator took away is not submitted.
+  const existing = candidates.people.some((candidate) => candidate.id === childId) ? childId : null
 
   // As in ParentsEditor: what the picker shows is what Add submits. A partner
   // unrecorded while the clause is open must not be submitted off stale state.
@@ -70,7 +88,8 @@ export function DescendantsEditor({
   const chosen = offered ? unionId : (coParents[0]?.unionId ?? ALONE)
 
   const submit = () => {
-    onAddChild(chosen === ALONE ? null : chosen)
+    if (existing) onAddExisting(existing)
+    else onAddChild(chosen === ALONE ? null : chosen)
     close()
   }
 
@@ -124,7 +143,14 @@ export function DescendantsEditor({
 
       {open && (
         <div className="ft-entry-edit">
-          {coParents.length > 0 && (
+          <PersonPicker
+            choices={candidates}
+            value={existing}
+            onChange={setChildId}
+            onSubmit={submit}
+            label="Who the child is"
+          />
+          {coParents.length > 0 && existing === null && (
             <select
               className="ft-input ft-input--mono ft-entry-who"
               value={chosen}
@@ -140,7 +166,7 @@ export function DescendantsEditor({
             </select>
           )}
           <div className="ft-kin-btn ft-kin-btn--accent" {...pressable(submit)}>
-            {coParents.length > 0 ? 'Add' : '＋ Add child'}
+            Add
           </div>
           <ClauseDone onDone={close} />
         </div>

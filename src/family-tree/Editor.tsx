@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { applyNodeChanges, ControlButton, Controls, Panel, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type NodeChange } from '@xyflow/react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from 'react'
+import { applyNodeChanges, ControlButton, Controls, Panel, ReactFlow, ReactFlowProvider, useReactFlow, type DefaultEdgeOptions, type Edge, type NodeChange } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { CalendarView } from './CalendarView'
 import { EditPanel, type EntryPhoto } from './EditPanel'
@@ -7,8 +7,9 @@ import { RemovePersonDialog } from './RemovePersonDialog'
 import { ShareDialog } from './ShareDialog'
 import { partnerIn, type FamilyGraph } from './familyGraph'
 import type { ChildRow, CoParentOption, DescendantsEditorProps } from './DescendantsEditor'
-import type { ParentCandidate, ParentRow, ParentsEditorProps } from './ParentsEditor'
-import type { Candidate, PartnerEditorProps, PartnerRow } from './PartnerEditor'
+import type { ParentRow, ParentsEditorProps } from './ParentsEditor'
+import type { PartnerEditorProps, PartnerRow } from './PartnerEditor'
+import type { PersonChoices } from './personChoices'
 import type { SiblingRow, SiblingsEditorProps } from './SiblingsEditor'
 import { FamilyBar } from './FamilyBar'
 import { GenerationGuideLines } from './GenerationGuideLines'
@@ -45,7 +46,7 @@ import {
   type NodeHandlers,
   type NodeView,
 } from './flowNodes'
-import { READABLE_ZOOM, viewportShowing, type Covered } from './framing'
+import { READABLE_ZOOM, standsInView, viewportShowing, type Covered } from './framing'
 import { SNAP_THRESHOLD, generationsOf, guideLinesOf } from './generationGuides'
 import { snapToConnections } from './connectionSnap'
 import { localGuidesVisibilityStore } from './guidesVisibility'
@@ -119,6 +120,9 @@ function coveredOf(canvas: HTMLElement): Covered {
 }
 
 const nodeTypes = { person: PersonNode, junction: UnionJunctionNode }
+
+/** Every line on the canvas is ink. It says nothing to a screen reader; see the edge layer's effect. */
+const EDGE_DEFAULTS: DefaultEdgeOptions = { style: { stroke: '#2b2b2b', strokeWidth: 2 } }
 
 const nameOf = (graph: FamilyGraph, personId: string) => graph.person(personId)?.name ?? 'Unknown'
 
@@ -568,26 +572,36 @@ function FlowCanvas(ft: FlowCanvasProps) {
   }
 
   const { graph, setUnionKind, addUnionWith, removeUnion, addChildToUnion, addChildToPerson } = ft
-  const { addParent, removeParent } = ft
+  const { addParent, removeParent, addExistingChild } = ft
+
+  /**
+   * Who a clause's picker may offer: the people `allowed` admits, in tree order,
+   * each described against whoever is open — the same line the canvas search
+   * puts under a name, so the Mai who is a cousin and the Mai who is a
+   * grandmother are told apart the same way in both places.
+   */
+  const choicesOf = useCallback(
+    (allowed: (personId: string) => boolean): PersonChoices => ({
+      treeId: state.treeId,
+      people: graph.people().filter((person) => allowed(person.id)),
+      describe: (personId) => personSummary(graph, personId, sel?.id ?? null),
+    }),
+    [graph, sel, state.treeId],
+  )
 
   const parents = useMemo<ParentsEditorProps>(() => {
     const rows: ParentRow[] = []
-    const candidates: ParentCandidate[] = []
+    // The same answer the canvas gives when a parent is picked there: anyone
+    // already recorded, and anyone at or below this person, is not offered.
+    const allowed = sel ? candidatesFor(graph, sel.id, 'parent') : new Set<string>()
 
     if (sel) {
       for (const parentId of graph.parentsOf(sel.id)) rows.push({ id: parentId, name: nameOf(graph, parentId) })
-
-      // The same answer the canvas gives when a parent is picked there: anyone
-      // already recorded, and anyone at or below this person, is not offered.
-      const allowed = candidatesFor(graph, sel.id, 'parent')
-      for (const person of graph.people()) {
-        if (allowed.has(person.id)) candidates.push({ id: person.id, name: person.name })
-      }
     }
 
     return {
       rows,
-      candidates,
+      candidates: choicesOf((id) => allowed.has(id)),
       readOnly: !canEditRelationships,
       onAdd: (parentId) => {
         if (parentId) addParent(parentId)
@@ -596,29 +610,25 @@ function FlowCanvas(ft: FlowCanvasProps) {
       onRemove: removeParent,
       onSelect: ft.selectNode,
     }
-  }, [graph, sel, canEditRelationships, addParent, removeParent, addRelative, ft.selectNode])
+  }, [graph, sel, choicesOf, canEditRelationships, addParent, removeParent, addRelative, ft.selectNode])
 
   const partners = useMemo<PartnerEditorProps>(() => {
     const rows: PartnerRow[] = []
-    const candidates: Candidate[] = []
+    // Anyone already partnered with this person is not offered again; the
+    // session would decline a duplicate anyway.
+    const partnered = new Set<string>(sel ? [sel.id] : [])
 
     if (sel) {
-      // Anyone already partnered with this person is not offered again; the
-      // session would decline a duplicate anyway.
-      const partnered = new Set<string>([sel.id])
       for (const union of graph.unionsOf(sel.id)) {
         const partnerId = partnerIn(union, sel.id)
         partnered.add(partnerId)
         rows.push({ id: union.id, partnerId, partnerName: nameOf(graph, partnerId), kind: union.kind })
       }
-      for (const person of graph.people()) {
-        if (!partnered.has(person.id)) candidates.push({ id: person.id, name: person.name })
-      }
     }
 
     return {
       rows,
-      candidates,
+      candidates: choicesOf((id) => sel !== null && !partnered.has(id)),
       readOnly: !canEditRelationships,
       onSetKind: setUnionKind,
       onAdd: (partnerId, kind) => {
@@ -628,7 +638,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
       onRemove: removeUnion,
       onSelect: ft.selectNode,
     }
-  }, [graph, sel, canEditRelationships, setUnionKind, addUnionWith, removeUnion, addRelative, ft.selectNode])
+  }, [graph, sel, choicesOf, canEditRelationships, setUnionKind, addUnionWith, removeUnion, addRelative, ft.selectNode])
 
   const siblings = useMemo<SiblingsEditorProps>(() => {
     const rows: SiblingRow[] = []
@@ -668,9 +678,14 @@ function FlowCanvas(ft: FlowCanvasProps) {
       }
     }
 
+    // ./candidacy's rule, as for a parent: nobody at or above this person, and
+    // nobody who already has two parents.
+    const allowed = sel ? candidatesFor(graph, sel.id, 'child') : new Set<string>()
+
     return {
       rows,
       coParents,
+      candidates: choicesOf((id) => allowed.has(id)),
       readOnly: !canEditRelationships,
       // A union when the couple is known, the person alone when it is not: the
       // session is never asked to guess a second parent.
@@ -678,9 +693,10 @@ function FlowCanvas(ft: FlowCanvasProps) {
         if (unionId) void addChildToUnion(unionId)
         else if (sel) void addChildToPerson(sel.id)
       },
+      onAddExisting: addExistingChild,
       onSelect: ft.selectNode,
     }
-  }, [graph, sel, canEditRelationships, addChildToUnion, addChildToPerson, ft.selectNode])
+  }, [graph, sel, choicesOf, canEditRelationships, addChildToUnion, addChildToPerson, addExistingChild, ft.selectNode])
 
   // Canvas-local chrome, the same category as the sidebar below it. Deliberately
   // not in UiState: `state` there is memoized on the whole of it, so a query
@@ -847,6 +863,51 @@ function FlowCanvas(ft: FlowCanvasProps) {
   )
 
   /**
+   * Bring the person the keyboard has just landed on into view.
+   *
+   * React Flow pans to a box Tab reaches, but only with the keyboard handling
+   * this canvas switches off (see disableKeyboardA11y), so without this Tab
+   * walks on through people off the edge of the screen, or under the search
+   * line, the bar or the zoom controls, with nothing to show where it went.
+   *
+   * Only for the keyboard's focus (:focus-visible): a click focuses the box too,
+   * and a click already centres whoever it selects. And only when the box is
+   * not already whole in sight, so Tab across a tree on screen moves nothing.
+   *
+   * Where the box stands is worked out from the viewport, not measured off the
+   * DOM: the browser scrolls the canvas to show what has just taken the focus,
+   * before this hears of it, and React Flow scrolls it straight back. Measured
+   * in that moment, every box looks in view.
+   */
+  const revealFocus = (e: FocusEvent<HTMLDivElement>) => {
+    const face = e.target
+    const canvas = canvasRef.current
+    if (!canvas || !(face instanceof HTMLElement) || !face.matches('.ft-node-face:focus-visible')) return
+    const personId = face.closest<HTMLElement>('.react-flow__node')?.dataset.id
+    const node = personId ? instance.getNode(personId) : undefined
+    if (!personId || !node) return
+    const { x, y, zoom } = instance.getViewport()
+    const onCanvas = {
+      left: node.position.x * zoom + x,
+      top: node.position.y * zoom + y,
+      right: (node.position.x + NODE_W) * zoom + x,
+      bottom: (node.position.y + NODE_H) * zoom + y,
+    }
+    if (standsInView(onCanvas, { width: canvas.clientWidth, height: canvas.clientHeight }, coveredOf(canvas))) return
+    centerOnPerson(personId)
+  }
+
+  // The lines between people are ink and nothing else, so the layer they are
+  // drawn on is hidden from screen readers whole. Each line is its own <svg>,
+  // which a screen reader announces as an unnamed image, and React Flow takes
+  // no attribute for it; the layer it draws them in is the one element that
+  // holds them all. Set on every render, since it costs one lookup and the
+  // layer is React Flow's to replace.
+  useEffect(() => {
+    canvasRef.current?.querySelector('.react-flow__edges')?.setAttribute('aria-hidden', 'true')
+  })
+
+  /**
    * Move and zoom the canvas so the family in focus is whole on screen, however
    * far out that takes it (see ./framing).
    *
@@ -934,8 +995,6 @@ function FlowCanvas(ft: FlowCanvasProps) {
     setFamilyFollowsResize(true)
     setAnnouncement(switchedInWords(graph, familyViewOf(graph, focus, next), which, next[which]))
   }
-
-  const { addExistingChild } = ft
 
   /**
    * Somebody was pointed at — a search result, a row in the sheet's list, a box
@@ -1414,7 +1473,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
         </div>
       )}
 
-      <div className="ft-canvas" ref={canvasRef}>
+      <div className="ft-canvas" ref={canvasRef} onFocus={revealFocus}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -1468,14 +1527,24 @@ function FlowCanvas(ft: FlowCanvasProps) {
         // its Enter, Space and Escape on a focused box — which only ever
         // changed its own idea of who is selected, never the Tree's — its pan
         // to a box that Tab lands on, and the description it reads out, which
-        // is of the nudge. A box is still a tab stop.
+        // is of the nudge.
+        //
+        // So the keyboard is the canvas's own. React Flow's wrapper round a
+        // node is no tab stop: the face of each person's box is a button
+        // (PersonNode), which Tab reaches and Enter or Space presses into the
+        // same click a pointer makes, and revealFocus brings it into
+        // view. A line between two people is no tab stop either, and is
+        // silent: it was read out by its internal ids, "Edge from gus to
+        // j:union:u-gg", and who a person is related to is the entry's to say.
         disableKeyboardA11y
+        nodesFocusable={false}
+        edgesFocusable={false}
         nodesDraggable={canEditPeople}
         defaultViewport={state.viewport ?? { x: 60, y: 40, zoom: 1 }}
         minZoom={minZoom}
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
-        defaultEdgeOptions={{ style: { stroke: '#2b2b2b', strokeWidth: 2 } }}
+        defaultEdgeOptions={EDGE_DEFAULTS}
       >
         {/* + and − are a wide screen's. On a phone two fingers zoom, and the
             room the buttons took is the canvas's. */}

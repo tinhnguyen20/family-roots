@@ -32,7 +32,10 @@ test.describe('parents', () => {
   test('a second parent can be someone already on the canvas', async ({ page }) => {
     await select(page, 'Dan')
     await lead(page).click()
-    await whichParent(page).selectOption({ label: 'Bob' })
+    // Found by typing, not by scrolling a list of everyone in the tree.
+    await whichParent(page).fill('bo')
+    await page.locator('[data-pick-result="bob"]').click()
+    await expect(whichParent(page)).toHaveValue('Bob')
     await page.getByText('Add', { exact: true }).click()
 
     await expect(actions(page)).toHaveText('addParent bob')

@@ -10,8 +10,8 @@ separate from the dev stack in the repo root.
 
 1. **Tunnel** (once, outside the repo; the credentials are a secret):
    ```bash
-   cloudflared tunnel create family-roots            # prints the id, writes ~/.cloudflared/<id>.json
-   cloudflared tunnel route dns family-roots family.example.com
+   cloudflared tunnel create rootedbranches           # prints the id, writes ~/.cloudflared/<id>.json
+   cloudflared tunnel route dns rootedbranches family.example.com
    ```
 2. **Config:** copy `.env.example` anywhere (e.g. `~/family-roots.env`), `chmod 600` it, fill it in, and `export ENV=~/family-roots.env`. Every command below reads it via `--env-file`.
    `openssl rand -hex 24` for `POSTGRES_PASSWORD`, `openssl rand -base64 48`

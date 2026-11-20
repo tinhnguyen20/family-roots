@@ -17,6 +17,7 @@
   --ft-ink-faint: #74746d;
   --ft-gold: #f2c14e;
   --ft-gold-deep: #c9a227;
+  --ft-gold-ink: #5a4d18;
   --ft-danger: #a23b3b;
   --ft-press: 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1600,13 +1601,37 @@ button.ft-link-button {
   border: 2px solid #2b2b2b;
   border-radius: 11px 9px 12px 8px / 8px 12px 9px 11px;
   box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.1);
+  cursor: grab;
+  user-select: none;
+}
+
+/* The face of the box: a button, so the keyboard can reach and open the
+   person, wearing nothing a button brings with it. It fills the box and lays
+   the portrait and the name out as the box always has. */
+.ft-node-face {
   display: flex;
   align-items: center;
   /* Tight on purpose: every pixel here is a pixel the name is not shrunk by. */
   gap: 6px;
+  width: 100%;
+  height: 100%;
   padding: 0 8px;
-  cursor: grab;
-  user-select: none;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: inherit;
+}
+
+/* Where the keyboard is, on the canvas: the dashed ring every focus wears,
+   drawn in gold ink rather than gold so it holds 3:1 against the paper
+   (8:1, where gold-deep is 2.3:1). It stands inside the selection's ring,
+   which is 6px out, so a person both focused and selected wears both. */
+.ft-root .ft-node-face:focus-visible {
+  outline-color: var(--ft-gold-ink);
 }
 
 /* Outside what the canvas is lighting up. Faded rather than
@@ -2678,6 +2703,12 @@ button.ft-link-button {
    entry's, a person box's, a row's — holds the hatched initial until the photo
    has arrived, then the photo, cropped to fill the same box. The photo lies
    inside the box's own outline, so the box is the same size with or without. */
+/* A span (it sits inside buttons) laid out as the box it is. Weightless, so
+   each slot's own display, flex for the initial, still wins. */
+:where(.ft-portrait) {
+  display: block;
+}
+
 .ft-portrait {
   position: relative;
   overflow: hidden;
@@ -3554,6 +3585,47 @@ button.ft-link-button {
   flex: 0 1 auto;
 }
 
+/* The search a relative is chosen by (PersonPicker). It takes a line of its
+   own, so the list can open under it the width of the entry and push the
+   buttons down rather than float: the entry scrolls in a sidebar and in a
+   sheet, and a floating list there is one that gets cut off. */
+.ft-picker {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ft-picker-field {
+  box-shadow: none;
+  border-radius: 8px;
+}
+
+.ft-picker-input {
+  font-size: 16px;
+  padding: 7px 0;
+}
+
+/* Typed placeholder, handwritten answer: the empty box reads as a question,
+   a chosen name as what the family wrote. */
+.ft-picker-input::placeholder {
+  font-family: var(--ft-mono);
+  font-size: 12px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-picker-field--chosen .ft-search-glyph {
+  color: #c9a227;
+}
+
+/* In the entry's flow, not over the canvas: a fixed height, since a percentage
+   of a parent that grows with it means nothing. */
+.ft-picker-results {
+  max-height: 300px;
+  box-shadow: 2px 2px 0 rgba(43, 43, 43, 0.1);
+}
+
 .ft-entry-edit .ft-kin-sub {
   flex: 1 1 160px;
 }
@@ -3614,6 +3686,7 @@ button.ft-link-button {
 
   .ft-blank--mono,
   .ft-entry-notes,
+  .ft-picker-input,
   .ft-entry-who,
   .ft-kin-kind {
     font-size: 16px;

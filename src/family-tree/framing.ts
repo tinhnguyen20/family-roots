@@ -62,6 +62,27 @@ const NATURAL = 1
 const zoomFor = (box: FamilyBox, room: Room) =>
   Math.min(NATURAL, room.width / Math.max(box.width, 1), room.height / Math.max(box.height, 1))
 
+/**
+ * Whether a box stands whole on the canvas and under nothing floating over it.
+ * The box is in screen pixels from the canvas's top-left corner, as the DOM
+ * measures it.
+ *
+ * Asked when the keyboard lands on a person: a box Tab reaches off the edge of
+ * the canvas, or under the search line, the bar or the zoom controls, is a
+ * focus nobody can see.
+ */
+export function standsInView(
+  box: { left: number; top: number; right: number; bottom: number },
+  canvas: { width: number; height: number },
+  covered: Covered,
+): boolean {
+  if (box.left < 0 || box.right > canvas.width) return false
+  if (box.top < covered.top || box.bottom > canvas.height - covered.bottom) return false
+  const corner = covered.corner
+  if (corner && box.right > canvas.width - corner.width && box.bottom > canvas.height - corner.height) return false
+  return true
+}
+
 export function viewportShowing(
   box: FamilyBox,
   canvas: { width: number; height: number },

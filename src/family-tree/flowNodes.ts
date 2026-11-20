@@ -8,6 +8,16 @@ import { JUNCTION_SIZE, NODE_H, NODE_W, type PersonNode as PersonNodeData } from
 import type { JunctionFlowData } from './UnionJunctionNode'
 
 export type PersonFlowNode = Node<PersonNodeFlowData, 'person'>
+
+/**
+ * What React Flow's own wrapper round every node says to a screen reader:
+ * nothing. It calls each one a "node", which means nothing to a family, and
+ * says it on a plain div the canvas never lets the keyboard reach (see
+ * nodesFocusable in the Editor). The person's box is a button inside, with a
+ * name of its own; the marker between a couple is an image with its own.
+ * One object for every node, so a sync never sees it change.
+ */
+const QUIET_WRAPPER: Node['domAttributes'] = { 'aria-roledescription': undefined }
 export type JunctionFlowNode = Node<JunctionFlowData, 'junction'>
 
 /**
@@ -98,6 +108,7 @@ export function toFlowNode(
     // decides for everyone else — true here would let a viewer drag.
     draggable: view.drawnUp?.has(person.id) ? false : undefined,
     hidden: view.hidden?.has(person.id) ?? false,
+    domAttributes: QUIET_WRAPPER,
     data: {
       node: person,
       selected,
@@ -194,6 +205,7 @@ export function toJunctionNodes(
       deletable: false,
       focusable: false,
       connectable: false,
+      domAttributes: QUIET_WRAPPER,
       // A marker is positioned between two people rather than laid out around them,
       // so it can land on top of a third. Inline, because React Flow writes
       // pointer-events onto the node wrapper itself and a stylesheet cannot reach it.

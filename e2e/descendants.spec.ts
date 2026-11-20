@@ -32,4 +32,19 @@ test.describe('children', () => {
     await expect(actions(page)).toHaveText('addChild u-tyler')
     await expect(otherParent(page)).toHaveCount(0)
   })
+
+  test('a child can be someone already on the canvas, found by name', async ({ page }) => {
+    // Dan has Ann as his only recorded parent; Bob says Dan is his too.
+    await select(page, 'Bob')
+    await lead(page).click()
+    const who = page.getByLabel('Who the child is')
+    await who.fill('dan')
+    await who.press('Enter')
+    // Only Bob's own parentage is recorded, so the couple is not asked.
+    await expect(otherParent(page)).toHaveCount(0)
+    await who.press('Enter')
+
+    await expect(actions(page)).toHaveText('addExistingChild dan')
+    await expect(who).toHaveCount(0)
+  })
 })
