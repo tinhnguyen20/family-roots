@@ -12,6 +12,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   MONTH_NAMES,
+  boxLabel,
   boxYears,
   dateInWords,
   daysInMonth,
@@ -344,4 +345,22 @@ test('months are named in English, January first', () => {
   assert.equal(MONTH_NAMES.length, 12)
   assert.equal(MONTH_NAMES[0], 'January')
   assert.equal(MONTH_NAMES[10], 'November')
+})
+
+test('a box is named the way it reads, its years said as born and died', () => {
+  assert.equal(boxLabel({ name: 'Gus Nguyen', birth: '1952-03-14', death: '2011-03-03' }), 'Gus Nguyen, born 1952, died 2011')
+  assert.equal(boxLabel({ name: 'Gus Nguyen', birth: '1952-03', death: '' }), 'Gus Nguyen, born 1952')
+  assert.equal(boxLabel({ name: 'Gus Nguyen', birth: '', death: '' }), 'Gus Nguyen')
+})
+
+test("a box's name says a year of death the box itself has no room for", () => {
+  assert.equal(boxLabel({ name: 'Greta', birth: '--03-14', death: '2011' }), 'Greta, died 2011')
+})
+
+test('a box says a legacy date as it was written', () => {
+  assert.equal(boxLabel({ name: 'Greta', birth: 'circa 1930', death: '' }), 'Greta, born circa 1930')
+})
+
+test('a box for someone with no name is still named', () => {
+  assert.equal(boxLabel({ name: '  ', birth: '1952', death: '' }), 'Someone unnamed, born 1952')
 })

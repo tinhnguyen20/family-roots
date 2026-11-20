@@ -1,5 +1,8 @@
 import type { KeyboardEvent, RefObject } from 'react'
-import { PortraitSlot } from './PortraitSlot'
+import { PersonResultRow, type SearchRow } from './PersonResultRow'
+import { stepActive } from './personChoices'
+
+export type { SearchRow }
 
 /**
  * The box you type a name into, and the people it turns out to mean.
@@ -18,22 +21,6 @@ import { PortraitSlot } from './PortraitSlot'
  * It reads names and changes nothing, so a viewer gets it in full: finding
  * someone is a way of looking at a tree, not an edit to it.
  */
-
-export interface SearchRow {
-  id: string
-  /** The name as the family wrote it. */
-  name: string
-  /** Where to mark the name, or null when there is nothing honest to mark. */
-  match: readonly [number, number] | null
-  /** The nickname the query matched, when it did not match `name` itself. */
-  matchedNickname: string | null
-  /** The line underneath: what they are to whoever is open, and when they lived. */
-  detail: string
-  /** True when the row is here by edit distance rather than by spelling. */
-  approximate: boolean
-  /** Their photo field, raw: the row's portrait slot decides whether it is a photo. */
-  photoUrl: string
-}
 
 export interface SearchPanelProps {
   /** The tree being viewed, which a photo must belong to for a row to show it. */
@@ -103,9 +90,7 @@ export function SearchPanel({
       // Without this the caret jumps to one end of the query on every press.
       event.preventDefault()
       if (rows.length === 0) return
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      const from = activeIndex < 0 ? (step === 1 ? -1 : 0) : activeIndex
-      onActiveIndexChange((from + step + rows.length) % rows.length)
+      onActiveIndexChange(stepActive(activeIndex, rows.length, event.key === 'ArrowDown' ? 1 : -1))
       return
     }
     if (event.key === 'Enter') {
@@ -183,40 +168,16 @@ export function SearchPanel({
             </div>
           )}
           {rows.map((row, index) => (
-            <div
+            <PersonResultRow
               key={row.id}
-              id={`ft-search-row-${row.id}`}
-              className={`ft-search-row${index === activeIndex ? ' ft-search-row--active' : ''}`}
-              data-search-result={row.id}
-              role="option"
-              aria-selected={index === activeIndex}
-              onMouseEnter={() => onActiveIndexChange(index)}
-              // Blur fires before click, and a blurred box closes this list out
-              // from under the pointer. Refusing the focus change is what lets a
-              // click land at all.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onPick(row.id)}
-            >
-              <PortraitSlot
-                className="ft-member-portrait"
-                photoUrl={row.photoUrl}
-                treeId={treeId}
-                name={row.name}
-                initial={false}
-              />
-              <div className="ft-search-lines">
-                <span className="ft-search-name">{marked(row)}</span>
-                {row.matchedNickname && (
-                  <span className="ft-search-alias">also known as "{row.matchedNickname}"</span>
-                )}
-                {row.detail && <span className="ft-search-detail">{row.detail}</span>}
-              </div>
-              {row.approximate && (
-                <span className="ft-search-approx" title="close match">
-                  ≈
-                </span>
-              )}
-            </div>
+              row={row}
+              treeId={treeId}
+              domId={`ft-search-row-${row.id}`}
+              active={index === activeIndex}
+              marker="data-search-result"
+              onHover={() => onActiveIndexChange(index)}
+              onPick={() => onPick(row.id)}
+            />
           ))}
           {total > rows.length && (
             <div className="ft-search-more">{total - rows.length} more · keep typing</div>
@@ -224,18 +185,5 @@ export function SearchPanel({
         </div>
       )}
     </div>
-  )
-}
-
-/** The name, with the part the query found marked in it. */
-function marked(row: SearchRow) {
-  if (!row.match) return row.name
-  const [from, to] = row.match
-  return (
-    <>
-      {row.name.slice(0, from)}
-      <span className="ft-search-hit">{row.name.slice(from, to)}</span>
-      {row.name.slice(to)}
-    </>
   )
 }

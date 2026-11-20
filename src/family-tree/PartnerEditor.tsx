@@ -1,5 +1,7 @@
 import { Fragment, useState } from 'react'
 import { ClauseDone, ClauseLead, PersonLink, PersonPill, type ClauseState } from './Clause'
+import { PersonPicker } from './PersonPicker'
+import type { PersonChoices } from './personChoices'
 import { pressable } from './pressable'
 import { DEFAULT_UNION_KIND, UNION_KINDS, UNION_KIND_LIST, type UnionKind } from './relations'
 
@@ -11,15 +13,10 @@ export interface PartnerRow {
   kind: UnionKind
 }
 
-/** Someone already on the canvas who could become a partner. */
-export interface Candidate {
-  id: string
-  name: string
-}
-
 export interface PartnerEditorProps {
   rows: PartnerRow[]
-  candidates: Candidate[]
+  /** Everyone already on the canvas who could become a partner. */
+  candidates: PersonChoices
   /** A reader sees who this person is with, and changes none of it. */
   readOnly: boolean
   onSetKind: (unionId: string, kind: UnionKind) => void
@@ -80,21 +77,21 @@ export function PartnerEditor({
   onRemove,
   onSelect,
 }: PartnerEditorProps & ClauseState) {
-  const [partnerId, setPartnerId] = useState('')
+  const [partnerId, setPartnerId] = useState<string | null>(null)
   const [kind, setKind] = useState<UnionKind>(DEFAULT_UNION_KIND)
 
   const close = () => {
-    setPartnerId('')
+    setPartnerId(null)
     setKind(DEFAULT_UNION_KIND)
     onOpenChange(false)
   }
 
   // As in ParentsEditor: what the picker shows is what Add submits, even after
   // a collaborator takes the chosen person out from under it.
-  const chosen = candidates.some((candidate) => candidate.id === partnerId) ? partnerId : ''
+  const chosen = candidates.people.some((candidate) => candidate.id === partnerId) ? partnerId : null
 
   const submit = () => {
-    onAdd(chosen || null, kind)
+    onAdd(chosen, kind)
     close()
   }
 
@@ -153,19 +150,13 @@ export function PartnerEditor({
 
       {open && (
         <div className={`ft-entry-edit${rows.length > 0 ? ' ft-entry-edit--after-rows' : ''}`}>
-          <select
-            className="ft-input ft-input--mono ft-entry-who"
+          <PersonPicker
+            choices={candidates}
             value={chosen}
-            aria-label="Who the partnership is with"
-            onChange={(e) => setPartnerId(e.target.value)}
-          >
-            <option value="">＋ a new person</option>
-            {candidates.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.name}
-              </option>
-            ))}
-          </select>
+            onChange={setPartnerId}
+            onSubmit={submit}
+            label="Who the partnership is with"
+          />
           <KindSelect value={kind} label="Kind of partnership" onChange={setKind} />
           <div className="ft-kin-btn ft-kin-btn--accent" {...pressable(submit)}>
             Add

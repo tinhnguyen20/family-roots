@@ -1,5 +1,7 @@
 import { Fragment, useState } from 'react'
 import { ClauseDone, ClauseLead, PersonLink, PersonPill, type ClauseState } from './Clause'
+import { PersonPicker } from './PersonPicker'
+import type { PersonChoices } from './personChoices'
 import { separatorAfter } from './personEntry'
 import { pressable } from './pressable'
 import { MAX_RECORDED_PARENTS } from './relations'
@@ -10,18 +12,10 @@ export interface ParentRow {
   name: string
 }
 
-/** Someone already on the canvas who could be recorded as a parent. */
-export interface ParentCandidate {
-  id: string
-  name: string
-}
-
-/** The value the picker uses for "a new person"; no person id is empty. */
-const NEW_PERSON = ''
-
 export interface ParentsEditorProps {
   rows: ParentRow[]
-  candidates: ParentCandidate[]
+  /** Everyone already on the canvas who could be recorded as a parent. */
+  candidates: PersonChoices
   /** A reader still walks the tree from here; they just cannot change it. */
   readOnly: boolean
   /** A null parent means "and add a new person to be them". */
@@ -58,21 +52,21 @@ export function ParentsEditor({
   onRemove,
   onSelect,
 }: ParentsEditorProps & ClauseState) {
-  const [parentId, setParentId] = useState<string>(NEW_PERSON)
+  const [parentId, setParentId] = useState<string | null>(null)
 
   const close = () => {
-    setParentId(NEW_PERSON)
+    setParentId(null)
     onOpenChange(false)
   }
 
   // What the picker shows is what Add submits. A candidate can go while the
   // clause is open — a collaborator records them as a parent, or removes them —
-  // and the select falls back to its first option when its value is gone, so
-  // reading the id back off state would submit someone the list no longer offers.
-  const chosen = candidates.some((candidate) => candidate.id === parentId) ? parentId : NEW_PERSON
+  // and the picker goes back to "a new person" when its choice is gone, so
+  // reading the id back off state would submit someone it no longer shows.
+  const chosen = candidates.people.some((candidate) => candidate.id === parentId) ? parentId : null
 
   const submit = () => {
-    onAdd(chosen || null)
+    onAdd(chosen)
     close()
   }
 
@@ -122,19 +116,13 @@ export function ParentsEditor({
             <div className="ft-kin-sub">two recorded parents is the most anyone can have</div>
           ) : (
             <>
-              <select
-                className="ft-input ft-input--mono ft-entry-who"
+              <PersonPicker
+                choices={candidates}
                 value={chosen}
-                aria-label="Who the parent is"
-                onChange={(e) => setParentId(e.target.value)}
-              >
-                <option value={NEW_PERSON}>＋ a new person</option>
-                {candidates.map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>
-                    {candidate.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setParentId}
+                onSubmit={submit}
+                label="Who the parent is"
+              />
               <div className="ft-kin-btn ft-kin-btn--accent" {...pressable(submit)}>
                 Add
               </div>

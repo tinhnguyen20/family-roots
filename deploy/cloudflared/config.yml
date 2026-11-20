@@ -2,7 +2,7 @@
 # which name reaches this tunnel, so the domain is written down in one place
 # (CLIENT_ORIGIN), not two. Service names are compose service names, and
 # WebSockets pass through untouched.
-tunnel: family-roots
+tunnel: rootedbranches
 credentials-file: /etc/cloudflared/credentials.json
 ingress:
   - path: ^/(api|yjs)(/|$)

@@ -259,6 +259,22 @@ export function boxYears(person: { birth: string; death: string }): string {
 }
 
 /**
+ * What a person's box is called to a screen reader, and to anyone who speaks
+ * to the page: the name, then the years the box shows, said as born and died
+ * rather than as a dash a voice reads out as "minus". A year of death is said
+ * even when the box shows none for want of a year of birth: the box is short
+ * of room, the voice is not.
+ */
+export function boxLabel(person: { name: string; birth: string; death: string }): string {
+  const parts = [person.name.trim() || 'Someone unnamed']
+  const born = yearText(person.birth)
+  const died = yearText(person.death)
+  if (born) parts.push(`born ${born}`)
+  if (died) parts.push(`died ${died}`)
+  return parts.join(', ')
+}
+
+/**
  * The years beside a name in a list, such as search answers: "1952–2011",
  * "1952–", "–2011", or nothing when neither date has a year. A death recorded
  * with no birth is shown rather than dropped: a tree that knows only when

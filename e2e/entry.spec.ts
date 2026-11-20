@@ -107,4 +107,29 @@ test.describe('the panel follows the selection', () => {
     await select(page, 'Dan')
     expect(Math.abs((await bystander()) - settled)).toBeLessThan(1.5)
   })
+
+  test('the keyboard reaches each person on the canvas by name, and Enter or Space opens them', async ({ page }) => {
+    const name = blank(page, 'name')
+    const person = (who: string) => page.getByRole('button', { name: `${who}, born 1900`, exact: true })
+
+    /** Tab, as a keyboard would, until `who` has the focus: no line or marker is a stop on the way. */
+    async function tabTo(who: string) {
+      for (let stops = 0; stops < 20; stops++) {
+        if (await person(who).evaluate((el) => el === document.activeElement)) return
+        await page.keyboard.press('Tab')
+      }
+      throw new Error(`Tab never reached ${who}`)
+    }
+
+    await tabTo('Ann')
+    await page.keyboard.press('Enter')
+    await expect(name).toHaveValue(/Ann/)
+    await expect(person('Ann')).toHaveAttribute('aria-current', 'true')
+
+    await tabTo('Cara')
+    await page.keyboard.press(' ')
+    await expect(name).toHaveValue(/Cara/)
+    await expect(person('Cara')).toHaveAttribute('aria-current', 'true')
+    await expect(person('Ann')).not.toHaveAttribute('aria-current')
+  })
 })

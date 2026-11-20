@@ -9,7 +9,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { viewportShowing, type Covered } from './framing'
+import { standsInView, viewportShowing, type Covered } from './framing'
 import type { FamilyBox } from './families'
 import type { Viewport } from './types'
 
@@ -113,4 +113,31 @@ test('a canvas with no room left still answers with a zoom above zero', () => {
 
   assert.ok(viewport.zoom > 0)
   assert.ok(Number.isFinite(viewport.x) && Number.isFinite(viewport.y))
+})
+
+/** A person's box, in screen pixels from the canvas's top-left corner. */
+const boxAt = (left: number, top: number) => ({ left, top, right: left + 140, bottom: top + 58 })
+
+test('a box wholly on an uncovered canvas is in view', () => {
+  assert.equal(standsInView(boxAt(100, 100), PHONE, NOTHING), true)
+})
+
+test('a box cut by any edge of the canvas is not in view', () => {
+  assert.equal(standsInView(boxAt(-20, 100), PHONE, NOTHING), false)
+  assert.equal(standsInView(boxAt(100, -20), PHONE, NOTHING), false)
+  assert.equal(standsInView(boxAt(300, 100), PHONE, NOTHING), false)
+  assert.equal(standsInView(boxAt(100, 460), PHONE, NOTHING), false)
+})
+
+test('a box under the search line or the bar along the bottom is not in view', () => {
+  assert.equal(standsInView(boxAt(100, 40), PHONE, CHROME), false)
+  assert.equal(standsInView(boxAt(100, 350), PHONE, CHROME), false)
+  assert.equal(standsInView(boxAt(100, 200), PHONE, CHROME), true)
+})
+
+test('a box under the zoom controls is not in view, and one beside them is', () => {
+  // The controls take the right 46px from 175px above the bottom edge.
+  assert.equal(standsInView(boxAt(230, 300), PHONE, CHROME), false)
+  assert.equal(standsInView(boxAt(200, 300), PHONE, CHROME), true)
+  assert.equal(standsInView(boxAt(230, 200), PHONE, CHROME), true)
 })

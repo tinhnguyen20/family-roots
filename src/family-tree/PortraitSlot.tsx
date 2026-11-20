@@ -69,7 +69,9 @@ export function Portrait({
   const shown = src !== null && decoded === src
 
   return (
-    <div className={`${className} ft-portrait${shown ? ' ft-portrait--photo' : ''}`} data-portrait={shown ? 'photo' : 'initial'}>
+    // A span, not a div: it sits inside buttons (a box on the canvas, a row of
+    // search answers), which may hold only phrasing content.
+    <span className={`${className} ft-portrait${shown ? ' ft-portrait--photo' : ''}`} data-portrait={shown ? 'photo' : 'initial'}>
       {!shown && initial && initialOf(name)}
       {src !== null && (
         <img
@@ -81,7 +83,7 @@ export function Portrait({
           onLoad={() => setDecoded(src)}
         />
       )}
-    </div>
+    </span>
   )
 }
 

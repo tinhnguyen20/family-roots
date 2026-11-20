@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { describeOption, type ChoiceOption, type PickedRelative } from './candidacy'
 import { fittedFontSize } from './fitText'
-import { boxYears } from './personDates'
+import { boxLabel, boxYears } from './personDates'
 import { nameLines } from './personName'
 import { Portrait } from './PortraitSlot'
 import { pressable } from './pressable'
@@ -180,26 +180,35 @@ export function PersonNode({ data }: NodeProps & { data: PersonNodeFlowData }) {
       <Handle type="target" position={Position.Right} id="right" className="ft-handle" />
 
       {selected && <div className="ft-node-selected-ring" />}
-      {/* Display only: a press on the photo is a press on the person. */}
-      <Portrait className="ft-node-portrait" src={photo} name={node.name} />
-      <div className="ft-node-text">
-        {/* Two lines, so a full name fits where one line would have trailed off
-            into an ellipsis. The title carries the whole thing for the rare name
-            too long for even that. */}
-        <div className="ft-node-name" title={node.name}>
-          {first && (
-            <span ref={firstRef} className="ft-node-name-first">
-              {first}
-            </span>
-          )}
-          {last && (
-            <span ref={lastRef} className="ft-node-name-last">
-              {last}
-            </span>
-          )}
-        </div>
-        <span className="ft-node-dates">{boxYears(node)}</span>
-      </div>
+      {/* The face of the box is a real button, so Tab reaches the person and
+          Enter or Space opens them. It has no handler of its own: its click,
+          from a press or a key, bubbles to React Flow's node, the one path a
+          click on the person has always taken. Its label is what a screen
+          reader says in place of the initial, the two name lines and the
+          bare years. The chips are its siblings, never inside it, since
+          nothing in a button can be pressed on its own. */}
+      <button type="button" className="ft-node-face" aria-label={boxLabel(node)} aria-current={selected || undefined}>
+        {/* Display only: a press on the photo is a press on the person. */}
+        <Portrait className="ft-node-portrait" src={photo} name={node.name} />
+        <span className="ft-node-text">
+          {/* Two lines, so a full name fits where one line would have trailed off
+              into an ellipsis. The title carries the whole thing for the rare name
+              too long for even that. */}
+          <span className="ft-node-name" title={node.name}>
+            {first && (
+              <span ref={firstRef} className="ft-node-name-first">
+                {first}
+              </span>
+            )}
+            {last && (
+              <span ref={lastRef} className="ft-node-name-last">
+                {last}
+              </span>
+            )}
+          </span>
+          <span className="ft-node-dates">{boxYears(node)}</span>
+        </span>
+      </button>
       {showChips && (
         <>
           {/* ＋ parent and ＋ child ask a question before they add anyone: once
