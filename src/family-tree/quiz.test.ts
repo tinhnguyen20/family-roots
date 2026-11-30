@@ -283,24 +283,66 @@ test('"Not me" turns page 1 back into the question, and a new answer moves on wi
   ])
 })
 
-const ending = ({ step }: Quiz) => (step.kind === 'end' ? { personId: step.personId, openEntry: step.openEntry } : null)
+const ending = ({ step }: Quiz) =>
+  step.kind === 'end' ? { personId: step.personId, openEntry: step.openEntry, unmark: step.unmark } : null
+
+/** The tree as it opens today: nobody framed, and the member's mark left as it is. */
+const NOBODY = { personId: null, openEntry: false, unmark: false }
+/** Framed on this person with their entry open, and the member's mark left as it is. */
+const framed = (personId: string) => ({ personId, openEntry: true, unmark: false })
 
 test('"I\'m not in the tree yet" ends the quiz with nobody to frame', () => {
-  assert.deepEqual(ending(walk(setting(), { kind: 'notInTree' })), { personId: null, openEntry: false })
+  assert.deepEqual(ending(walk(setting(), { kind: 'notInTree' })), NOBODY)
 })
 
 const SKIP: Answer = { kind: 'skip' }
 
 test('Skip on page 1 ends the quiz for someone not marked, and goes on for someone who is', () => {
-  assert.deepEqual(ending(walk(setting(), SKIP)), { personId: null, openEntry: false })
-  const disowned = walk(setting({ mine: 'kim' }), { kind: 'notMe' }, SKIP)
-  assert.deepEqual(ending(disowned), { personId: null, openEntry: false })
+  assert.deepEqual(ending(walk(setting(), SKIP)), NOBODY)
   assert.deepEqual(route(setting({ mine: 'kim' }), SKIP), ['name', 'parents'])
 })
 
+// The owner's decision of 2026-11-30: "Not me" says the mark is wrong, so a
+// member who then leaves without saying who they are has it taken back.
+const NOT_ME: Answer = { kind: 'notMe' }
+const DISOWNED = { personId: null, openEntry: false, unmark: true }
+
+test('"Not me" and then nobody chosen takes the mark back, however the quiz is left', () => {
+  const s = setting({ mine: 'kim' })
+
+  assert.deepEqual(ending(walk(s, NOT_ME, { kind: 'notInTree' })), DISOWNED)
+  assert.deepEqual(ending(walk(s, NOT_ME, SKIP)), DISOWNED)
+  assert.deepEqual(ending(walk(s, NOT_ME, { kind: 'skipToTree' })), DISOWNED)
+  // Someone found taken on the way is not someone chosen.
+  assert.deepEqual(ending(walk(s, NOT_ME, { kind: 'taken', personId: 'an' }, SKIP)), DISOWNED)
+  // A viewer's mark is theirs to take back too.
+  assert.deepEqual(ending(walk(setting({ mine: 'kim', role: 'viewer' }), NOT_ME, SKIP)), DISOWNED)
+})
+
+test('"Not me" and then somebody chosen moves the mark instead, so nothing is taken back', () => {
+  const s = setting({ mine: 'kim' })
+
+  assert.deepEqual(ending(walk(s, NOT_ME, me('minh'), YES, YES, YES)), framed('minh'))
+  assert.deepEqual(ending(walk(s, NOT_ME, me('minh'), { kind: 'skipToTree' })), framed('minh'))
+  // Back to page 1 after choosing, and away again from there: the choice stands.
+  assert.deepEqual(ending(walk(s, NOT_ME, me('minh'), { kind: 'back' }, SKIP, { kind: 'skipToTree' })), framed('minh'))
+})
+
+test('a mark is only taken back while it is still on the person disowned', () => {
+  const s = setting({ mine: 'kim' })
+  const disowning = walk(s, NOT_ME)
+
+  // Moved to An elsewhere (another window) while page 1 was open.
+  const moved = setting({ mine: 'an' })
+  assert.deepEqual(ending(answer(disowning, moved, SKIP).quiz), NOBODY)
+  // Kim removed from the tree, which clears the mark with her.
+  const removed = setting({ graph: without('kim') })
+  assert.deepEqual(ending(answer(disowning, removed, { kind: 'notInTree' }).quiz), NOBODY)
+})
+
 test('the quiz ends framed on the member it was told about, with their entry open', () => {
-  assert.deepEqual(ending(walk(setting(), me('minh'), YES, YES, YES)), { personId: 'minh', openEntry: true })
-  assert.deepEqual(ending(walk(setting({ role: 'viewer' }), me('kim'))), { personId: 'kim', openEntry: true })
+  assert.deepEqual(ending(walk(setting(), me('minh'), YES, YES, YES)), framed('minh'))
+  assert.deepEqual(ending(walk(setting({ role: 'viewer' }), me('kim'))), framed('kim'))
 })
 
 // ── Page 2: parents and grandparents ─────────────────────────────
@@ -326,8 +368,8 @@ const NOT_QUITE: Answer = { kind: 'notQuite' }
 test('"Not quite" skips the grandparents, and the quiz ends with the member\'s entry open', () => {
   assert.deepEqual(route(setting(), me('kim'), NOT_QUITE, NONE_OF_THEM), ['name', 'parents', 'cousins', 'end'])
   assert.deepEqual(route(setting(), me('minh'), NOT_QUITE, SKIP), ['name', 'parents', 'children', 'end'])
-  assert.deepEqual(ending(walk(setting(), me('kim'), NOT_QUITE, NONE_OF_THEM)), { personId: 'kim', openEntry: true })
-  assert.deepEqual(ending(walk(setting(), me('bao2'), NOT_QUITE)), { personId: 'bao2', openEntry: true })
+  assert.deepEqual(ending(walk(setting(), me('kim'), NOT_QUITE, NONE_OF_THEM)), framed('kim'))
+  assert.deepEqual(ending(walk(setting(), me('bao2'), NOT_QUITE)), framed('bao2'))
 })
 
 const grandparentsOf = (personId: string) => {
@@ -410,7 +452,7 @@ test('a cousin pressed twice is not chosen, and "None of them" or nobody chosen 
 test('"Skip to the tree" on a cousin skips the rest and ends framed on the member', () => {
   const s = setting()
   const quiz = answer(choosing(s, 'bao', 'nam'), s, YES).quiz
-  assert.deepEqual(ending(answer(quiz, s, { kind: 'skipToTree' }).quiz), { personId: 'kim', openEntry: true })
+  assert.deepEqual(ending(answer(quiz, s, { kind: 'skipToTree' }).quiz), framed('kim'))
 })
 
 // ── Date rows ─────────────────────────────────────────────────────
@@ -606,8 +648,8 @@ test("the member's own person removed from the tree ends the quiz with nobody to
   const s = setting()
   const later = setting({ graph: without('kim') })
 
-  assert.deepEqual(ending(settle(grandparentsPage(s), later)), { personId: null, openEntry: false })
-  assert.deepEqual(ending(settle(startQuiz(setting({ mine: 'kim' })), later)), { personId: null, openEntry: false })
+  assert.deepEqual(ending(settle(grandparentsPage(s), later)), NOBODY)
+  assert.deepEqual(ending(settle(startQuiz(setting({ mine: 'kim' })), later)), NOBODY)
 })
 
 test('a graph that changed nothing the quiz shows hands back the very same quiz', () => {

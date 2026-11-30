@@ -27,7 +27,9 @@
  *     cousin                 page 3b: one chosen cousin's date `row`, `place` of
  *                            `of` ("2 of 5").
  *     end                    the quiz is over: `personId` to frame (or null for
- *                            the tree as it opens today), and `openEntry`.
+ *                            the tree as it opens today), `openEntry`, and
+ *                            `unmark`, when the member's mark is to be taken
+ *                            back before the tree opens.
  *                          Every step but the end carries `page` and `pages`
  *                          ("2 of 3") and its `question`.
  *   answer(quiz, setting, answer)   a button pressed: the next quiz, and the
@@ -49,9 +51,16 @@
  * How page 1's buttons map to answers: "That's me" marks through the session
  * first, then `{ kind: 'me' }` on success or `{ kind: 'taken' }` on a 409 (the
  * person then leaves the answers). "That's right" is `me` with `yours.id`.
- * "Not me" turns the page back into the question; it does not take the mark
- * back, and no ending does: the quiz only ever makes a mark, and "This isn't
- * me" in the entry is how one is taken back.
+ * "Not me" turns the page back into the question, and takes nothing back by
+ * itself: the member may yet choose someone, which moves the mark there.
+ *
+ * The one way the quiz takes a mark back (the owner's decision, 2026-11-30):
+ * "Not me", and then the quiz left with nobody chosen ("I'm not in the tree
+ * yet", Skip, "Skip to the tree"). The member has said the mark is wrong, so
+ * the end carries `unmark` and the screen calls the session's `markSelf(null)`
+ * before it ends. Only while the mark is still on the person disowned: one
+ * moved elsewhere meanwhile, or gone with its person, is left alone. Everywhere
+ * else the quiz only ever makes a mark.
  *
  * The judgements that live here and nowhere else:
  *
@@ -209,7 +218,13 @@ export type Step =
   | ({ kind: 'children'; rows: DateRow[] } & OnPage<3>)
   | ({ kind: 'cousins'; groups: CousinGroup[]; chosen: string[] } & OnPage<3>)
   | ({ kind: 'cousin'; row: DateRow; place: number; of: number } & OnPage<3>)
-  | { kind: 'end'; personId: string | null; openEntry: boolean }
+  | {
+      kind: 'end'
+      personId: string | null
+      openEntry: boolean
+      /** Take the member's mark back before the tree opens: "Not me", and nobody chosen after it. */
+      unmark: boolean
+    }
 
 /**
  * The quiz so far: the step on screen, and what it needs to remember to go on
@@ -220,6 +235,8 @@ export interface Quiz {
   readonly step: Step
   /** Who the member has said they are in this quiz, or null. */
   readonly person: string | null
+  /** Whom the member said "Not me" to on page 1, until they say who they are instead. */
+  readonly disowned: string | null
   /** People found marked by another account during the quiz, by a 409 on "That's me". */
   readonly taken: readonly string[]
   /** The cousins chosen on page 3b, as they were shown, for their birthdays one at a time. */
@@ -252,7 +269,7 @@ export interface NameChoices {
 export function startQuiz(setting: QuizSetting): Quiz {
   const mine = setting.marks.mine
   const person = mine !== null && setting.graph.person(mine) ? mine : null
-  return { step: nameStep(person, setting), person, taken: [], cousins: [], trail: [] }
+  return { step: nameStep(person, setting), person, disowned: null, taken: [], cousins: [], trail: [] }
 }
 
 export function answer(asked: Quiz, setting: QuizSetting, given: Answer): Move {
@@ -361,7 +378,7 @@ export function settle(quiz: Quiz, setting: QuizSetting): Quiz {
   const { graph } = setting
   const { step } = quiz
   if (step.kind === 'end') return quiz
-  if (quiz.person !== null && !graph.person(quiz.person)) return end({ ...quiz, person: null })
+  if (quiz.person !== null && !graph.person(quiz.person)) return end({ ...quiz, person: null }, setting)
 
   const here = (id: string) => graph.person(id) !== undefined
   const moveOn = (settled: Quiz) => next(settled, setting, { kind: 'skip' })
@@ -439,20 +456,23 @@ const OFFERED: Record<Step['kind'], readonly Answer['kind'][]> = {
 function next(quiz: Quiz, setting: QuizSetting, given: Answer): Quiz {
   const { step } = quiz
   if (step.kind === 'end') return quiz
-  if (given.kind === 'skipToTree') return end(quiz)
+  if (given.kind === 'skipToTree') return end(quiz, setting)
   if (!OFFERED[step.kind].includes(given.kind)) return quiz
 
   switch (step.kind) {
     case 'name':
       if (given.kind === 'me') {
         if (!setting.graph.person(given.personId)) return quiz
-        return toPage2({ ...quiz, person: given.personId }, setting)
+        return toPage2({ ...quiz, person: given.personId, disowned: null }, setting)
       }
       if (given.kind === 'taken') return { ...quiz, taken: [...quiz.taken, given.personId] }
-      if (given.kind === 'notMe') return { ...quiz, person: null, step: nameStep(null, setting) }
-      if (given.kind === 'notInTree') return end({ ...quiz, person: null })
+      if (given.kind === 'notMe') {
+        const disowned = quiz.person ?? quiz.disowned
+        return { ...quiz, person: null, disowned, step: nameStep(null, setting) }
+      }
+      if (given.kind === 'notInTree') return end({ ...quiz, person: null }, setting)
       // Skip: a member already marked goes on as that person; anyone else is done.
-      return quiz.person === null ? end(quiz) : toPage2(quiz, setting)
+      return quiz.person === null ? end(quiz, setting) : toPage2(quiz, setting)
     case 'parents':
       // "Not quite" changes nothing in the tree and asks nothing more about this family.
       if (given.kind === 'yes') return firstOf(quiz, setting, [{ kind: 'grandparents' }, PAGE_3])
@@ -460,9 +480,9 @@ function next(quiz: Quiz, setting: QuizSetting, given: Answer): Quiz {
     case 'grandparents':
       return firstOf(quiz, setting, [PAGE_3])
     case 'children':
-      return end(quiz)
+      return end(quiz, setting)
     case 'cousins':
-      if (given.kind !== 'yes') return end(quiz)
+      if (given.kind !== 'yes') return end(quiz, setting)
       return firstOf({ ...quiz, cousins: step.chosen }, setting, [{ kind: 'cousin', index: 0 }])
     case 'cousin':
       return firstOf(quiz, setting, [{ kind: 'cousin', index: step.place }])
@@ -471,7 +491,7 @@ function next(quiz: Quiz, setting: QuizSetting, given: Answer): Quiz {
 
 /** Page 2 for someone who has said who they are, if their role lets them change dates at all. */
 function toPage2(quiz: Quiz, setting: QuizSetting): Quiz {
-  if (!can(setting.role, 'editPerson')) return end(quiz)
+  if (!can(setting.role, 'editPerson')) return end(quiz, setting)
   return firstOf(quiz, setting, [{ kind: 'parents' }, PAGE_3])
 }
 
@@ -481,7 +501,7 @@ function firstOf(quiz: Quiz, setting: QuizSetting, stages: Stage[]): Quiz {
     const step = draw(stage, quiz, setting)
     if (step !== null) return { ...quiz, step }
   }
-  return end(quiz)
+  return end(quiz, setting)
 }
 
 /** The step before, drawn again as the tree now has it, passing over any with nobody left. */
@@ -495,8 +515,14 @@ function back(quiz: Quiz, setting: QuizSetting): Quiz {
   return quiz
 }
 
-function end(quiz: Quiz): Quiz {
-  return { ...quiz, step: { kind: 'end', personId: quiz.person, openEntry: quiz.person !== null } }
+/**
+ * The quiz over. With nobody known, a mark the member disowned is taken back,
+ * if it is still where they disowned it.
+ */
+function end(quiz: Quiz, setting: QuizSetting): Quiz {
+  const { person, disowned } = quiz
+  const unmark = person === null && disowned !== null && setting.marks.mine === disowned
+  return { ...quiz, step: { kind: 'end', personId: person, openEntry: person !== null, unmark } }
 }
 
 function stageOf(step: Step): Stage | null {
