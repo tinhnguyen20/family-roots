@@ -31,3 +31,13 @@ Spec sections: "Making the link (client)", "Who is asked what", user stories 1â€
 - `e2e/share-dialog.spec.ts`: one assertion added to an existing test that the choice is there
   and that pressing it changes the link. No new browser test.
 - Full verify list in the README, including the chromium and mobile projects.
+
+## Found while building ticket 01
+
+- `createInvite` and `joinTree` in `treeApi.ts` build new objects from the reply, so both drop
+  `quiz` until it is added. `listInvites` spreads the row, so `quiz` arrives at runtime but is not
+  in the type: use `quiz: i.quiz ?? false`, as `listMembers` does for `person ?? null`.
+- The server's schema is strict: send `quiz` as a real boolean (`"true"` is a 400).
+- `e2e/share-access.spec.ts` stubs the invite POST and GET without `quiz` and ignores the POST
+  body. Any browser check that a link is a quiz link needs that stub to echo it.
+- The join reply carries the flag of the link being used now, not how the member first joined.

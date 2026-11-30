@@ -1,7 +1,7 @@
 ---
 title: "Server: the quiz flag on invites"
 spec: docs/specs/quiz-link.md
-status: open
+status: done
 blocked_by: []
 ---
 
