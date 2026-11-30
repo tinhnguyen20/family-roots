@@ -167,7 +167,7 @@ components:
 
 **Creative North Star: "The Family Notebook"**
 
-This is a notebook that gets passed around a family and added to. Names are written in by hand. Dates, phone numbers and roles are typed. Every box is an inked outline on paper, and there is one highlighter in the pencil case, used for the thing you are meant to do next and the thing you are pointing at. Nothing else on the page is coloured unless it is about to remove something, save the two marks in the Calendar view that the owner asked for.
+This is a notebook that gets passed around a family and added to. Names are written in by hand. Dates, phone numbers and roles are typed. Every box is an inked outline on paper, and there is one highlighter in the pencil case, used for the thing you are meant to do next and the thing you are pointing at. Nothing else on the page is coloured unless it is about to remove something, save the two marks the owner asked for: 🎂 and 🕊️ in the Calendar view, and the 🕊️ a relative presses in the quiz.
 
 The mood is playful and careful at once. Playful shows in the hand: lowercase copy, corners that are never quite even, a pen line that wobbles. Careful shows in what the system refuses to be casual about: a control that deletes is red and says so, a field you may not change is visibly locked, and a person who fades out of view never looks like a person who was removed. The interface is quiet until needed. Boxes are plain and stay out of the way; only the main action and the current selection speak up.
 
@@ -217,7 +217,7 @@ Graphite ink and warm off-white paper, with one highlighter and one red pen.
 
 **The Tinted Small Print Rule.** Secondary text on a coloured ground is tinted from that ground (`gold-ink` on gold, `danger-ink` on the red wash). Paper grey on colour is never used.
 
-**The Two Marks Exception.** 🎂 and 🕊️, which mark a birthday and the day someone died in the Calendar view, are the only emoji in the app, and an exception to the rule that nothing is coloured unless it is the highlighter or about to remove something. The owner asked for them. They are each platform's own emoji, so they look a little different on an iPhone, an Android phone and Windows. Nothing else gets a colour emoji or an icon drawn in colour.
+**The Two Marks Exception.** 🎂 and 🕊️, which mark a birthday and the day someone died in the Calendar view, are the only emoji in the app, and an exception to the rule that nothing is coloured unless it is the highlighter or about to remove something. The owner asked for them. The same 🕊️ is the toggle in the quiz's date row that says someone has died, also at the owner's request, and it is the one place a mark is pressed rather than read; until it is pressed the bird is drawn in grey. They are each platform's own emoji, so they look a little different on an iPhone, an Android phone and Windows. Nothing else gets a colour emoji or an icon drawn in colour.
 
 ## Typography
 
@@ -351,7 +351,7 @@ The details panel, in the sidebar and in the phone sheet. It is a few sentences 
 - **Reader:** someone who may not edit gets the same sentences as plain text: no rules, hints, pickers or ✕, and nothing said about what is not recorded. Names still go to their person. Dates are said in words, as far as they are recorded ("Born March 14, 1952, died 2011.", "Born March 1952.", "Died 2011."), and a date written before the fields as it was written.
 
 ### Remove Dialog
-One of the app's three dialogs (the others are the Crop and the Share Dialog), and every way of removing a person ends at it: the bin in the entry, the bin by the selected box, and the Delete key on a wide screen. A press only asks. It is the dashboard's type-the-name box lifted off the page: the same 2.5px Red Pen frame on Red Wash, the card's uneven corners, and the card's 5px shadow in red, over the page dimmed in ink at 32% and never blurred. It is a real modal (`showModal`): the page behind is inert, Tab stays inside, Escape or a press on the dimmed page cancels, and focus goes back to what opened it.
+One of the app's four dialogs (the others are the Crop, the Share Dialog and the Quiz), and every way of removing a person ends at it: the bin in the entry, the bin by the selected box, and the Delete key on a wide screen. A press only asks. It is the dashboard's type-the-name box lifted off the page: the same 2.5px Red Pen frame on Red Wash, the card's uneven corners, and the card's 5px shadow in red, over the page dimmed in ink at 32% and never blurred. It is a real modal (`showModal`): the page behind is inert, Tab stays inside, Escape or a press on the dimmed page cancels, and focus goes back to what opened it.
 
 - **Title:** the drawn bin and "Remove “Ann”?" in Red Pen handwriting, 23px, 700.
 - **Warning:** handwriting at 18px in Red Ink, large enough to be read rather than skipped. It says the person comes off the tree for everyone who shares it, how many relationships go with them (their parents, partners and children), that the people at the other end stay, and that nothing in the editor brings them back. Their name in it is in Ink.
@@ -382,6 +382,26 @@ What the editor's Share opens: the tree's invite link and only what is needed to
 - **Footer:** under a dashed rule, "Manage tree’s access", a text link to this tree's share screen.
 - **Unconfirmed account:** the sentence, link and buttons give way to the share screen's "confirm your email to invite people". The footer stays.
 - **On a phone:** the same dialog, centred, with every press at least 44px tall.
+
+### Quiz
+What a quiz link asks whoever joins by it, before the tree: who they are, then their family's birthdays, one step at a time and every step skippable. It opens over the canvas the moment the tree's first snapshot is in. On a wide screen it is a card over the tree, so the tree is there to go to: the Share Dialog's frame (Paper, 2.5px ink, the card's uneven corners and 5px shadow, the page dimmed in ink at 32% and never blurred), 480px wide, rising the way the Remove Dialog does. On a phone it is the whole screen, as the Crop is, with no outline, corners or shadow: the question at the top and the answers at the foot, under the thumb. It is a real modal (`showModal`): the page behind is inert and Tab stays inside. Escape does nothing, because a quiz left is not asked again; "Skip to the tree" is the way out. Everything in it starts from the left edge.
+
+- **Top line:** the page as a count, typed like the family bar's position ("2 of 3", mono, 11px, Ink Soft), and at the other end "Skip to the tree", a wavy-underlined word.
+- **Question:** handwriting at 26px, 700 (28px on a phone), the card's headline, and the dialog's name. The keyboard starts on it at every step, so it is what is read first.
+- **People:** a person is their 44px portrait slot, the entry's (hatched, with the initial, until a photo arrives), and their name in handwriting at 21px, as the tree writes it. Groups ("Hana's parents", "Hoa's children") are headed in handwriting at 17px in Ink Soft. On page 1 the member's own person ("You're Kim") also carries the line that tells them apart, typed: "1988– · child of Hoa and Dung".
+- **What's your name?:** the tree's own picker (see Search), a size up, saying "type your name", with each answer's line the same "child of" line. A person someone else has just taken leaves the answers, and one line under the box says so in Red Pen handwriting at 15px.
+- **Cousins:** each one is a toggle (`aria-pressed`) in the quiz choice's manner: a small inked box, the portrait and the name, quiet until chosen, then a ✓ in the box and the Field Locked wash with a 1.5px inset ink outline. Nothing gold. While the chosen are asked about one at a time, "2 of 5" is typed under the question.
+- **Answers:** the step's one gold answer, the full width ("That's me", "That's right", "Yes", "Yes, that's right", "Next"), and the other it offers in white beneath it ("I'm not in the tree yet", "Not me", "Not quite", "None of them"). "That's me" and "Next" take the Locked treatment until there is someone to say it of. Under them "‹ Back", on every page after the first, and "Skip" at the right end, wavy-underlined words in handwriting at 16px. To a finger every press is at least 44px tall.
+
+### Date Row
+One person on the quiz's pages of birthdays: their parents' parents, their children, a cousin. A few lines of the person's entry, laid out for a thumb rather than as a sentence.
+
+- **Layout:** the portrait slot at the left. Beside it, the name on the first line with the 🕊️ at its far end; under the name, "born" in Ink Soft handwriting and the birthday as three blanks, MM / DD / YYYY, the slashes typed in Ink Soft. Rows are 14px apart, and nothing is drawn round them: they are written on the card.
+- **Blanks:** the entry's, typed rather than picked: mono at 16px (18px to a finger) on a 1.5px Ink Soft rule, dashed while empty, Gold Deep where the caret is, with handwritten hints ("MM", "DD", "YYYY") in Ink Faint and the number pad on a phone. Two digits for a month or a day, four for a year, and a year counts once all four are in. A press on a filled blank selects what is in it, so typing replaces it.
+- **Refused:** a date that never happened, one later than today, or a death before the birth is not kept. The blank's rule turns Red Pen and one line under the row says why in Red Pen handwriting at 15px, in the entry's words; leaving the blank puts back what the row holds. The same line in Ink Soft says when a change cleared a day. It takes no room while it has nothing to say.
+- **Written before the fields:** a date entered before dates had fields stands above its empty blanks, "written Tết 1931 before dates had fields", the words in Ink Soft and the old text in Ink and mono, until something is typed in them.
+- **The 🕊️:** a toggle (`aria-pressed`) named "Has died", written with the emoji presentation selector as the Calendar's is. Off, the bird is grey inside a dashed Rule Strong frame, the mark of something not said; pressed, it is in its own colours on the Field Locked wash inside an inked frame, and a "died" line of the same blanks opens under the birthday. Never gold. It is 40 × 34px, and 48 × 44px to a finger. See The Two Marks Exception.
+- **For a screen reader:** each row is a group named by the person, so each "Has died" and each "Year of birth" is about somebody, and the refusal line is announced politely.
 
 ### Hint Note
 A sticky note in the top-right of the canvas: Gold Wash ground, 2px dashed Gold Deep outline, Gold Ink handwriting. With nobody selected it says how to use the canvas. With someone selected it becomes the highlight control: a small mono title and a column of white options, of which the active one is filled gold. While a parent or child is being picked from the people already in the tree it says that instead: whose relative, how to answer (click a person, or search), why the last click recorded nothing, and a cancel. On a phone the same note leads the sheet, with the cancel as a dashed button beside it.
@@ -424,7 +444,7 @@ The other view under the top bar: the birthdays and the anniversaries of deaths 
 - **On a phone:** the same sheet with 16px gutters. Each of Living and Everyone, and the folded heading, takes a press at least 44px tall.
 
 ### Icons
-Icons are Unicode glyphs set in the text itself: ＋ ⌫ ✕ ‹ › ⌕ ↪ ▾ ▴. ‹ and › are the sidebar's toggle and the family arrows; ▾ marks a list that opens, and ▴ one that is open. There is no icon library. The Calendar view's two marks, 🎂 and 🕊️, are the only colour emoji, drawn by each platform in its own way (see The Two Marks Exception).
+Icons are Unicode glyphs set in the text itself: ＋ ⌫ ✕ ‹ › ⌕ ↪ ▾ ▴. ‹ and › are the sidebar's toggle and the family arrows; ▾ marks a list that opens, and ▴ one that is open. There is no icon library. The Calendar view's two marks, 🎂 and 🕊️, and the quiz's 🕊️ toggle are the only colour emoji, drawn by each platform in its own way (see The Two Marks Exception).
 
 One icon is drawn: the bin that removes a person, because the only character for a bin is an emoji, which arrives in the platform's colours rather than in ink. It is a pen line (1.9 on a 24 grid, round ends) with a lid that does not quite sit level and a can a little narrower at the foot, stroked in `currentColor` and sized in em so it stands among the glyphs like one of them. ⌫ stays the dashboard's mark for deleting a tree.
 
@@ -453,7 +473,7 @@ One icon is drawn: the bin that removes a person, because the only character for
 - **Don't** use red for anything that does not remove data or report a failure.
 - **Don't** fill a destructive button red before there is something lined up to destroy.
 - **Don't** introduce a second accent colour or a third typeface.
-- **Don't** add a colour emoji or a coloured icon. 🎂 and 🕊️ in the Calendar view are the only ones, at the owner's request.
+- **Don't** add a colour emoji or a coloured icon. 🎂 and 🕊️ in the Calendar view, and the 🕊️ toggle in the quiz's date row, are the only ones, at the owner's request.
 - **Don't** set text in a grey lighter than `ink-soft`.
 - **Don't** use a dashed line as decoration; dashes mean provisional or pointed-at.
 - **Don't** make someone who is out of view look like someone who was deleted.

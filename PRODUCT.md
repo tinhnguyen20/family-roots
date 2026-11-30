@@ -64,9 +64,9 @@ The path through the product, read from the build:
    number and email they sign in with; they can add the one they lack, or
    change their password. Until an email is confirmed, a note says by what day
    and what happens if it never is.
-3. **New tree:** name it, pick the role the invite link grants, copy the link.
-   An account whose email is not confirmed yet is asked to confirm it instead
-   of being given a link.
+3. **New tree:** name it, pick the role the invite link grants, choose whether
+   it is a quiz link (below), copy the link. An account whose email is not
+   confirmed yet is asked to confirm it instead of being given a link.
 4. **Editor:** a canvas of people joined by lines.
    - Add a person, or add a parent, child, partner or sibling around someone.
    - Edit a person: photo, name, nicknames, date of birth, date of death, sex,
@@ -93,11 +93,16 @@ The path through the product, read from the build:
      beside the family, without moving anyone in the tree: grandparents who
      stand far off are drawn above their child on this screen only.
    - See who else is in the tree right now.
+   - Open on your own family. Once a member has said which person is them,
+     every tree they open starts framed on their family, lit the way the
+     family arrows light one: the family they head with a partner if they have
+     children, else the one they were born into, else centred on them. Once,
+     as the tree opens, and never again while they move about it.
    - Share the tree from the top bar (anyone who may invite) without leaving
      it: a dialog shows the invite link and the role it grants, with copy and,
-     on a phone, the phone's own share sheet. "Manage tree’s access" goes on
-     to the share screen for who is in and which links still work. The owner
-     asked for this on 2026-11-18.
+     on a phone, the phone's own share sheet, and the choice to make it a quiz
+     link. "Manage tree’s access" goes on to the share screen for who is in
+     and which links still work. The owner asked for this on 2026-11-18.
    - Switch from the tree to the **Calendar** in the top bar: the birthdays and
      death anniversaries in the year ahead, a month at a time from today, each
      marked 🎂 or 🕊️. Living shows the birthdays of the people still alive,
@@ -112,6 +117,25 @@ is reached from the top bar on both, and every role gets it in full.
 
 A relative joining by link who is not signed in is taken through sign-in first
 and then straight into the tree.
+
+An invite link can be a **quiz link** ("Quiz them when they join"; plain links
+stay the default). It is the same link in every other way. Whoever joins by it,
+or opens it again later, is asked up to three short pages over the tree before
+using it, every one of which can be skipped:
+
+1. "What's your name?" They find themselves with the tree's own search and
+   press "That's me", which marks that person as them.
+2. Their parents ("Are these your parents?"), then their grandparents'
+   birthdays, each one editable in place as MM/DD/YYYY, with a 🕊️ to add or
+   change a date of death.
+3. Their children's birthdays, or, with no children recorded, the first cousins
+   they say they know well, one birthday at a time.
+
+Nothing is saved until a page is confirmed, and then only the dates they
+changed, as ordinary edits under their own role. The quiz never adds, removes
+or reconnects anyone. It ends with the tree framed on their family and their
+entry open; someone who is not in the tree yet lands on the tree as it always
+opens. A reload drops the quiz rather than resuming it.
 
 ## Capabilities and Constraints
 
@@ -177,6 +201,13 @@ and then straight into the tree.
     It is shown as written until someone enters that date again.
   - An approximate date ("circa 1952") can no longer be recorded as a date. The
     year can, with the rest in the notes.
+- **Who the quiz asks what.** Someone whose role may not edit people is asked
+  their name and nothing else; the owner chose that on 2026-11-30. The owner
+  asked for MM/DD/YY; the quiz shows MM/DD/YYYY, because a two-digit year
+  cannot tell a grandparent born in 1924 from a grandchild born in 2024.
+  Decided on 2026-11-30 and the owner's to reverse: someone who says "Not me"
+  to the person marked as them, and then leaves without choosing anyone, has
+  that mark taken back. Everywhere else the quiz only ever makes a mark.
 - **The Calendar's rules.** A death goes on the calendar only when its month,
   day and year are all recorded; that is the owner's rule, from 2026-11-07. A
   birthday needs only its month and day. Read from the build and not put to
@@ -206,6 +237,10 @@ Added with photos (`docs/specs/person-photos.md`): **photo** (never "avatar",
 which is kept for the circles showing who is present); **use photo**, the
 crop's one button; **This is me** and **This isn't me**, for saying which
 person is you.
+
+Added with quiz links (`docs/specs/quiz-link.md`): **quiz link** (an invite
+link that quizzes whoever joins by it); **your family** (the family a tree
+opens on for someone who has marked themselves).
 
 ### Open decisions
 
