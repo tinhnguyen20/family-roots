@@ -1,7 +1,7 @@
 ---
 title: "The quiz screen, its ending, and the docs"
 spec: docs/specs/quiz-link.md
-status: open
+status: done
 blocked_by: [02, 03, 04]
 ---
 
