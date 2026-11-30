@@ -1,0 +1,44 @@
+---
+title: "The quiz screen, its ending, and the docs"
+spec: docs/specs/quiz-link.md
+status: open
+blocked_by: [02, 03, 04]
+---
+
+## What to build
+
+Spec sections: "The quiz screen (client component)", "Design system", the endings in "The quiz
+module", user stories 11–21, 69–71 and 80–86. Read ticket 04's module header first.
+
+- A quiz component rendered by `Editor.tsx` over the canvas once the first snapshot has arrived
+  and `quizPending` is true: a full-screen sheet on a phone, a centred card on a wide screen, one
+  step at a time, "n of 3", Skip, "Skip to the tree", Back. It holds only answers and drafts and
+  asks the quiz module for everything it shows.
+- Page 1 reuses `PersonPicker` and `PersonResultRow`. The picker gains a way for a caller to word
+  its own placeholder and to drop the "a new person" meaning; existing callers are unchanged.
+  "That's me" marks through the session's `markSelf` (`'taken'` → the sentence in `photoCheck`'s
+  `MARK_TAKEN`, and the person leaves the answers).
+- A date row component for pages 2 and 3: portrait slot, name, MM / DD / YYYY number blanks
+  (`inputmode="numeric"`), the 🕊️ as a toggle button named "Has died" (written U+1F54A U+FE0F, as
+  the Calendar writes it), the death line when pressed, and the refusal sentence under the row.
+- A confirmed page sends its writes through the session the way the entry's date edits do, so they
+  are on the undo stack and in the event log. Skip sends nothing.
+- The ending calls ticket 03's function: with a mark, focus the member's family and open their
+  entry; without, leave the canvas as it opens today. Then `endQuiz()`.
+- Harness: the `quiz` flag. Extend a fixture (or add one) so one member has two parents, at least
+  one grandparent and children, for the walk below.
+- `DESIGN.md`: extend the Two Marks Exception and the matching "Don't" line to the quiz's 🕊️, and
+  describe the quiz sheet/card and the date row in the components section, in the file's existing
+  voice. `PRODUCT.md`: the quiz link and opening on your family.
+
+## Tests
+
+- One new browser spec, `e2e/quiz.spec.ts`, on the harness, default projects: walk page 1
+  (search, "That's me"), page 2 ("Yes", change a grandparent's birthday, press the 🕊️ and enter a
+  date of death, "Yes, that's right"), page 3a ("Yes, that's right"); then check the canvas is
+  framed on the member's family with their entry open saying this is you and showing the new dates.
+  Nothing else in the browser: wording, ordering, the viewer and cousin paths are ticket 04's unit
+  tests.
+- Any small pure helper the component needs (for instance turning typed blanks into a change) gets
+  unit tests beside it.
+- Full verify list in the README.
