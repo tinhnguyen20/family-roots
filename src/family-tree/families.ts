@@ -81,8 +81,11 @@ const identityOf = (parents: string[]) => [...parents].sort().join('+')
  * People in the order they stand on the canvas: left to right, the higher of
  * two in one column first, and the order recorded after that. Off the tree's
  * committed positions, so a drag in flight reorders nothing.
+ *
+ * Exported for the quiz (./quiz), which lists people "in canvas order" by this
+ * same rule rather than a second one.
  */
-function asTheyStand(graph: FamilyGraph, ids: string[]): string[] {
+export function asTheyStand(graph: FamilyGraph, ids: string[]): string[] {
   return ids
     .map((id, recorded) => ({ id, recorded, x: graph.person(id)?.x ?? 0, y: graph.person(id)?.y ?? 0 }))
     .sort((a, b) => a.x - b.x || a.y - b.y || a.recorded - b.recorded)
