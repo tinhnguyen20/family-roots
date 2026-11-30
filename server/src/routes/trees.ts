@@ -361,7 +361,7 @@ treesRouter.post('/join/:token', async (req, res) => {
       // Already in: costs the link nothing, and never changes their role — a
       // member who was demoted does not get the old role back from an old link.
       const existing = await tx.treeMember.findUnique({ where: { treeId_userId: { treeId: invite.treeId, userId } } })
-      if (existing) return existing
+      if (existing) return { membership: existing, quiz: invite.quiz }
 
       // The condition is the claim. Two people taking the last join both get
       // here; the row lock lets one update through and the other matches nothing.
@@ -376,21 +376,24 @@ treesRouter.post('/join/:token', async (req, res) => {
       })
       if (claimed.count === 0) throw unusable()
 
-      return tx.treeMember.create({ data: { treeId: invite.treeId, userId, role: invite.role } })
+      const membership = await tx.treeMember.create({ data: { treeId: invite.treeId, userId, role: invite.role } })
+      return { membership, quiz: invite.quiz }
     })
 
-  let membership
+  let joined
   try {
-    membership = await join()
+    joined = await join()
   } catch (err) {
     // The same person joining twice at once: the loser's transaction, and the
     // join it claimed, roll back, and the winner's membership is the answer.
     if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err
-    membership = await join()
+    joined = await join()
   }
 
+  const { membership, quiz } = joined
   const tree = await prisma.familyTree.findUniqueOrThrow({ where: { id: membership.treeId } })
-  res.json({ id: tree.id, name: tree.name, role: effectiveRole(membership.role, tree.ownerId === userId) })
+  // The link's flag, not the member's history: re-using a quiz link answers true.
+  res.json({ id: tree.id, name: tree.name, role: effectiveRole(membership.role, tree.ownerId === userId), quiz })
 })
 
 async function findMember(treeId: string, userId: string) {
