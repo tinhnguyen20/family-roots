@@ -152,7 +152,7 @@ const setting = (
 const walk = (s: QuizSetting, ...answers: Answer[]): Quiz =>
   answers.reduce((quiz, given) => answer(quiz, s, given).quiz, startQuiz(s))
 
-// ── Page 1 ────────────────────────────────────────────────────────
+// ── Opening ───────────────────────────────────────────────────────
 
 test('the quiz opens on page 1, asking the name of someone who has not marked themselves', () => {
   const quiz = walk(setting())
@@ -283,7 +283,7 @@ test('"Not me" turns page 1 back into the question, and a new answer moves on wi
   ])
 })
 
-const ending = (quiz: Quiz) => (quiz.step.kind === 'end' ? { personId: quiz.step.personId, openEntry: quiz.step.openEntry } : null)
+const ending = ({ step }: Quiz) => (step.kind === 'end' ? { personId: step.personId, openEntry: step.openEntry } : null)
 
 test('"I\'m not in the tree yet" ends the quiz with nobody to frame', () => {
   assert.deepEqual(ending(walk(setting(), { kind: 'notInTree' })), { personId: null, openEntry: false })
@@ -293,7 +293,8 @@ const SKIP: Answer = { kind: 'skip' }
 
 test('Skip on page 1 ends the quiz for someone not marked, and goes on for someone who is', () => {
   assert.deepEqual(ending(walk(setting(), SKIP)), { personId: null, openEntry: false })
-  assert.deepEqual(ending(walk(setting({ mine: 'kim' }), { kind: 'notMe' }, SKIP)), { personId: null, openEntry: false })
+  const disowned = walk(setting({ mine: 'kim' }), { kind: 'notMe' }, SKIP)
+  assert.deepEqual(ending(disowned), { personId: null, openEntry: false })
   assert.deepEqual(route(setting({ mine: 'kim' }), SKIP), ['name', 'parents'])
 })
 
@@ -390,7 +391,12 @@ test('the cousins chosen are asked about one at a time, as they were shown, coun
     quiz = answer(quiz, s, i === 1 ? SKIP : YES).quiz
     lines.push(cousinLine(quiz))
   }
-  assert.deepEqual(lines, ["Is this Bao's birthday? 1 of 3", "Is this Lien's birthday? 2 of 3", "Is this Nam's birthday? 3 of 3", 'end'])
+  assert.deepEqual(lines, [
+    "Is this Bao's birthday? 1 of 3",
+    "Is this Lien's birthday? 2 of 3",
+    "Is this Nam's birthday? 3 of 3",
+    'end',
+  ])
 })
 
 test('a cousin pressed twice is not chosen, and "None of them" or nobody chosen ends the quiz', () => {
@@ -470,7 +476,7 @@ test('a year counts once four digits are typed, and emptying it clears the year'
 
 const saidOn = (quiz: Quiz, personId: string) => rowsOf(quiz).find((row) => row.person.id === personId)?.said ?? null
 
-test('a date that never happened, or has not happened yet, is refused with the entry\'s reason and never written', () => {
+test("a date that never happened, or has not happened yet, is refused in the entry's words and never written", () => {
   const s = setting()
   const future = typing(s, grandparentsPage(s), ['mai', 'birth', 'year', '2030'])
   assert.deepEqual(read(future, 'mai'), ['Mai MM/DD/1934'])
@@ -493,7 +499,13 @@ test('typing over a refused blank takes the refusal back; a month that drops the
   const refused = typing(s, grandparentsPage(s), ['mai', 'birth', 'year', '2030'])
   assert.equal(saidOn(typing(s, refused, ['mai', 'birth', 'year', '19']), 'mai'), null)
 
-  const cleared = typing(s, grandparentsPage(s), ['hung', 'birth', 'day', '30'], ['hung', 'birth', 'month', '03'], ['hung', 'birth', 'day', '31'], ['hung', 'birth', 'month', '04'])
+  const cleared = typing(
+    s,
+    grandparentsPage(s),
+    ['hung', 'birth', 'month', '03'],
+    ['hung', 'birth', 'day', '31'],
+    ['hung', 'birth', 'month', '04'],
+  )
   assert.deepEqual(read(cleared, 'hung'), ['Hung 04/DD/1930 🕊️ 08/09/2001'])
   assert.deepEqual(saidOn(cleared, 'hung'), {
     which: 'birth',
@@ -621,7 +633,8 @@ test('a chosen cousin removed from the tree is passed over, and the count shrink
 
   assert.equal(cousinLine(settle(onBao, setting({ graph: without('lien') }))), "Is this Bao's birthday? 1 of 2")
   assert.equal(cousinLine(settle(onBao, setting({ graph: without('bao') }))), "Is this Lien's birthday? 1 of 2")
-  assert.equal(cousinLine(answer(onBao, setting({ graph: without('lien') }), SKIP).quiz), "Is this Nam's birthday? 2 of 2")
+  const skipped = answer(onBao, setting({ graph: without('lien') }), SKIP).quiz
+  assert.equal(cousinLine(skipped), "Is this Nam's birthday? 2 of 2")
 })
 
 // ── Back ──────────────────────────────────────────────────────────
@@ -669,4 +682,17 @@ test('Back from the first cousin returns to the cousins page with the same cousi
   assert.equal(cousinLine(answer(nextCousin, s, BACK).quiz), "Is this Bao's birthday? 1 of 2")
   const page = answer(onBao, s, BACK).quiz.step
   assert.deepEqual(page.kind === 'cousins' && page.chosen, ['bao', 'nam'])
+})
+
+test('an answer that is not one the step on screen offers changes nothing', () => {
+  const s = setting()
+  const onGrandparents = grandparentsPage(s)
+  for (const stray of [NOT_QUITE, NONE_OF_THEM, me('an'), { kind: 'notInTree' } as Answer]) {
+    assert.equal(answer(onGrandparents, s, stray).quiz.step, onGrandparents.step, stray.kind)
+  }
+  const onParents = walk(s, me('kim'))
+  assert.equal(answer(onParents, s, NONE_OF_THEM).quiz.step, onParents.step)
+  assert.equal(answer(walk(s), s, YES).quiz.step.kind, 'name')
+  // Nobody can be someone the tree no longer has.
+  assert.equal(answer(walk(s), setting({ graph: without('kim') }), me('kim')).quiz.step.kind, 'name')
 })
