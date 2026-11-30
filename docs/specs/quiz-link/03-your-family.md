@@ -1,7 +1,7 @@
 ---
 title: "Your family: open the tree on it"
 spec: docs/specs/quiz-link.md
-status: open
+status: done
 blocked_by: []
 ---
 

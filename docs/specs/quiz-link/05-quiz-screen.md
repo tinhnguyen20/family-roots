@@ -54,3 +54,19 @@ module", user stories 11–21, 69–71 and 80–86. Read ticket 04's module head
   `useState(PARAMS.has('quiz'))` with `endQuiz` setting it false.
 - `e2e/fixtures/editorHarness.tsx` is in no tsconfig, so the type check does not catch a stub
   missing a field. Check it by hand (or a scratch config) when adding to `UseFamilyTree`.
+
+## Found while building ticket 03
+
+- The ending calls `openOnFamily(personId: string, openEntry: boolean)`, which lives inside
+  `FlowCanvas` in `Editor.tsx` (the inner component that holds the focus state). Render the quiz
+  inside `FlowCanvas`, or hand it this function from there.
+- `state.loading` now means "the first snapshot is not in yet" (session idle or loading), so
+  `!state.loading` is the point to show the quiz.
+- The automatic opening on your family is decided once per tree, when `loading` first goes false.
+  If `quizPending` is true then, it is skipped for good; `endQuiz()` triggers nothing, so the
+  ending must call `openOnFamily(mine, true)` itself.
+- In the harness `loading` is false from mount, so the `quiz` flag must be in the initial state.
+- On a phone, with `openEntry`, the canvas follows the person above their entry rather than the
+  whole family (the app's existing phone rule).
+- `e2e/family-browser.spec.ts`'s new test finds the announcement with `getByRole('status')`. If
+  the quiz adds another status region to the harness page, narrow that lookup.
