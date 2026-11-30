@@ -119,6 +119,23 @@ export function familyOfChild(graph: FamilyGraph, personId: string): Family | nu
 }
 
 /**
+ * The family a tree opens on for someone who has marked themselves: the
+ * household they head, or failing that the one they were born into.
+ *
+ * With children by more than one partner, the one standing furthest left (by
+ * its box, then the higher of two, then the order recorded), so the choice
+ * stays put however the families were recorded. Null for someone with neither
+ * a child nor a parent recorded: there is nobody to frame them with.
+ */
+export function homeFamilyOf(graph: FamilyGraph, personId: string): Family | null {
+  const headed = familiesOf(graph)
+    .filter((family) => family.parents.includes(personId))
+    .map((family, recorded) => ({ family, recorded, box: familyBox(graph, family) }))
+    .sort((a, b) => a.box.x - b.box.x || a.box.y - b.box.y || a.recorded - b.recorded)
+  return headed[0]?.family ?? familyOfChild(graph, personId)
+}
+
+/**
  * The families the arrows stop at, left to right.
  *
  * Ordered by where the children stand — the midpoint between the leftmost and

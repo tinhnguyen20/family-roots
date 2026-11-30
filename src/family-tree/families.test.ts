@@ -18,6 +18,7 @@ import {
   familyById,
   familyMembers,
   familyOfChild,
+  homeFamilyOf,
   parentLineText,
   parentsNoteOf,
   placeInWords,
@@ -327,6 +328,56 @@ test('someone with no recorded parents is a child of no family', () => {
   assert.equal(familyOfChild(graph, 'gma'), null)
   assert.equal(familyOfChild(graph, 'inlaw'), null)
   assert.equal(familyOfChild(graph, 'nobody'), null)
+})
+
+// ── The family a member opens on ──────────────────────────────────
+
+test('someone with children opens on the family they head, not the one they were born into', () => {
+  const graph = threeGenerations()
+
+  // MOM is a child of GMA and GPA, and a parent of KID and SIS.
+  assert.deepEqual(shape([homeFamilyOf(graph, 'mom')!]), ['mom+dad > kid,sis'])
+})
+
+/**
+ * ANN has CARA with BOB and TIM with TYLER, the two couples either side of
+ * her. Recorded the same way round whichever side each stands: `tylerLeft`
+ * only moves people.
+ */
+function twoPartners(tylerLeft: boolean): FamilyGraph {
+  const [bobX, tylerX] = tylerLeft ? [500, 100] : [100, 500]
+  return new FamilyGraph(
+    [
+      person('ann', 300, 0),
+      person('bob', bobX, 0),
+      person('tyler', tylerX, 0),
+      person('cara', (300 + bobX) / 2, 180),
+      person('tim', (300 + tylerX) / 2, 180),
+    ],
+    [unionOf('ann', 'bob'), unionOf('ann', 'tyler'), ...childrenOf('ann', 'bob', 'cara'), ...childrenOf('ann', 'tyler', 'tim')],
+  )
+}
+
+test('someone with children by two partners opens on whichever family stands further left', () => {
+  assert.deepEqual(shape([homeFamilyOf(twoPartners(true), 'ann')!]), ['tyler+ann > tim'])
+  assert.deepEqual(shape([homeFamilyOf(twoPartners(false), 'ann')!]), ['bob+ann > cara'])
+})
+
+test('someone with no children opens on the family they are a child of', () => {
+  const graph = threeGenerations()
+
+  // KID has a sister and parents, and no child; UNCLE has a sister with children.
+  assert.deepEqual(shape([homeFamilyOf(graph, 'kid')!]), ['mom+dad > kid,sis'])
+  assert.deepEqual(shape([homeFamilyOf(graph, 'uncle')!]), ['gma+gpa > uncle,mom'])
+})
+
+test('someone with neither parents nor children recorded has no family to open on', () => {
+  const graph = threeGenerations()
+
+  // INLAW is married to SIS, and a partner alone is no family.
+  assert.equal(homeFamilyOf(graph, 'inlaw'), null)
+  assert.equal(homeFamilyOf(new FamilyGraph([person('loner')], []), 'loner'), null)
+  assert.equal(homeFamilyOf(graph, 'nobody'), null)
 })
 
 // ── Who is lit, and where they stand ──────────────────────────────
