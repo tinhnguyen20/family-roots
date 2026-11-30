@@ -178,12 +178,14 @@ export function FamilyTreeApp() {
           isNew={state.newTree}
           inviteRole={state.inviteRole}
           inviteRoles={ft.inviteRoles}
+          inviteQuiz={state.inviteQuiz}
           shareLink={ft.treeLink}
           linkCopied={ft.linkCopied}
           mustConfirmEmail={ft.mustConfirmEmail}
           onBack={() => ft.go('dashboard')}
           onTreeNameChange={ft.setTreeName}
           onCycleRole={ft.cycleRole}
+          onToggleQuiz={ft.toggleInviteQuiz}
           onCopyLink={ft.copyLink}
           onOpenEditor={() => ft.go('editor')}
         />

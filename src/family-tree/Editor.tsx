@@ -1839,11 +1839,13 @@ export function Editor(ft: UseFamilyTree) {
           link={ft.treeLink}
           inviteRole={state.inviteRole}
           inviteRoles={ft.inviteRoles}
+          inviteQuiz={state.inviteQuiz}
           linkCopied={ft.linkCopied}
           inviteFailed={ft.inviteFailed}
           mustConfirmEmail={ft.mustConfirmEmail}
           canSend={isMobile && typeof navigator !== 'undefined' && typeof navigator.share === 'function'}
           onCycleRole={ft.cycleRole}
+          onToggleQuiz={ft.toggleInviteQuiz}
           onCopy={ft.copyLink}
           onSend={() => void ft.sendLink()}
           onRetry={ft.retryInvite}

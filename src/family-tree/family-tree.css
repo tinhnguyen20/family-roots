@@ -4234,3 +4234,78 @@ button.ft-link-button {
     margin: -8px -13px -12px 0;
   }
 }
+
+/* ── the quiz choice ────────────────────────────────────────────────────────
+   "Quiz them when they join", under the link and its role in the share dialog
+   and on the share screen, with the line saying what the quiz will ask. A
+   toggle in the family view toggles' manner: quiet handwriting, a wash under
+   the pointer, and when on the wash stays with an inset ink outline, so it
+   reads as pressed on a screen that cannot hover. Nothing gold: copy is still
+   the one main action. The small inked box is what says it can be pressed
+   while it is off, and takes a tick when it is on. */
+.ft-quiz-choice {
+  margin-top: 10px;
+}
+
+.ft-quiz-toggle {
+  cursor: pointer;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px 6px 8px;
+  border-radius: 9px 8px 10px 7px / 7px 10px 8px 9px;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--ft-ink);
+  transition:
+    background-color var(--ft-press),
+    box-shadow var(--ft-press);
+}
+
+@media (hover: hover) {
+  .ft-quiz-toggle:hover {
+    background: #f1efe8;
+  }
+}
+
+.ft-quiz-toggle[aria-pressed='true'] {
+  background: #f1efe8;
+  box-shadow: inset 0 0 0 1.5px var(--ft-ink);
+}
+
+.ft-quiz-box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ft-ink);
+  border-radius: 5px 4px 6px 3px / 3px 6px 4px 5px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* Said, so handwritten, and quieter than the choice it explains. */
+.ft-quiz-line {
+  margin: 2px 0 0;
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ft-ink-soft);
+  text-wrap: pretty;
+}
+
+/* A finger needs 44px; the words stay their size and the press grows round them. */
+@media (pointer: coarse) {
+  .ft-quiz-toggle {
+    min-height: 44px;
+  }
+
+  .ft-quiz-line {
+    font-size: 16px;
+  }
+}

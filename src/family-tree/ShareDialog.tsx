@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { labelOf, type Role } from './permissions'
 import { pressKey, pressable } from './pressable'
+import { QuizChoice } from './QuizChoice'
 import { ConfirmToInvite } from './UnconfirmedNote'
 
 interface ShareDialogProps {
@@ -11,6 +12,8 @@ interface ShareDialogProps {
   inviteRole: Role
   /** What tapping the role steps through: what this person may hand out. */
   inviteRoles: Role[]
+  /** The link quizzes whoever joins by it. */
+  inviteQuiz: boolean
   linkCopied: boolean
   /** The link could not be made; nothing is coming until it is asked for again. */
   inviteFailed: boolean
@@ -19,6 +22,7 @@ interface ShareDialogProps {
   /** The device has its own share sheet worth offering (a phone). */
   canSend: boolean
   onCycleRole: () => void
+  onToggleQuiz: () => void
   /** Answers whether the link reached the clipboard. */
   onCopy: () => Promise<boolean>
   onSend: () => void
@@ -29,7 +33,8 @@ interface ShareDialogProps {
 }
 
 /**
- * Share, from inside the tree: the invite link, the role it grants, and copy.
+ * Share, from inside the tree: the invite link, the role it grants, whether it
+ * quizzes whoever joins, and copy.
  * Everything else about who gets in (the people already in, the links still
  * working, taking them back) is on the share screen, one link away, so sending
  * a link never costs anyone their place on the canvas.
@@ -42,11 +47,13 @@ export function ShareDialog({
   link,
   inviteRole,
   inviteRoles,
+  inviteQuiz,
   linkCopied,
   inviteFailed,
   mustConfirmEmail,
   canSend,
   onCycleRole,
+  onToggleQuiz,
   onCopy,
   onSend,
   onRetry,
@@ -94,6 +101,11 @@ export function ShareDialog({
   const cycleRole = () => {
     setCopyFailed(false)
     onCycleRole()
+  }
+
+  const toggleQuiz = () => {
+    setCopyFailed(false)
+    onToggleQuiz()
   }
 
   return (
@@ -163,6 +175,8 @@ export function ShareDialog({
                 {role} ▾
               </div>
             </div>
+
+            <QuizChoice on={inviteQuiz} inviteRole={inviteRole} onToggle={toggleQuiz} />
 
             <div className="ft-share-dialog-actions">
               <div
