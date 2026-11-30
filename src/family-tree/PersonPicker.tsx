@@ -4,7 +4,7 @@ import { pickerRows, stepActive, type PersonChoices } from './personChoices'
 
 export interface PersonPickerProps {
   choices: PersonChoices
-  /** Whoever has been chosen, or null for "a new person". */
+  /** Whoever has been chosen, or null for "a new person" (or, without `newPerson`, for nobody yet). */
   value: string | null
   onChange: (personId: string | null) => void
   /**
@@ -14,6 +14,14 @@ export interface PersonPickerProps {
   onSubmit: () => void
   /** What the box is asking, for whoever cannot see the clause around it. */
   label: string
+  /** What the empty box says. A clause's picker says "a new person, or search 24 people". */
+  placeholder?: string
+  /**
+   * Whether nobody chosen means a new person, as in a clause, where Add makes
+   * one. False where there is no new person to be had (the quiz's "What's your
+   * name?"): ✕ then only clears the box.
+   */
+  newPerson?: boolean
 }
 
 /**
@@ -27,12 +35,23 @@ export interface PersonPickerProps {
  * out in the clause and pushes what is under it down rather than floating:
  * in a sidebar or a sheet that scrolls, a floating list is one that gets cut off.
  *
+ * The quiz asks "What's your name?" in the same box, worded by its caller and
+ * with no new person to fall back to (`placeholder`, `newPerson`).
+ *
  * Controlled for the choice and not for the query. The clause owns who was
  * chosen, because Add submits it and a collaborator can take that person away;
  * what is half-typed is nobody's business but the box's, and goes with it when
  * the clause closes.
  */
-export function PersonPicker({ choices, value, onChange, onSubmit, label }: PersonPickerProps) {
+export function PersonPicker({
+  choices,
+  value,
+  onChange,
+  onSubmit,
+  label,
+  placeholder,
+  newPerson = true,
+}: PersonPickerProps) {
   const { treeId, people, describe } = choices
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
@@ -125,7 +144,7 @@ export function PersonPicker({ choices, value, onChange, onSubmit, label }: Pers
           type="text"
           className="ft-input--script ft-search-input ft-picker-input"
           value={chosen ? named(chosen.name) : query}
-          placeholder={`a new person, or search ${people.length} people`}
+          placeholder={placeholder ?? `a new person, or search ${people.length} people`}
           aria-label={label}
           role="combobox"
           aria-expanded={open}
@@ -151,7 +170,7 @@ export function PersonPicker({ choices, value, onChange, onSubmit, label }: Pers
           <span
             className="ft-search-clear"
             role="button"
-            aria-label={chosen ? `Not ${named(chosen.name)}: a new person` : 'Clear search'}
+            aria-label={chosen ? `Not ${named(chosen.name)}${newPerson ? ': a new person' : ''}` : 'Clear search'}
             onMouseDown={(e) => e.preventDefault()}
             onClick={clear}
           >
