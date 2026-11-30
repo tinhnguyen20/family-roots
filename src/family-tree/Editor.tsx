@@ -32,6 +32,7 @@ import {
   bottomFamiliesOf,
   describeFamily,
   familyById,
+  homeFamilyOf,
   parentsNoteOf,
   placeInWords,
   type Family,
@@ -980,6 +981,43 @@ function FlowCanvas(ft: FlowCanvasProps) {
   }
 
   const endFocus = useCallback(() => setFocusId(null), [])
+
+  /**
+   * Open the canvas on someone's own family (./families' homeFamilyOf), focused
+   * the way a step or a climb focuses one: lit, framed, the switches applied,
+   * and the arrows standing on it when it is a family at the bottom of the
+   * tree. Someone with no family is centred on instead, close enough to read.
+   *
+   * With `openEntry`, their entry opens as well. A tree opens this way for a
+   * member who has marked themselves (below), and the quiz ends this way.
+   */
+  const openOnFamily = (personId: string, openEntry: boolean) => {
+    const family = homeFamilyOf(graph, personId)
+    if (family) {
+      setPlaceId(bottomFamilies.some((bottom) => bottom.id === family.id) ? family.id : null)
+      focusOn(family, 'Your family')
+    } else {
+      centerOnPerson(personId)
+    }
+    if (openEntry) ft.selectNode(personId)
+  }
+
+  // A member who has marked themselves starts on their family. Once per tree
+  // opened, as its first snapshot comes in, and never again while it stays
+  // open: not on a reconnect or a later snapshot, and not when the mark moves,
+  // so the canvas never pulls anyone back from where they have taken it. A
+  // quiz still to be asked has the opening instead, and its ending calls
+  // openOnFamily itself.
+  const openedOn = useRef<string | null>(null)
+  const openOnOwnFamily = useEffectEvent(() => {
+    const mine = state.marks.mine
+    if (!state.quizPending && mine !== null && graph.person(mine)) openOnFamily(mine, false)
+  })
+  useEffect(() => {
+    if (state.loading || openedOn.current === state.treeId) return
+    openedOn.current = state.treeId
+    openOnOwnFamily()
+  }, [state.loading, state.treeId])
 
   /**
    * Turn one of the family view's switches. Remembered on this device, and the

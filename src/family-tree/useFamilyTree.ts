@@ -127,7 +127,9 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       role: snap.role,
       nodes: snap.nodes,
       edges: snap.edges,
-      loading: snap.status === 'loading',
+      // Idle too: a tree just opened renders once before its read starts, and
+      // nothing in that render is the tree yet (see TreeState.loading).
+      loading: snap.status === 'idle' || snap.status === 'loading',
       error: snap.error,
       treeGone: snap.goneReason,
       marks: snap.marks,

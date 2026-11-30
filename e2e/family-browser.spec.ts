@@ -116,6 +116,28 @@ test.describe('the family bar', () => {
   })
 })
 
+test.describe('opening on your family', () => {
+  const lit = (page: Page) =>
+    page
+      .locator('.ft-node:not(.ft-node--dimmed) .ft-node-name')
+      .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('title') ?? '').sort())
+  const MARKS = ['Mark', 'Mia', 'Abe', 'Bea', 'Cal', 'Dot', 'Eli', 'Fay', 'Gil']
+
+  // Mark has marked himself as Mark. He is Hana and Hugo's son and the father
+  // of seven, so the tree opens on the seven: the family he heads, which is
+  // the second of the three at the bottom.
+  test('a member who has marked themselves opens the tree on their family, lit and framed', async ({ page }) => {
+    await page.goto('/editor-harness.html?clan&me=mark')
+
+    await expect.poll(() => lit(page)).toEqual([...MARKS].sort())
+    await expect(bar(page)).toContainText('2 of 3')
+    await expect(page.getByRole('status')).toHaveText(
+      'Your family. Mark and Mia, parents of Abe, Bea, Cal, Dot, Eli, Fay and Gil',
+    )
+    expectWhole(await settledLayout(page, MARKS), MARKS)
+  })
+})
+
 test.describe('framing a family', () => {
   test.beforeEach(({ page }) => page.goto('/editor-harness.html?sides'))
 

@@ -73,6 +73,10 @@ export interface TreeState {
   viewport?: Viewport
   nodes: PersonNode[]
   edges: RelationEdge[]
+  /**
+   * The tree's first snapshot has not come in: its read has not started yet, or
+   * is under way. Until then there are no people, no role and no marks to go by.
+   */
   loading: boolean
   error: string | null
   /**
