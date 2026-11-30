@@ -42,3 +42,15 @@ module", user stories 11–21, 69–71 and 80–86. Read ticket 04's module head
 - Any small pure helper the component needs (for instance turning typed blanks into a change) gets
   unit tests beside it.
 - Full verify list in the README.
+
+## Found while building ticket 02
+
+- `state.quizPending` is set by `joinAndOpen` the moment the join resolves, before the snapshot
+  loads: render the quiz only once `!state.loading`. Nothing clears it when the tree is gone
+  (`state.treeGone`), so do not render the quiz then either.
+- It is cleared by `ft.endQuiz()`, `openTree`, `startCreate`, `openSharing`, `go(route)` to any
+  route but the editor, a failed join, and `reset()`.
+- The harness stub has `quizPending: false` and `endQuiz` as a no-op. Add the `quiz` flag as
+  `useState(PARAMS.has('quiz'))` with `endQuiz` setting it false.
+- `e2e/fixtures/editorHarness.tsx` is in no tsconfig, so the type check does not catch a stub
+  missing a field. Check it by hand (or a scratch config) when adding to `UseFamilyTree`.

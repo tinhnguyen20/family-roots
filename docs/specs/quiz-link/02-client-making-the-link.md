@@ -1,7 +1,7 @@
 ---
 title: "Client: making a quiz link and carrying it through a join"
 spec: docs/specs/quiz-link.md
-status: open
+status: done
 blocked_by: [01]
 ---
 
