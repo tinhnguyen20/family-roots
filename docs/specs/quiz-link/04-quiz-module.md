@@ -1,7 +1,7 @@
 ---
 title: "The quiz module"
 spec: docs/specs/quiz-link.md
-status: open
+status: done
 blocked_by: []
 ---
 

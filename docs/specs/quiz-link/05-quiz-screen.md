@@ -70,3 +70,27 @@ module", user stories 11–21, 69–71 and 80–86. Read ticket 04's module head
   whole family (the app's existing phone rule).
 - `e2e/family-browser.spec.ts`'s new test finds the announcement with `getByRole('status')`. If
   the quiz adds another status region to the harness page, narrow that lookup.
+
+## Found while building ticket 04
+
+The quiz module's surface is documented in the header of `src/family-tree/quiz.ts`; read it
+first. How the screen uses it:
+
+- Build the setting each render from the editor's graph, `state.marks`,
+  `state.role ?? DEFAULT_ROLE` and `localDay(new Date())`. Call `settle(quiz, setting)` each
+  render and keep the result only if it differs.
+- "That's me": call the session's `markSelf` first, then answer `me` on success or `taken` on a
+  409. "That's right" is `me` with `yours.id`.
+- Each blank keeps its typed text while focused and calls `typeInBlank` on every change;
+  otherwise it shows the row's blank value, so a refused blank goes back.
+- Send `writes` from an answer through the same session path the entry's date edits use, so they
+  land on the undo stack.
+- On `end`: with a person, `openOnFamily(personId, openEntry)`; then `endQuiz()`.
+- Going on from the cousins page is the `yes` answer; label that button "Next". On a single
+  cousin's step, "Skip to the tree" is how the rest are skipped.
+
+**Decision (2026-11-30, reversible by the owner):** a member who presses "Not me" on "You're
+‹name›" and then ends the quiz without choosing anyone ("I'm not in the tree yet", or Skip) has
+said their mark is wrong, so it is cleared. Add this to the module, not the screen: the `end` step
+gains an `unmark` flag, true only on that path, with unit tests beside the module's; the screen
+then calls `markSelf(null)` before ending. Everywhere else the quiz still only ever makes a mark.
