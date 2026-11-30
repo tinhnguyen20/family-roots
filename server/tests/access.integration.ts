@@ -318,7 +318,21 @@ async function run() {
     await expiring.admitted
     expect('it is closed as expired', await closeCodeWithin(expiring, 4000), CLOSE_SESSION_EXPIRED)
 
-    console.log('\n[9] Only the owner deletes…')
+    console.log('\n[9] A quiz link says so, and only that is different…')
+    const { status: madeStatus, body: quizLink } = await apiCall(API_A, `/trees/${tree.id}/invites`, olive.token, 'POST', {
+      role: 'EDITOR',
+      quiz: true,
+    })
+    expect('a quiz link is made', madeStatus, 201)
+    expect('…and says it is one', quizLink.quiz, true)
+    const { body: plainLink } = await apiCall(API_A, `/trees/${tree.id}/invites`, olive.token, 'POST', { role: 'VIEWER' })
+    expect('a link made without asking is plain', plainLink.quiz, false)
+    const { body: links } = await apiCall(API_B, `/trees/${tree.id}/invites`, olive.token)
+    const listedAs = (id: string) => links.invites.find((i: { id: string }) => i.id === id)?.quiz
+    expect('the quiz link is listed as one', listedAs(quizLink.id), true)
+    expect('the plain link is listed as plain', listedAs(plainLink.id), false)
+
+    console.log('\n[10] Only the owner deletes…')
     const { status: ownerDeletes } = await apiCall(API_A, `/trees/${tree.id}`, olive.token, 'DELETE')
     expect('the owner deletes the tree', ownerDeletes, 204)
   } finally {

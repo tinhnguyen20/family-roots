@@ -193,6 +193,9 @@ model TreeInvite {
   /// Joins this link has granted. Someone already in the tree re-using it costs none.
   useCount    Int        @default(0)
   revokedAt   DateTime?
+  /// A quiz link: whoever joins by it is asked who they are, and their family's
+  /// dates, before the tree opens. Changes nothing else about the link.
+  quiz        Boolean    @default(false)
 
   @@index([treeId])
 }

@@ -285,6 +285,7 @@ function serializeInvite(invite: TreeInvite & { createdBy: { id: string; name: s
     expiresAt: invite.expiresAt,
     maxUses: invite.maxUses,
     useCount: invite.useCount,
+    quiz: invite.quiz,
     createdBy: invite.createdBy ? { userId: invite.createdBy.id, name: invite.createdBy.name } : null,
   }
 }
@@ -296,7 +297,7 @@ treesRouter.post('/:id/invites', async (req, res) => {
   // a link needs no confirmation.
   const caller = await prisma.user.findUnique({ where: { id: req.user!.sub }, select: { confirmBy: true } })
   if (caller?.confirmBy) throw new HttpError(403, CONFIRM_TO_INVITE)
-  const { role, expiresInDays, maxUses } = createInviteSchema.parse(req.body)
+  const { role, expiresInDays, maxUses, quiz } = createInviteSchema.parse(req.body)
   assertCanGrant(membership.role, role)
   const invite = await prisma.treeInvite.create({
     data: {
@@ -306,6 +307,7 @@ treesRouter.post('/:id/invites', async (req, res) => {
       createdById: req.user!.sub,
       expiresAt: new Date(Date.now() + expiresInDays * 86_400_000),
       maxUses,
+      quiz,
     },
   })
   res.status(201).json({
@@ -315,6 +317,7 @@ treesRouter.post('/:id/invites', async (req, res) => {
     expiresAt: invite.expiresAt,
     maxUses: invite.maxUses,
     useCount: invite.useCount,
+    quiz: invite.quiz,
   })
 })
 
