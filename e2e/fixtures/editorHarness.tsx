@@ -126,6 +126,15 @@ const HARNESS_QUIZ_LINK = 'http://localhost:5173/?join=harness-quiz-token-3b7e90
 const PHOTO_ADDRESS_PREFIX = `/trees/${HARNESS_TREE_ID}/photos/`
 const PHOTO_SEEDED = PARAMS.get('photo') || `${PHOTO_ADDRESS_PREFIX}seeded`
 
+/**
+ * `?quiz` is a tree opened by a quiz link: the join said so, and the quiz is
+ * waiting to be asked. In the initial state, because here the first snapshot
+ * is in from the first render. Ending the quiz is `endQuiz`, as in the app.
+ * `?clan` has a member with the shape the whole walk needs: Lena, with two
+ * parents, grandparents on her mother's side, and a child.
+ */
+const QUIZ = PARAMS.has('quiz')
+
 /** "320x320", or "?x?" when the browser cannot open the picture. */
 async function pixelSize(picture: Blob): Promise<string> {
   try {
@@ -502,6 +511,8 @@ function Harness() {
   const [sharing, setSharing] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
   const [inviteQuiz, setInviteQuiz] = useState(false)
+  const [quizPending, setQuizPending] = useState(QUIZ)
+  const endQuiz = useCallback(() => setQuizPending(false), [])
   // Stable identities, like useFamilyTree's useCallbacks: the canvas memoizes its
   // node handlers on these, and a fresh closure per render would re-sync the
   // canvas from app state on every keystroke — hiding exactly the bug where the
@@ -651,7 +662,7 @@ function Harness() {
     role: ROLE,
     inviteRole: 'editor',
     inviteQuiz,
-    quizPending: false,
+    quizPending,
     sharing,
     viewport: { x: 0, y: 0, zoom: 1 },
     nodes,
@@ -718,7 +729,7 @@ function Harness() {
     closeShareDialog: () => setSharing(false),
     openTree: noop,
     joinAndOpen: noop,
-    endQuiz: noop,
+    endQuiz,
   } as unknown as UseFamilyTree
 
   return (

@@ -70,8 +70,13 @@ export function Portrait({
 
   return (
     // A span, not a div: it sits inside buttons (a box on the canvas, a row of
-    // search answers), which may hold only phrasing content.
-    <span className={`${className} ft-portrait${shown ? ' ft-portrait--photo' : ''}`} data-portrait={shown ? 'photo' : 'initial'}>
+    // search answers), which may hold only phrasing content. Beside a name
+    // already written out it says nothing at all, its initial included.
+    <span
+      className={`${className} ft-portrait${shown ? ' ft-portrait--photo' : ''}`}
+      data-portrait={shown ? 'photo' : 'initial'}
+      aria-hidden={named ? undefined : true}
+    >
       {!shown && initial && initialOf(name)}
       {src !== null && (
         <img

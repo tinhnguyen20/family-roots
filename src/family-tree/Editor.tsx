@@ -17,6 +17,7 @@ import { SearchPanel, type SearchRow } from './SearchPanel'
 import { ParentsNote } from './ParentsNote'
 import { PersonNode, type ChipChoice } from './PersonNode'
 import { PickingNote } from './PickingNote'
+import { QuizScreen } from './QuizScreen'
 import {
   canAddParent,
   candidacyOf,
@@ -56,7 +57,7 @@ import { localFamilyViewSwitchesStore } from './familyViewSwitches'
 import { listYears } from './personDates'
 import { SEARCH_LIMIT, searchPeople } from './personSearch'
 import { personSummary } from './personSummary'
-import { mayChangePhoto } from './permissions'
+import { DEFAULT_ROLE, mayChangePhoto } from './permissions'
 import { photoAddressFor } from './photoAddress'
 import { selfMarkOffer } from './selfMark'
 import { PhotoLoaderProvider, PortraitSlot } from './PortraitSlot'
@@ -272,7 +273,12 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // Likewise while a photo is being cropped: the arrows, + and − and Escape are
   // the crop's, and Delete and Backspace are nobody's. And while the share
   // dialog is up: Escape closes it, and nothing typed there is about a person.
-  const keysAway = calendarShown || cropOpen || state.sharing
+  // And while the quiz is being asked, over everything.
+  //
+  // The quiz is asked once the tree's first snapshot is in, so it has the
+  // people and the marks to ask about, and never over a tree that is gone.
+  const quizShown = state.quizPending && !state.loading && !state.treeGone
+  const keysAway = calendarShown || cropOpen || state.sharing || quizShown
 
   // Put away at render rather than in an effect, the way the sidebar answers a
   // new selection further down: a question that no longer stands must not be
@@ -1020,6 +1026,18 @@ function FlowCanvas(ft: FlowCanvasProps) {
   }, [state.loading, state.treeId])
 
   /**
+   * The quiz is over. With someone to frame, the tree opens on their family
+   * the way it opens for any marked member, with their entry open if the quiz
+   * says so; with nobody, it is left as it opens today. Then the quiz is no
+   * longer pending, and is not asked again until a quiz link is used again.
+   */
+  const { endQuiz } = ft
+  const endQuizOn = (personId: string | null, openEntry: boolean) => {
+    if (personId !== null && graph.person(personId)) openOnFamily(personId, openEntry)
+    endQuiz()
+  }
+
+  /**
    * Turn one of the family view's switches. Remembered on this device, and the
    * canvas frames the family again round whoever it now lights, and follows it
    * through a resize as a step does.
@@ -1750,6 +1768,22 @@ function FlowCanvas(ft: FlowCanvasProps) {
         />
       )}
     </div>
+
+      {/* Outside the layout the Calendar view makes inert; a modal, so it
+          stands over everything wherever it is mounted. */}
+      {quizShown && (
+        <QuizScreen
+          treeId={state.treeId}
+          graph={graph}
+          marks={state.marks}
+          role={state.role ?? DEFAULT_ROLE}
+          phone={isMobile}
+          markSelf={markSelf}
+          failure={state.error}
+          onWrite={ft.updateNode}
+          onEnd={endQuizOn}
+        />
+      )}
 
       {calendarShown && (
         <CalendarView

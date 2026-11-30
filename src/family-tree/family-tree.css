@@ -4309,3 +4309,530 @@ button.ft-link-button {
     font-size: 16px;
   }
 }
+
+/* ── the quiz ───────────────────────────────────────────────────────────────
+   What a quiz link asks whoever joins by it, before the tree: a card over the
+   tree on a wide screen (the share dialog's frame and rise, the page dimmed
+   behind it, so the tree is there to go to), and the whole screen on a phone,
+   with the answers under the thumb. One step at a time: "2 of 3" and the way
+   out at the top, the question in the card's headline, what it asks about,
+   the one gold answer and the white one, then Back and Skip as words. */
+.ft-quiz {
+  width: min(480px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  color: var(--ft-ink);
+}
+
+.ft-quiz::backdrop {
+  background: rgba(43, 43, 43, 0.32);
+}
+
+.ft-quiz[open] {
+  animation: ft-remove-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ft-quiz[open]::backdrop {
+  animation: ft-remove-dim 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-quiz[open],
+  .ft-quiz[open]::backdrop {
+    animation: none;
+  }
+}
+
+.ft-quiz-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  padding: 18px 24px 16px;
+  border: 2.5px solid var(--ft-ink);
+  border-radius: 18px 14px 20px 12px / 12px 20px 14px 18px;
+  background: #fdfdfb;
+  box-shadow: 5px 5px 0 rgba(43, 43, 43, 0.12);
+  text-align: left;
+}
+
+.ft-quiz-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* A count, so it is typed, like the family bar's position. */
+.ft-quiz-count {
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: var(--ft-ink-soft);
+}
+
+/* The words that leave or step: underlined the way a word that can be pressed
+   is, never boxed, so the gold answer and the white one are the buttons. */
+.ft-quiz-link {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--ft-script);
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--ft-ink);
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #b9b9b0;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.ft-quiz-question {
+  flex: none;
+  margin: 8px 0 16px;
+  font-family: var(--ft-script);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ft-ink);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* The keyboard starts on the question so it is read first; it is no control. */
+.ft-root .ft-quiz-question:focus {
+  outline: none;
+}
+
+/* Scrolls on its own when a family is long, so the question stays at the top
+   and the answers at the foot. The gutter gives the focus rings their room. */
+.ft-quiz-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: -6px -8px 0;
+  padding: 6px 8px 8px;
+}
+
+.ft-quiz-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.ft-quiz-actions .ft-button {
+  padding: 12px;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.ft-quiz-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 30px;
+  margin-top: 10px;
+}
+
+.ft-quiz-skip {
+  margin-left: auto;
+}
+
+/* Someone as the canvas draws them: the entry's portrait slot, and the name
+   in the hand the family wrote it in. */
+.ft-quiz-portrait {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 2px dashed #b4b4ac;
+  background: repeating-linear-gradient(45deg, #e9e9e4, #e9e9e4 4px, #f6f6f2 4px, #f6f6f2 8px);
+  font-family: var(--ft-script);
+  font-size: 17px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-quiz-portrait.ft-portrait--photo {
+  border-style: solid;
+  border-color: var(--ft-ink);
+}
+
+.ft-quiz-people {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ft-quiz-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ft-quiz-person-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ft-quiz-name {
+  min-width: 0;
+  font-family: var(--ft-script);
+  font-size: 21px;
+  line-height: 1.2;
+  color: var(--ft-ink);
+  overflow-wrap: anywhere;
+}
+
+.ft-quiz-name--unnamed {
+  color: var(--ft-ink-soft);
+}
+
+.ft-quiz-person-line {
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ft-ink-soft);
+}
+
+/* "Lan's parents": said, so handwritten, and quieter than the names under it. */
+.ft-quiz-group {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ft-quiz-group-heading {
+  margin: 0 0 -4px;
+  font-family: var(--ft-script);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--ft-ink-soft);
+}
+
+/* "2 of 5", the cousins left: a count, typed. */
+.ft-quiz-place {
+  margin: -10px 0 0;
+  font-family: var(--ft-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: var(--ft-ink-soft);
+}
+
+/* The name box on page 1: the tree's own search, a size up. */
+.ft-quiz .ft-picker-input {
+  font-size: 18px;
+  padding: 9px 0;
+}
+
+.ft-quiz .ft-picker-input::placeholder {
+  font-size: 13px;
+}
+
+/* ── the quiz's date row ────────────────────────────────────────────────────
+   A person on page 2 or 3: the portrait, the name with the 🕊️ at the end of
+   its line, then "born MM / DD / YYYY" and, once the 🕊️ is pressed, "died"
+   the same way. The blanks are the entry's: typed values in mono on a rule,
+   dashed while empty, gold where the caret is, red pen while refused. */
+.ft-quiz-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.ft-quiz-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ft-quiz-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+}
+
+/* The 🕊️: a toggle in the family view toggles' manner. Off, a dashed frame
+   round a grey bird, the mark of something not said; on, the bird in its own
+   colours, the Field Locked wash and an inked frame. Never gold. */
+.ft-quiz-dove {
+  cursor: pointer;
+  user-select: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 34px;
+  border: 1.5px dashed #b8b6ad;
+  border-radius: 9px 8px 10px 7px / 7px 10px 8px 9px;
+  font-size: 18px;
+  line-height: 1;
+  transition:
+    background-color var(--ft-press),
+    border-color var(--ft-press);
+}
+
+.ft-quiz-dove > span {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+@media (hover: hover) {
+  .ft-quiz-dove:hover {
+    background: #f1efe8;
+  }
+}
+
+.ft-quiz-dove[aria-pressed='true'] {
+  border-style: solid;
+  border-color: var(--ft-ink);
+  background: #f1efe8;
+}
+
+.ft-quiz-dove[aria-pressed='true'] > span {
+  filter: none;
+  opacity: 1;
+}
+
+.ft-quiz-date {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ft-quiz-date-word {
+  flex: none;
+  min-width: 34px;
+  font-family: var(--ft-script);
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--ft-ink-soft);
+}
+
+.ft-quiz-date-blanks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* A date written before dates had fields, as written, over the blanks that
+   will replace it once something is typed in them. */
+.ft-quiz-legacy {
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ft-ink-soft);
+}
+
+.ft-quiz-legacy-text {
+  font-family: var(--ft-mono);
+  font-size: 13px;
+  color: var(--ft-ink);
+}
+
+.ft-quiz-blank-set,
+.ft-quiz-blank-part {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.ft-quiz-slash {
+  padding: 0 5px;
+  font-family: var(--ft-mono);
+  font-size: 14px;
+  color: var(--ft-ink-soft);
+}
+
+.ft-quiz-blank {
+  /* Room for the handwritten hint as well as two typed digits. */
+  width: calc(2ch + 18px);
+  margin: 0;
+  padding: 2px 3px 1px;
+  border: 0;
+  border-bottom: 1.5px solid var(--ft-ink-soft);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--ft-mono);
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--ft-ink);
+  text-align: center;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color var(--ft-press);
+}
+
+.ft-quiz-blank--year {
+  width: calc(4ch + 12px);
+}
+
+.ft-quiz-blank--empty {
+  border-bottom-style: dashed;
+}
+
+/* A hint is something said, so handwritten, as an entry's empty blank is. */
+.ft-quiz-blank::placeholder {
+  font-family: var(--ft-script);
+  font-size: 15px;
+}
+
+.ft-quiz-blank:focus-visible {
+  border-bottom-color: var(--ft-gold-deep);
+  box-shadow: 0 1px 0 var(--ft-gold-deep);
+}
+
+.ft-quiz-blank[aria-invalid='true'] {
+  border-bottom-color: var(--ft-danger);
+  box-shadow: none;
+}
+
+/* The line under a row: why a date was refused, in red pen, or that a day was
+   cleared, in Ink Soft. It takes no room while it has nothing to say. */
+.ft-quiz-said {
+  font-family: var(--ft-script);
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ft-ink-soft);
+}
+
+.ft-quiz-said:empty {
+  display: none;
+}
+
+.ft-quiz-said--refused {
+  color: var(--ft-danger);
+}
+
+/* A cousin to choose: the quiz choice's toggle, with the person in it. */
+.ft-quiz-cousin {
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 9px 8px 10px 7px / 7px 10px 8px 9px;
+  transition:
+    background-color var(--ft-press),
+    box-shadow var(--ft-press);
+}
+
+@media (hover: hover) {
+  .ft-quiz-cousin:hover {
+    background: #f1efe8;
+  }
+}
+
+.ft-quiz-cousin[aria-pressed='true'] {
+  background: #f1efe8;
+  box-shadow: inset 0 0 0 1.5px var(--ft-ink);
+}
+
+.ft-quiz-cousin .ft-quiz-portrait {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.ft-quiz-cousin .ft-quiz-name {
+  font-size: 19px;
+}
+
+/* The phone: the whole screen, with no outline, corners or shadow, the answers
+   at the foot where a thumb is. */
+.ft-quiz--phone {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+}
+
+.ft-quiz--phone .ft-quiz-sheet {
+  height: 100%;
+  max-height: none;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-width: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ft-quiz--phone .ft-quiz-question {
+  margin-top: 12px;
+  font-size: 28px;
+}
+
+/* A finger needs 44px; the words stay their size and the press grows round them. */
+@media (pointer: coarse) {
+  .ft-quiz-link {
+    min-height: 44px;
+    font-size: 17px;
+  }
+
+  .ft-quiz-foot {
+    margin-top: 4px;
+  }
+
+  .ft-quiz-actions .ft-button {
+    padding: 13px;
+    font-size: 21px;
+  }
+
+  .ft-quiz-dove {
+    width: 48px;
+    height: 44px;
+    font-size: 20px;
+  }
+
+  .ft-quiz-row-head {
+    min-height: 44px;
+  }
+
+  .ft-quiz-blank {
+    padding-top: 10px;
+    padding-bottom: 4px;
+    font-size: 18px;
+  }
+
+  .ft-quiz-blank::placeholder {
+    font-size: 16px;
+  }
+
+  .ft-quiz-date-word {
+    font-size: 18px;
+  }
+
+  .ft-quiz-cousin {
+    min-height: 48px;
+  }
+
+  .ft-quiz-said {
+    font-size: 16px;
+  }
+}
