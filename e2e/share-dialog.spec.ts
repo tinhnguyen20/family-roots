@@ -27,6 +27,10 @@ test.describe('the share dialog', () => {
     await expect(dialog.getByRole('status')).toContainText('Copied')
     await expect(page.getByTestId('actions')).toHaveText('copyLink')
 
+    // Plain by default; quizzing whoever joins makes a new link, as a new role does.
+    await dialog.getByRole('button', { name: 'Quiz them when they join', pressed: false }).click()
+    await expect(dialog.getByTestId('share-dialog-link')).toHaveText(/\?join=harness-quiz-token/)
+
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     await expect(share).toBeFocused()

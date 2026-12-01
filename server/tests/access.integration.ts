@@ -17,6 +17,9 @@
  *   6. A ticket opens one socket, once, for one tree, for seconds; the access
  *      token in the url opens nothing
  *   7. A socket is closed when the access token that opened it expires
+ *   8. A quiz link is made and listed as one, and joining by it answers so, for
+ *      a new member and for one re-using it; a plain link answers not; a
+ *      revoked quiz link is refused like any other
  *
  * Prerequisites:
  *   - Redis and Postgres reachable at the URLs in server/.env
@@ -318,7 +321,39 @@ async function run() {
     await expiring.admitted
     expect('it is closed as expired', await closeCodeWithin(expiring, 4000), CLOSE_SESSION_EXPIRED)
 
-    console.log('\n[9] Only the owner deletes…')
+    console.log('\n[9] A quiz link says so, and only that is different…')
+    const { status: madeStatus, body: quizLink } = await apiCall(API_A, `/trees/${tree.id}/invites`, olive.token, 'POST', {
+      role: 'EDITOR',
+      quiz: true,
+    })
+    expect('a quiz link is made', madeStatus, 201)
+    expect('…and says it is one', quizLink.quiz, true)
+    const { body: plainLink } = await apiCall(API_A, `/trees/${tree.id}/invites`, olive.token, 'POST', { role: 'VIEWER' })
+    expect('a link made without asking is plain', plainLink.quiz, false)
+    const { body: links } = await apiCall(API_B, `/trees/${tree.id}/invites`, olive.token)
+    const listedAs = (id: string) => links.invites.find((i: { id: string }) => i.id === id)?.quiz
+    expect('the quiz link is listed as one', listedAs(quizLink.id), true)
+    expect('the plain link is listed as plain', listedAs(plainLink.id), false)
+
+    const quinn = await createUser(CLEANUP_PHONES[14], 'Quinn Quiz')
+    const { status: quizJoin, body: quizJoined } = await apiCall(API_A, `/trees/join/${quizLink.token}`, quinn.token, 'POST')
+    expect('joining by it works like any link', quizJoin, 200)
+    expect('…and answers that it is a quiz link', quizJoined.quiz, true)
+    expect('…with the role it grants', quizJoined.role, 'EDITOR')
+    const { status: quizAgain, body: quizRejoined } = await apiCall(API_B, `/trees/join/${quizLink.token}`, quinn.token, 'POST')
+    expect('the same member re-using it gets in', quizAgain, 200)
+    expect('…and is answered that it is a quiz link again', quizRejoined.quiz, true)
+
+    const pat = await createUser(CLEANUP_PHONES[15], 'Pat Plain')
+    const { body: plainJoined } = await apiCall(API_A, `/trees/join/${plainLink.token}`, pat.token, 'POST')
+    expect('joining by a plain link answers that it is not a quiz link', plainJoined.quiz, false)
+
+    const { body: revokedQuiz } = await apiCall(API_A, `/trees/${tree.id}/invites`, olive.token, 'POST', { role: 'VIEWER', quiz: true })
+    await apiCall(API_A, `/trees/${tree.id}/invites/${revokedQuiz.id}`, olive.token, 'DELETE')
+    const { status: afterQuizRevoke } = await apiCall(API_B, `/trees/join/${revokedQuiz.token}`, crowd[10].token, 'POST')
+    expect('a revoked quiz link is refused like any other', afterQuizRevoke, 404)
+
+    console.log('\n[10] Only the owner deletes…')
     const { status: ownerDeletes } = await apiCall(API_A, `/trees/${tree.id}`, olive.token, 'DELETE')
     expect('the owner deletes the tree', ownerDeletes, 204)
   } finally {

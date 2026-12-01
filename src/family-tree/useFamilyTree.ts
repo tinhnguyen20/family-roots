@@ -21,6 +21,10 @@ interface UiState {
   treeId: string
   /** The role a new invite link grants; the person's own role comes off the tree. */
   inviteRole: Role
+  /** A new invite link is a quiz link. Plain until someone chooses otherwise. */
+  inviteQuiz: boolean
+  /** Opened by joining through a quiz link, and the quiz has not ended yet. */
+  quizPending: boolean
   selectedId: string | null
   viewport?: Viewport
   /** The share screen is showing a tree made a moment ago, not one that was already there. */
@@ -37,6 +41,8 @@ function initialUi(route: Route = 'landing'): UiState {
     route,
     treeId: '',
     inviteRole: DEFAULT_INVITE_ROLE,
+    inviteQuiz: false,
+    quizPending: false,
     selectedId: null,
     newTree: false,
     sharing: false,
@@ -48,6 +54,7 @@ interface SharedLink {
   id: string
   token: string
   role: Role
+  quiz: boolean
   treeId: string
   /** Copied out with the button, so it may be in someone's messages by now. */
   copied: boolean
@@ -120,7 +127,9 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       role: snap.role,
       nodes: snap.nodes,
       edges: snap.edges,
-      loading: snap.status === 'loading',
+      // Idle too: a tree just opened renders once before its read starts, and
+      // nothing in that render is the tree yet (see TreeState.loading).
+      loading: snap.status === 'idle' || snap.status === 'loading',
       error: snap.error,
       treeGone: snap.goneReason,
       marks: snap.marks,
@@ -157,7 +166,15 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       // the share screen or the editor to pick up again.
       const left = session.snapshot().gone ? { treeId: '' } : {}
       setJoinError(null)
-      setUi((s) => ({ ...s, ...left, route, selectedId: null, sharing: false }))
+      // A quiz is only ever asked over the tree it was joined to: leaving drops it.
+      setUi((s) => ({
+        ...s,
+        ...left,
+        route,
+        selectedId: null,
+        sharing: false,
+        quizPending: route === 'editor' && s.quizPending,
+      }))
     },
     [session],
   )
@@ -316,10 +333,11 @@ export function useFamilyTree(startRoute: Route = 'landing') {
   /**
    * Mints the link the share screen shows. A link nobody copied has not been
    * sent anywhere, so the one it replaces is revoked rather than left working
-   * for a week: stepping through the roles leaves one live link, not four.
+   * for a week: stepping through the roles, or turning the quiz on and off,
+   * leaves one live link, not four.
    */
-  const ensureInvite = useCallback(async (treeId: string, role: Role) => {
-    const made = await createInvite(treeId, role)
+  const ensureInvite = useCallback(async (treeId: string, role: Role, quiz: boolean) => {
+    const made = await createInvite(treeId, role, quiz)
     const previous = linkRef.current
     const next: SharedLink = { ...made, treeId, copied: false }
     linkRef.current = next
@@ -353,7 +371,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     if (linkRef.current?.treeId === treeId || minting.current === treeId) return
     minting.current = treeId
     setInviteFailed(false)
-    ensureInvite(treeId, ui.inviteRole)
+    ensureInvite(treeId, ui.inviteRole, ui.inviteQuiz)
       // The box stays empty and says so; tapping the role or "try again" asks again.
       .catch(() => {
         if (minting.current === treeId) setInviteFailed(true)
@@ -361,7 +379,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       .finally(() => {
         if (minting.current === treeId) minting.current = null
       })
-  }, [showsLink, ui.treeId, ui.inviteRole, mustConfirmEmail, ensureInvite, inviteAttempt])
+  }, [showsLink, ui.treeId, ui.inviteRole, ui.inviteQuiz, mustConfirmEmail, ensureInvite, inviteAttempt])
 
   const retryInvite = useCallback(() => {
     setInviteFailed(false)
@@ -375,7 +393,15 @@ export function useFamilyTree(startRoute: Route = 'landing') {
    * tree's link or its people while the new one is being made.
    */
   const startCreate = useCallback(async () => {
-    setUi((s) => ({ ...s, route: 'create', treeId: '', inviteRole: DEFAULT_INVITE_ROLE, newTree: true }))
+    setUi((s) => ({
+      ...s,
+      route: 'create',
+      treeId: '',
+      inviteRole: DEFAULT_INVITE_ROLE,
+      inviteQuiz: false,
+      quizPending: false,
+      newTree: true,
+    }))
     const created = await createTree('New family tree')
     setUi((s) => ({ ...s, treeId: created.id }))
   }, [])
@@ -384,7 +410,8 @@ export function useFamilyTree(startRoute: Route = 'landing') {
    * The share screen for a tree that already exists: its invite link and who
    * has access. Opened from the editor's Share and from a row on the dashboard.
    * Arriving from another tree, the link's role starts again from the default,
-   * since the role picked there may be more than this person may grant here.
+   * since the role picked there may be more than this person may grant here,
+   * and the link is plain again. It leaves the editor, so a quiz there ends.
    */
   const openSharing = useCallback((treeId: string) => {
     setJoinError(null)
@@ -396,6 +423,8 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       newTree: false,
       sharing: false,
       inviteRole: s.treeId === treeId ? s.inviteRole : DEFAULT_INVITE_ROLE,
+      inviteQuiz: s.treeId === treeId && s.inviteQuiz,
+      quizPending: false,
     }))
   }, [])
 
@@ -403,21 +432,25 @@ export function useFamilyTree(startRoute: Route = 'landing') {
    * The share dialog over the editor: the tree's invite link and nothing else,
    * so a link can be sent without leaving the canvas. A link already held for
    * this tree is shown again; one held for another tree is not, and the role
-   * starts again from the default, as on the share screen.
+   * and the quiz start again from the defaults, as on the share screen.
    */
   const openShareDialog = useCallback(() => {
-    setUi((s) => ({
-      ...s,
-      sharing: true,
-      inviteRole: linkRef.current?.treeId === s.treeId ? linkRef.current.role : DEFAULT_INVITE_ROLE,
-    }))
+    setUi((s) => {
+      const held = linkRef.current?.treeId === s.treeId ? linkRef.current : null
+      return {
+        ...s,
+        sharing: true,
+        inviteRole: held ? held.role : DEFAULT_INVITE_ROLE,
+        inviteQuiz: held ? held.quiz : false,
+      }
+    })
   }, [])
 
   const closeShareDialog = useCallback(() => setUi((s) => ({ ...s, sharing: false })), [])
 
   const openTree = useCallback((treeId: string) => {
     setJoinError(null)
-    setUi((s) => ({ ...s, treeId, route: 'editor', selectedId: null, sharing: false }))
+    setUi((s) => ({ ...s, treeId, route: 'editor', selectedId: null, sharing: false, quizPending: false }))
   }, [])
 
   const joinAndOpen = useCallback(async (token: string) => {
@@ -431,17 +464,22 @@ export function useFamilyTree(startRoute: Route = 'landing') {
           ? 'That invite link has expired or been used up. Ask whoever sent it for a new one.'
           : 'Could not join that tree. Try the link again.',
       )
-      setUi((s) => ({ ...s, route: 'dashboard', selectedId: null }))
+      setUi((s) => ({ ...s, route: 'dashboard', selectedId: null, quizPending: false }))
       return
     }
     setJoinError(null)
+    // A quiz link quizzes whoever opens it, a member re-using it included.
     setUi((s) => ({
       ...s,
       treeId: tree.id,
       route: 'editor',
       selectedId: null,
+      quizPending: tree.quiz,
     }))
   }, [])
+
+  /** The quiz is over, answered or skipped: the tree is the tree from here on. */
+  const endQuiz = useCallback(() => setUi((s) => ({ ...s, quizPending: false })), [])
 
   const treeLink = link && link.treeId === ui.treeId ? `${window.location.origin}/?join=${link.token}` : ''
 
@@ -486,11 +524,26 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     const next = inviteRoles[(inviteRoles.indexOf(ui.inviteRole) + 1) % inviteRoles.length]
     setUi((s) => ({ ...s, inviteRole: next }))
     if (!ui.treeId || mustConfirmEmail) return
-    ensureInvite(ui.treeId, next).catch(() => {
+    ensureInvite(ui.treeId, next, ui.inviteQuiz).catch(() => {
       // The pill goes back to what the link on screen actually grants.
       setUi((s) => ({ ...s, inviteRole: linkRef.current?.role ?? s.inviteRole }))
     })
-  }, [inviteRoles, ui.inviteRole, ui.treeId, mustConfirmEmail, ensureInvite])
+  }, [inviteRoles, ui.inviteRole, ui.inviteQuiz, ui.treeId, mustConfirmEmail, ensureInvite])
+
+  /**
+   * "Quiz them when they join", on or off. A new link either way, the way a new
+   * role is, so the link in the box always does what the box says; the uncopied
+   * one it replaces is revoked.
+   */
+  const toggleInviteQuiz = useCallback(() => {
+    const next = !ui.inviteQuiz
+    setUi((s) => ({ ...s, inviteQuiz: next }))
+    if (!ui.treeId || mustConfirmEmail) return
+    ensureInvite(ui.treeId, ui.inviteRole, next).catch(() => {
+      // The choice goes back to what the link on screen actually is.
+      setUi((s) => ({ ...s, inviteQuiz: linkRef.current?.quiz ?? s.inviteQuiz }))
+    })
+  }, [ui.inviteQuiz, ui.inviteRole, ui.treeId, mustConfirmEmail, ensureInvite])
 
   return {
     state,
@@ -529,6 +582,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     sendLink,
     retryInvite,
     cycleRole,
+    toggleInviteQuiz,
     inviteRoles,
     sharedLinkId: link?.treeId === ui.treeId ? link.id : null,
     joinError,
@@ -539,6 +593,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
     closeShareDialog,
     openTree,
     joinAndOpen,
+    endQuiz,
   }
 }
 

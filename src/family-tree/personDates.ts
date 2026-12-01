@@ -137,10 +137,42 @@ export function daysInMonth(month: number, year: number | null): number {
   return MONTH_LENGTHS[month - 1]
 }
 
+/** Which of a person's two dates. */
+export type WhichDate = 'birth' | 'death'
+
 /** One choice in the entry: a part set to a value, or cleared with null. */
 export interface DateChange {
   field: 'year' | 'month' | 'day'
   value: number | null
+}
+
+/** How many digits a part of a date has when it is whole: four for a year, two for a month or a day. */
+const WHOLE: Record<DateChange['field'], number> = { year: 4, month: 2, day: 2 }
+
+/**
+ * What a typed blank holds: the digits typed and nothing else, two at most for
+ * a month or a day and four for a year, the number of digits that part has.
+ */
+export function blankDigits(field: DateChange['field'], typed: string): string {
+  return typed.replace(/\D/g, '').slice(0, WHOLE[field])
+}
+
+/**
+ * The choice a typed blank makes, or null while it is not one yet. This is
+ * the one rule for every blank a date is typed into, the entry's year and
+ * the quiz's three.
+ *
+ * An emptied blank clears its part. Anything shorter than whole is half-typed
+ * and no choice at all, since one digit may be the start of "31": it changes
+ * nothing, so a value refused once whole leaves nothing behind. A month or a
+ * day is also whole when `left` says the caret has left the blank holding one
+ * digit. A year is never a choice short of four digits.
+ */
+export function typedChange(field: DateChange['field'], typed: string, left = false): DateChange | null {
+  const digits = blankDigits(field, typed)
+  if (digits === '') return { field, value: null }
+  const whole = digits.length === WHOLE[field] || (left && field !== 'year')
+  return whole ? { field, value: Number(digits) } : null
 }
 
 /** Which rule a refused choice broke. */
@@ -195,7 +227,7 @@ export type EditOutcome =
  */
 export function editDate(
   person: { birth: string; death: string },
-  which: 'birth' | 'death',
+  which: WhichDate,
   change: DateChange,
   today: CalendarDay,
 ): EditOutcome {

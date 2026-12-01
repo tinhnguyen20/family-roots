@@ -197,6 +197,7 @@ export const createInviteSchema = z.object({
   role: roleSchema,
   expiresInDays: z.number().int().positive().max(30).default(7),
   maxUses: z.number().int().positive().max(50).default(10),
+  quiz: z.boolean().default(false),
 })
 
 // An admin changes a member's role, clears their mark, or both. Clearing only:

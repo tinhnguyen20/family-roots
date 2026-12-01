@@ -193,15 +193,21 @@ export interface CreatedInvite {
   id: string
   token: string
   role: Role
+  /** A quiz link: whoever joins by it is asked who they are before the tree opens. */
+  quiz: boolean
 }
 
-/** Expiry and the join limit are the server's defaults: a week and ten joins. */
-export async function createInvite(treeId: string, role: Role): Promise<CreatedInvite> {
-  const invite = await apiFetch<{ id: string; token: string; role: WireRole }>(`/trees/${treeId}/invites`, {
+/**
+ * Expiry and the join limit are the server's defaults: a week and ten joins.
+ * `quiz` goes as a real boolean, which is all the server takes.
+ */
+export async function createInvite(treeId: string, role: Role, quiz = false): Promise<CreatedInvite> {
+  const invite = await apiFetch<{ id: string; token: string; role: WireRole; quiz?: boolean }>(`/trees/${treeId}/invites`, {
     method: 'POST',
-    body: JSON.stringify({ role: wireOf(role) }),
+    body: JSON.stringify({ role: wireOf(role), quiz }),
   })
-  return { id: invite.id, token: invite.token, role: roleFromWire(invite.role) }
+  // A server from before quiz links sends no flag, and made a plain link.
+  return { id: invite.id, token: invite.token, role: roleFromWire(invite.role), quiz: invite.quiz ?? false }
 }
 
 /** A live link, as listed. Never its token: that is only shown to whoever made it. */
@@ -212,13 +218,16 @@ export interface InviteSummary {
   maxUses: number
   useCount: number
   createdBy: { userId: string; name: string | null } | null
+  /** A quiz link, labelled as one in the list. */
+  quiz: boolean
 }
 
 export async function listInvites(treeId: string): Promise<InviteSummary[]> {
-  const { invites } = await apiFetch<{ invites: (Omit<InviteSummary, 'role'> & { role: WireRole })[] }>(
-    `/trees/${treeId}/invites`,
-  )
-  return invites.map((i) => ({ ...i, role: roleFromWire(i.role) }))
+  const { invites } = await apiFetch<{
+    invites: (Omit<InviteSummary, 'role' | 'quiz'> & { role: WireRole; quiz?: boolean })[]
+  }>(`/trees/${treeId}/invites`)
+  // `quiz ?? false`: a server from before quiz links sends no field, and has only plain ones.
+  return invites.map((i) => ({ ...i, role: roleFromWire(i.role), quiz: i.quiz ?? false }))
 }
 
 export function revokeInvite(treeId: string, inviteId: string): Promise<void> {
@@ -267,7 +276,12 @@ export async function createWsTicket(treeId: string): Promise<string> {
   return ticket
 }
 
-export async function joinTree(token: string): Promise<TreeSummary> {
-  const t = await apiFetch<{ id: string; name: string; role: WireRole }>(`/trees/join/${token}`, { method: 'POST' })
-  return { id: t.id, name: t.name, role: roleFromWire(t.role), updatedAt: new Date().toISOString() }
+/** The tree joined, and whether the link used is a quiz link (for a member re-using one, too). */
+export type JoinedTree = TreeSummary & { quiz: boolean }
+
+export async function joinTree(token: string): Promise<JoinedTree> {
+  const t = await apiFetch<{ id: string; name: string; role: WireRole; quiz?: boolean }>(`/trees/join/${token}`, {
+    method: 'POST',
+  })
+  return { id: t.id, name: t.name, role: roleFromWire(t.role), updatedAt: new Date().toISOString(), quiz: t.quiz ?? false }
 }

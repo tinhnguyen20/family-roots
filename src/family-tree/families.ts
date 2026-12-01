@@ -21,7 +21,7 @@ import { NODE_H, NODE_W } from './types'
  * recorded, on the parent set where it is not. This file reads that and never
  * groups children a second way.
  *
- * Three judgements live in this file and nowhere else:
+ * Four judgements live in this file and nowhere else:
  *
  *  - *A family is two generations, never fewer.* A couple with no children is
  *    not one, and neither is a person joined to nobody.
@@ -31,6 +31,9 @@ import { NODE_H, NODE_W } from './types'
  *    the last generation and are reached again only by going up.
  *  - *Who belongs* is the parents and the children. Not a child's partner — the
  *    same line ./highlight draws round an immediate family.
+ *  - *Home* is the family a tree opens on for someone who has marked
+ *    themselves: the one they head (the furthest left, if they head several),
+ *    or failing that the one they were born into.
  *
  * Nothing here walks further than one step from a person, so a cycle in the
  * parentage cannot hang it.
@@ -77,15 +80,28 @@ export interface ParentLine {
 /** The one spelling of a set of parents. */
 const identityOf = (parents: string[]) => [...parents].sort().join('+')
 
+/** Where something stands on the canvas, and where it was recorded among its fellows. */
+interface Standing {
+  x: number
+  y: number
+  recorded: number
+}
+
+/** Left to right, the higher of two in one column first, and the order recorded after that. */
+const leftToRight = (a: Standing, b: Standing) => a.x - b.x || a.y - b.y || a.recorded - b.recorded
+
 /**
  * People in the order they stand on the canvas: left to right, the higher of
  * two in one column first, and the order recorded after that. Off the tree's
  * committed positions, so a drag in flight reorders nothing.
+ *
+ * Exported for the quiz (./quiz), which lists people "in canvas order" by this
+ * same rule rather than a second one.
  */
-function asTheyStand(graph: FamilyGraph, ids: string[]): string[] {
+export function asTheyStand(graph: FamilyGraph, ids: string[]): string[] {
   return ids
     .map((id, recorded) => ({ id, recorded, x: graph.person(id)?.x ?? 0, y: graph.person(id)?.y ?? 0 }))
-    .sort((a, b) => a.x - b.x || a.y - b.y || a.recorded - b.recorded)
+    .sort(leftToRight)
     .map((entry) => entry.id)
 }
 
@@ -116,6 +132,23 @@ export function familyById(graph: FamilyGraph, familyId: string): Family | null 
 /** The family this person is a child of, or null with no recorded parent. */
 export function familyOfChild(graph: FamilyGraph, personId: string): Family | null {
   return familiesOf(graph).find((family) => family.children.includes(personId)) ?? null
+}
+
+/**
+ * The family a tree opens on for someone who has marked themselves: the
+ * household they head, or failing that the one they were born into.
+ *
+ * With children by more than one partner, the one standing furthest left (by
+ * its box, then the higher of two, then the order recorded), so the choice
+ * stays put however the families were recorded. Null for someone with neither
+ * a child nor a parent recorded: there is nobody to frame them with.
+ */
+export function homeFamilyOf(graph: FamilyGraph, personId: string): Family | null {
+  const headed = familiesOf(graph)
+    .filter((family) => family.parents.includes(personId))
+    .map((family, recorded) => ({ family, recorded, ...familyBox(graph, family) }))
+    .sort(leftToRight)
+  return headed[0]?.family ?? familyOfChild(graph, personId)
 }
 
 /**

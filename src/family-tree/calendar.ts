@@ -242,7 +242,7 @@ const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 
 const CAKE = '🎂'
 /** U+1F54A with U+FE0F, the emoji presentation selector. */
-const DOVE = '\u{1F54A}\u{FE0F}'
+export const DOVE = '\u{1F54A}\u{FE0F}'
 
 const NOTHING_SAID: Record<CalendarFilter, string> = {
   living: 'No birthdays of living people recorded yet.',

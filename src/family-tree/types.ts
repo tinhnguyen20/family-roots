@@ -62,10 +62,21 @@ export interface TreeState {
   sharing: boolean
   /** The role a freshly minted invite link grants — not this person's own. */
   inviteRole: Role
+  /** A freshly minted invite link is a quiz link. Off until someone turns it on. */
+  inviteQuiz: boolean
+  /**
+   * This tree was opened by joining through a quiz link, and the quiz has not
+   * ended. In memory only: a reload, another tree or leaving the editor drops it.
+   */
+  quizPending: boolean
   selectedId: string | null
   viewport?: Viewport
   nodes: PersonNode[]
   edges: RelationEdge[]
+  /**
+   * The tree's first snapshot has not come in: its read has not started yet, or
+   * is under way. Until then there are no people, no role and no marks to go by.
+   */
   loading: boolean
   error: string | null
   /**

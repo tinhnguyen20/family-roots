@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { DID_NOT_GO_THROUGH } from '../auth/emailForm'
-import { MARK_TAKEN } from './photoCheck'
+import { markRefusal } from './photoCheck'
 import { pressable } from './pressable'
 import type { SelfMarkOffer } from './selfMark'
 
@@ -38,7 +37,7 @@ export function SelfMarkLine({ offer, onMark, failure }: SelfMarkLineProps) {
     setRefused(result === 'ok' ? null : result)
   }
   // Worded at render, so a failure reads the reason the session has just given.
-  const said = refused === 'taken' ? MARK_TAKEN : refused === 'failed' ? (failure ?? DID_NOT_GO_THROUGH) : null
+  const said = markRefusal(refused, failure)
 
   return (
     <div className="ft-entry-self" data-testid="self-mark">

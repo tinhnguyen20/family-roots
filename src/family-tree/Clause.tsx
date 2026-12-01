@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { displayName } from './personName'
 import { pressable } from './pressable'
 
 /**
@@ -22,9 +23,6 @@ export interface ClauseState {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
-
-/** A name nobody has typed yet still has to be something a finger can land on. */
-const shown = (name: string) => name.trim() || 'someone unnamed'
 
 /**
  * The words a clause opens with — "Child of", "Married to" — which are also
@@ -81,10 +79,10 @@ export function PersonLink({
     <span
       className="ft-kin-name ft-kin-name--link"
       data-kin={kin}
-      title={`Open ${shown(name)}`}
+      title={`Open ${displayName(name)}`}
       {...pressable(() => onSelect(id))}
     >
-      {shown(name)}
+      {displayName(name)}
     </span>
   )
 }

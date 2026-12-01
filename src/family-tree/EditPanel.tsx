@@ -6,11 +6,13 @@ import { ParentsEditor, type ParentsEditorProps } from './ParentsEditor'
 import { PartnerEditor, type PartnerEditorProps } from './PartnerEditor'
 import {
   MONTH_NAMES,
+  blankDigits,
   dateInWords,
   daysInMonth,
   editDate,
   localDay,
   readDate,
+  typedChange,
   type DateChange,
   type DateParts,
 } from './personDates'
@@ -395,9 +397,10 @@ function YearBlank({
   }
 
   const type = (typed: string) => {
-    const next = typed.replace(/\D/g, '').slice(0, 4)
+    const next = blankDigits('year', typed)
     setDraft(next)
-    if (next === '' || next.length === 4) onYear(next === '' ? null : Number(next))
+    const change = typedChange('year', next)
+    if (change) onYear(change.value)
     else onDraft()
   }
 

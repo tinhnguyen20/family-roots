@@ -1,5 +1,6 @@
 import { AccessPanel } from './AccessPanel'
 import { labelOf, type Role } from './permissions'
+import { QuizChoice } from './QuizChoice'
 import { ConfirmToInvite } from './UnconfirmedNote'
 
 interface CreateTreeProps {
@@ -16,6 +17,8 @@ interface CreateTreeProps {
   inviteRole: Role
   /** What tapping the role steps through: what this person may hand out. */
   inviteRoles: Role[]
+  /** The link quizzes whoever joins by it. */
+  inviteQuiz: boolean
   shareLink: string
   linkCopied: boolean
   /** No invite link while the account is unconfirmed: the box asks it to confirm instead. */
@@ -23,6 +26,7 @@ interface CreateTreeProps {
   onBack: () => void
   onTreeNameChange: (name: string) => void
   onCycleRole: () => void
+  onToggleQuiz: () => void
   onCopyLink: () => void
   onOpenEditor: () => void
 }
@@ -36,12 +40,14 @@ export function CreateTree({
   isNew,
   inviteRole,
   inviteRoles,
+  inviteQuiz,
   shareLink,
   linkCopied,
   mustConfirmEmail,
   onBack,
   onTreeNameChange,
   onCycleRole,
+  onToggleQuiz,
   onCopyLink,
   onOpenEditor,
 }: CreateTreeProps) {
@@ -92,6 +98,7 @@ export function CreateTree({
               <div style={{ marginTop: 9, fontFamily: 'var(--ft-mono)', fontSize: 10, color: 'var(--ft-ink-soft)' }}>
                 tap the role to cycle: {inviteRoles.map((r) => labelOf(r).toLowerCase()).join(' · ')}
               </div>
+              <QuizChoice on={inviteQuiz} inviteRole={inviteRole} onToggle={onToggleQuiz} />
             </>
           )}
         </div>

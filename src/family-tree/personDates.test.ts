@@ -12,6 +12,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   MONTH_NAMES,
+  blankDigits,
   boxLabel,
   boxYears,
   dateInWords,
@@ -20,6 +21,7 @@ import {
   listYears,
   localDay,
   readDate,
+  typedChange,
   writeDate,
 } from './personDates'
 
@@ -363,4 +365,41 @@ test('a box says a legacy date as it was written', () => {
 
 test('a box for someone with no name is still named', () => {
   assert.equal(boxLabel({ name: '  ', birth: '1952', death: '' }), 'Someone unnamed, born 1952')
+})
+
+// ── What a typed blank holds, and when it is a choice ───────────
+
+test('a blank keeps the digits typed and nothing else', () => {
+  assert.equal(blankDigits('year', '19a8-8'), '1988')
+  assert.equal(blankDigits('month', ' 0 3'), '03')
+  assert.equal(blankDigits('day', '–'), '')
+})
+
+test('a month or a day holds two digits and a year four, so a slip of the thumb goes no further', () => {
+  assert.equal(blankDigits('month', '123'), '12')
+  assert.equal(blankDigits('day', '0715'), '07')
+  assert.equal(blankDigits('year', '19985'), '1998')
+})
+
+test('a year is a choice at four digits, a month or a day at two, and an emptied blank clears its part', () => {
+  assert.deepEqual(typedChange('year', '1988'), { field: 'year', value: 1988 })
+  assert.deepEqual(typedChange('month', '03'), { field: 'month', value: 3 })
+  assert.deepEqual(typedChange('day', '31'), { field: 'day', value: 31 })
+  assert.deepEqual(typedChange('day', ''), { field: 'day', value: null })
+  assert.deepEqual(typedChange('year', ''), { field: 'year', value: null })
+})
+
+test('anything shorter is half-typed and not a choice yet: "3" may be the start of "31"', () => {
+  assert.equal(typedChange('year', '198'), null)
+  assert.equal(typedChange('month', '1'), null)
+  assert.equal(typedChange('day', '3'), null)
+  assert.equal(typedChange('day', '0'), null)
+})
+
+test('a month or a day left holding one digit is that number; a year is never a choice short of four', () => {
+  assert.deepEqual(typedChange('month', '1', true), { field: 'month', value: 1 })
+  assert.deepEqual(typedChange('day', '3', true), { field: 'day', value: 3 })
+  // A lone 0 left alone is a month 0, which the rules then refuse.
+  assert.deepEqual(typedChange('month', '0', true), { field: 'month', value: 0 })
+  assert.equal(typedChange('year', '198', true), null)
 })

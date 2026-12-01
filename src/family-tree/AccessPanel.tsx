@@ -148,6 +148,7 @@ export function AccessPanel({ treeId, myRole, myUserId, sharedLinkId }: AccessPa
                 {labelOf(l.role)}
                 {l.id === sharedLinkId ? ' (the link above)' : ''}
                 <span className="ft-access-meta">
+                  {l.quiz ? 'quiz · ' : ''}
                   {expiresIn(l.expiresAt, readAt)} · {l.useCount} of {l.maxUses} joins used
                   {l.createdBy?.name ? ` · made by ${l.createdBy.name}` : ''}
                 </span>
