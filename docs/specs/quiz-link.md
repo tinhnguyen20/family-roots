@@ -31,7 +31,9 @@ limit and revocation) that, once the relative has signed in and joined, asks up 
 pages of questions before the canvas opens. Every page can be skipped.
 
 1. **"What's your name?"** The relative types their name into the same search the tree's pickers
-   use and picks themselves. That marks the person as theirs ("This is me").
+   use and picks themselves. That marks the person as theirs ("This is me"). They are then
+   offered a photo of themselves for their box, unless it already has one, which everyone in the
+   tree will see. Skipping it costs nothing.
 2. **Your parents and grandparents.** "Are these your parents?", then "Are these your
    grandparents' birthdays?", with each birthday editable in place and a small 🕊️ to add or
    change a date of death.
@@ -44,7 +46,7 @@ The quiz then opens the tree framed on the relative's family, with their entry o
 on, whenever anyone who has marked themselves opens a tree, it opens on their family.
 
 Pages 2 and 3 change dates, so they are asked only of someone whose role lets them edit people.
-A relative invited to view is asked their name and nothing else. Nobody sees a name before they
+A relative invited to view is asked their name and for a photo of themselves, and nothing else. Nobody sees a name before they
 have signed in and joined.
 
 ## User Stories
@@ -62,8 +64,9 @@ have signed in and joined.
 5. As someone who can invite, I want a link I had not copied yet to be taken back when I switch,
    so that stepping through the choices does not leave links working that I never sent.
 6. As someone who can invite, I want to be told in one line what the quiz will ask, worded for the
-   role I chose ("They'll be asked who they are, and to check some birthdays" for an editor; "They'll
-   be asked who they are" for a viewer), so that I know what the person I send it to will see.
+   role I chose ("They'll be asked who they are, for a photo, and to check some birthdays" for an
+   editor; "They'll be asked who they are, and for a photo" for a viewer), so that I know what the
+   person I send it to will see.
 7. As someone who can invite, I want a quiz link to keep the role, expiry and join limit I chose,
    so that quizzing someone changes nothing about what they may do.
 8. As someone who shares a tree, I want quiz links labelled as such in the list of working links,
@@ -254,10 +257,37 @@ have signed in and joined.
     that the shape of the tree only changes in the editor.
 84. As someone else in the tree at the same time, I want quiz changes to appear live, like anyone's
     edits, so that I see what the relative filled in.
-85. As a relative invited to view, I want the quiz to change nothing but my own mark, so that the
-    quiz respects the role I was given.
+85. As a relative invited to view, I want the quiz to change nothing but my own mark and my own
+    photo, so that the quiz respects the role I was given.
 86. As anyone in the tree, I want a mark made through the quiz to be the same mark "This is me"
     makes, so that it can be moved or taken back in the same way.
+
+### A photo of yourself (added 2026-11-30, a step of page 1)
+
+87. As a relative who has just said who I am, I want to be offered a photo of myself, so that my box
+    on the canvas shows my face and not a placeholder.
+88. As a relative, I want that offer to be skippable, so that nobody is made to share a picture.
+89. As a relative, I want to choose a picture from my device (on a phone, its camera or library),
+    crop it and see it before it is used, the way the entry does it, so that I know how it will
+    look.
+90. As a relative, I want a line telling me that everyone in this tree will see the photo, so that I
+    decide with that in mind.
+91. As a relative invited to view or comment, I want the same offer, so that I am no less
+    recognisable than an editor.
+92. As a relative whose box already has a photo, I want not to be asked again, so that coming back by
+    a link does not nag me. (My entry still changes it.)
+93. As a relative whose picture is refused (the wrong kind of file, too small, too large), I want the
+    reason in a sentence and to be free to choose another or skip, so that I am never stuck.
+94. As a relative, I want my photo saved when I press "use photo" and nothing saved if I skip, so
+    that it is always clear whether it went through.
+95. As someone else in the tree at the same time, I want the new photo to appear at once, as any
+    photo does, so that I see who has arrived.
+96. As a relative on a phone, I want the crop to fit over the quiz with its buttons in reach, so
+    that I can finish with a thumb.
+97. As someone who started a tree, I want the photo step to use the same checks and upload limits as
+    the entry, so that the quiz opens no new way in for large or hostile files.
+98. As a relative who goes Back after saving a photo, I want to land on my name and not be asked for
+    a photo again, so that Back never loops.
 
 ## Implementation Decisions
 
@@ -271,6 +301,8 @@ have signed in and joined.
 - **Your family** (the home family): the family the tree opens on for a member who has marked
   themselves.
 - **Date row**: one person on page 2 or 3, with their birthday blanks and the 🕊️.
+- **Photo step**: the step of page 1 after the member has said who they are, offering a photo of
+  themselves.
 - Uses **mark** and **your person** exactly as the person-photos spec defines them, and **family**
   as the family browser defines it (one or two parents and the children they share). Interface copy
   says "sign in" and "account", never "log in" or "user".
@@ -296,7 +328,9 @@ have signed in and joined.
 ### Who is asked what
 
 - The quiz reads the member's role through the permissions module (`editPerson`), never by
-  comparing role names. With it: pages 1 to 3. Without it: page 1 only.
+  comparing role names. With it: pages 1 to 3. Without it: page 1 only. The photo step is part of
+  page 1, so every role is offered it: any member who has marked a person may set that person's
+  photo, the rule the entry already follows.
 - The role is the member's role in the tree, not the link's. A member re-using a link never gains
   a role from it, and so is asked only what their own role allows.
 
@@ -305,9 +339,9 @@ have signed in and joined.
 The main seam. A deep module in the style of the delete-tree flow and families: plain functions
 over a FamilyGraph, with no React, no network and no clock (today is passed in).
 
-- **Input**: a FamilyGraph snapshot, the member's marks (their own person and the people others
-  have marked), whether they may edit people, the answers so far, and the drafts on the current
-  page.
+- **Input**: a FamilyGraph snapshot, the id of the tree (to tell a photo that is this tree's from
+  anything else), the member's marks (their own person and the people others have marked),
+  whether they may edit people, the answers so far, and the drafts on the current page.
 - **It decides** which page and step comes next, what it offers, how each person is introduced,
   the wording of the questions, which writes a confirmed page makes, and how the quiz ends.
 - **Output**: either the next step or the end of the quiz.
@@ -325,6 +359,15 @@ over a FamilyGraph, with no React, no network and no clock (today is passed in).
   person's years and their recorded parents ("child of Mona and Bao"), worded by this module. A 409
   on marking adds that person to the module's taken set, so they leave the answers at once. "I'm
   not in the tree yet" and Skip without a mark end the quiz with no person.
+- **The photo step** follows the mark ("That's me", or "That's right" on a mark the member already
+  had) and comes before page 2, or before the end for a viewer. The page counter does not change.
+  It asks "Want to add a photo of yourself?" and says "Everyone in this tree will see it." The step
+  is left out when the member's person already has a photo that is this tree's (photo address
+  rules as everywhere else), or when the member may not change that person's photo. "Skip" and
+  "Next" both go on; Back returns to the name step. Because the step is left out once there is a
+  photo, Back from page 2 after saving one lands on the name step, not here. "Skip to the tree"
+  ends the quiz as everywhere. The module only decides whether the step is shown; the photo is
+  chosen, cropped and sent by the screen, as the mark is.
 - **Page 2** is skipped when the member's person has no recorded parents, or the member may not
   edit people. "Not quite" skips the grandparents step and page 3b (the cousins are found through
   the parents just disowned; the children, being the member's own, are still asked), and makes the
@@ -381,6 +424,15 @@ A second small seam beside families: given a FamilyGraph and a person, the famil
 - Page 1 reuses the relative picker and its result rows from the search work (#14). The picker
   gains a way to word its own placeholder and to have no "a new person" answer; it does not gain a
   second search.
+- The photo step reuses the entry's photo control as it is: the portrait slot, the device's own
+  picker (JPEG and PNG), the check before the crop, the crop with "use photo" and "cancel", and the
+  refusal sentences. It is saved at once when "use photo" is pressed, through the session command
+  the entry uses (so it is in the event log, live to everyone, and on the undo stack). It is not a
+  draft held until a page is confirmed, because "use photo" is its own explicit confirmation. The
+  crop opens over the quiz sheet and keeps its own Escape; the quiz stays where it is. "Skip" before
+  a photo is saved changes nothing; once one is saved the same place says "Next". A photo stays on
+  the person it was saved to, even if the member then goes back and says that was not them: it
+  can be removed in that person's entry.
 - The date row is a new component used by pages 2 and 3: portrait slot, name, MM / DD / YYYY
   number blanks, the 🕊️ as a toggle button with an accessible name ("Has died"), and the death line
   when pressed. The 🕊️ is written with the emoji presentation selector, as the Calendar's is.
@@ -426,6 +478,10 @@ A second small seam beside families: given a FamilyGraph and a person, the famil
   - A person removed mid-page drops out with their draft; the member's own person removed ends the
     quiz.
   - Endings: with a mark, the member's person and whether the entry opens; without, none.
+  - The photo step: shown after "That's me" and after "That's right"; left out when the person has
+    a photo that is this tree's (and shown for a photo address from another tree, or a full URL);
+    a viewer goes name, photo, end; "Skip" and "Next" both go on; Back returns to the name step; Back
+    from page 2 after a photo exists lands on the name step; the page counter is unchanged.
 - **Your family**: unit tests beside the families tests: a parent's family first, the leftmost of
   several, a child's family when there are no children, none for someone alone.
 - **Server**: extend the existing access integration script (prior art: its invite expiry,
@@ -436,8 +492,9 @@ A second small seam beside families: given a FamilyGraph and a person, the famil
 - **Browser**: one new spec on the editor harness, no server, in the default projects. The harness
   gains a `quiz` query parameter that sets "quiz pending" over the `family` fixture. One test walks
   page 1 (search, "That's me"), page 2 ("Yes", change a grandparent's birthday, press the 🕊️ and
-  enter a date of death, save), page 3a (save), and checks the canvas is framed on the member's
-  family with their entry open saying this is you and showing the new dates. A second test opens
+  enter a date of death, save), the photo step (choose a picture, "use photo"), page 3a (save), and checks the canvas is framed on
+  the member's family with their entry open saying this is you, showing the new dates and the new
+  photo. A second test opens
   the harness with a marked member and no quiz and checks the canvas opens framed on their family.
   The existing share-dialog test gains an assertion that the quiz choice is there; no new test for
   it. Wording, ordering, the viewer path and the cousin path live in the unit tests.
@@ -456,6 +513,9 @@ A second small seam beside families: given a FamilyGraph and a person, the famil
 - Letting a viewer change dates through the quiz. That would need a new write right; the owner
   chose page 1 only for viewers (2026-11-30).
 - Resuming an unfinished quiz after a reload, or retaking it from the dashboard.
+- A camera built into the quiz (the device's own picker offers the camera on a phone), photos of
+  anyone but the member, and changing or removing an existing photo from the quiz (the entry does
+  that).
 - Telling the person who sent the link what was answered. Changes show live and in the history;
   the access list already shows each member's person.
 - Approving quiz changes before they count.
@@ -479,5 +539,9 @@ A second small seam beside families: given a FamilyGraph and a person, the famil
   sent to their entry than given a way to rewire the tree from a quiz.
 - Edits are held until the page is confirmed because the quiz is a sequence of quick taps on a
   phone, where an entry's save-as-you-go would turn a mis-tap into a write.
+- The photo step was added on 2026-11-30 at the owner's request. It needs no server change: any
+  member who has marked a person may already set that person's photo, and uploads are held to the
+  entry's checks and limits. A photo is visible to everyone in the tree the moment it is saved, so
+  the step says so before asking.
 - This replaces the 2026-11-17 design. Its inviter-based questions found someone by deduction; the
   name search from #14 now finds them directly, and the quiz's job has grown to filling in dates.

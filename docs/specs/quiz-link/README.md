@@ -46,7 +46,8 @@ tickets that must be done before it starts. Tickets are built one at a time, in 
   your parent?"; "Yes"; "Not quite"; "Are these your grandparents' birthdays?"; "Are these your
   children's birthdays?"; "Which of these cousins do you know well?"; "None of them"; "Is this
   ‹name›'s birthday?"; "Yes, that's right"; "Skip"; "Skip to the tree"; "Back"; the 🕊️'s
-  accessible name "Has died". "Sign in" and "account", never "log in" or "user".
+  accessible name "Has died"; "Want to add a photo of yourself?"; "Everyone in this tree will see
+  it." (the photo control keeps its own words: "use photo", "cancel", "choose another", "remove"). "Sign in" and "account", never "log in" or "user".
 
 ## Verifying (every ticket, in the worktree)
 
@@ -72,3 +73,4 @@ tickets that must be done before it starts. Tickets are built one at a time, in 
 | 03 | Your family: open the tree on it | — |
 | 04 | The quiz module | — |
 | 05 | The quiz screen, its ending, and the docs | 02, 03, 04 |
+| 06 | A photo of yourself in the quiz | — (added 2026-11-30, after 01–05 were done) |
