@@ -138,6 +138,9 @@ const GRAPH = new FamilyGraph(PEOPLE, EDGES)
 
 const TODAY = { year: 2026, month: 11, day: 30 }
 
+/** The tree the quiz is asked in: a photo is this tree's only at an address under it. */
+const TREE = 't-quiz'
+
 /** Thao and Duc are marked by other accounts. */
 const TAKEN = ['thao', 'duc']
 
@@ -145,7 +148,7 @@ const setting = (
   { mine = null, role = 'editor', graph = GRAPH }: { mine?: string | null; role?: Role; graph?: FamilyGraph } = {},
 ): QuizSetting => {
   const marks: Marks = { mine, taken: TAKEN }
-  return { graph, marks, role, today: TODAY }
+  return { treeId: TREE, graph, marks, role, today: TODAY }
 }
 
 /** The quiz after these answers, each given to the step before it. */
@@ -177,10 +180,12 @@ const route = (s: QuizSetting, ...answers: Answer[]): string[] => {
 
 const me = (personId: string): Answer => ({ kind: 'me', personId })
 const YES: Answer = { kind: 'yes' }
+const SKIP: Answer = { kind: 'skip' }
 
 test('an editor with children is asked their name, parents, grandparents, then their children', () => {
-  assert.deepEqual(route(setting(), me('minh'), YES, YES, YES), [
+  assert.deepEqual(route(setting(), me('minh'), SKIP, YES, YES, YES), [
     'name',
+    'photo',
     'parents',
     'grandparents',
     'children',
@@ -191,8 +196,9 @@ test('an editor with children is asked their name, parents, grandparents, then t
 const NONE_OF_THEM: Answer = { kind: 'noneOfThem' }
 
 test('a childless editor is asked their name, parents, grandparents, then which cousins they know', () => {
-  assert.deepEqual(route(setting(), me('kim'), YES, YES, NONE_OF_THEM), [
+  assert.deepEqual(route(setting(), me('kim'), SKIP, YES, YES, NONE_OF_THEM), [
     'name',
+    'photo',
     'parents',
     'grandparents',
     'cousins',
@@ -200,25 +206,175 @@ test('a childless editor is asked their name, parents, grandparents, then which 
   ])
 })
 
-test('a viewer is asked their name and nothing else, on a quiz of one page', () => {
+test('after "That\'s me" an editor is offered a photo of themselves, still on page 1, before page 2', () => {
+  assert.deepEqual(route(setting(), me('kim')), ['name', 'photo'])
+  const step = walk(setting(), me('kim')).step
+  assert.equal(step.kind === 'photo' && step.question, 'Want to add a photo of yourself?')
+  assert.equal(step.kind === 'photo' && step.line, 'Everyone in this tree will see it.')
+  assert.equal(step.kind === 'photo' && step.person.id, 'kim')
+})
+
+test('a viewer is asked their name and for a photo, and nothing else, on a quiz of one page', () => {
   const viewer = setting({ role: 'viewer' })
 
-  assert.deepEqual(route(viewer, me('kim')), ['name', 'end'])
+  assert.deepEqual(route(viewer, me('kim'), SKIP), ['name', 'photo', 'end'])
   const first = startQuiz(viewer).step
   assert.equal(first.kind === 'name' && `${first.page} of ${first.pages}`, '1 of 1')
 })
 
 test('a member with no parents recorded goes from their name straight to page 3', () => {
-  assert.deepEqual(route(setting(), me('tam'), YES), ['name', 'children', 'end'])
+  assert.deepEqual(route(setting(), me('tam'), SKIP, YES), ['name', 'photo', 'children', 'end'])
 })
 
 test("a member whose parents have no parents recorded goes from Yes straight to page 3", () => {
-  assert.deepEqual(route(setting(), me('hung'), YES, YES), ['name', 'parents', 'children', 'end'])
+  assert.deepEqual(route(setting(), me('hung'), SKIP, YES, YES), ['name', 'photo', 'parents', 'children', 'end'])
 })
 
 test('a member with neither children nor cousins is not shown page 3', () => {
   // The second Bao: Duc's only child, and Duc his father's only child.
-  assert.deepEqual(route(setting(), me('bao2'), YES, YES), ['name', 'parents', 'grandparents', 'end'])
+  assert.deepEqual(route(setting(), me('bao2'), SKIP, YES, YES), [
+    'name',
+    'photo',
+    'parents',
+    'grandparents',
+    'end',
+  ])
+})
+
+// ── Page 1's photo step ──────────────────────────────────────────
+
+/** The fixture with these people shown with these photo fields, as the tree holds them. */
+const withPhotos = (photos: Record<string, string>) =>
+  new FamilyGraph(
+    PEOPLE.map((p) => (p.id in photos ? { ...p, photoUrl: photos[p.id] } : p)),
+    EDGES,
+  )
+
+/** A photo in this tree, and in another. */
+const HERE = `/trees/${TREE}/photos/p1`
+const ELSEWHERE = '/trees/t-other/photos/p1'
+
+test('"That\'s right" on a mark the member already had is followed by the photo step too', () => {
+  assert.deepEqual(route(setting({ mine: 'kim' }), me('kim')), ['name', 'photo'])
+})
+
+test('the photo step is left out when the member\'s person already shows a photo of this tree\'s', () => {
+  const s = setting({ graph: withPhotos({ kim: HERE }) })
+
+  assert.deepEqual(route(s, me('kim')), ['name', 'parents'])
+  assert.deepEqual(route(setting({ mine: 'kim', graph: withPhotos({ kim: HERE }) }), me('kim')), ['name', 'parents'])
+  // A viewer, who is asked nothing else, is done.
+  assert.deepEqual(route(setting({ role: 'viewer', graph: withPhotos({ kim: HERE }) }), me('kim')), ['name', 'end'])
+})
+
+test('another tree\'s photo address, or a full URL, is no photo here, so the step is shown', () => {
+  for (const photoUrl of [ELSEWHERE, 'https://example.com/kim.jpg', '/trees/t-quiz/photos/', 'kim.jpg']) {
+    const s = setting({ graph: withPhotos({ kim: photoUrl }) })
+    assert.deepEqual(route(s, me('kim')), ['name', 'photo'], photoUrl)
+  }
+})
+
+test("someone else's photo makes no difference: the step is about the member's own person", () => {
+  const s = setting({ graph: withPhotos({ minh: HERE, lan: HERE }) })
+  assert.deepEqual(route(s, me('kim')), ['name', 'photo'])
+})
+
+test('the photo step is part of page 1: the count is the same, 1 of 3 or 1 of 1', () => {
+  const count = (s: QuizSetting) => {
+    const { step } = walk(s, me('kim'))
+    return step.kind === 'photo' ? `${step.page} of ${step.pages}` : null
+  }
+  assert.equal(count(setting()), '1 of 3')
+  assert.equal(count(setting({ role: 'viewer' })), '1 of 1')
+  assert.equal(count(setting({ role: 'commenter' })), '1 of 1')
+})
+
+test('a viewer is offered the photo of themselves, though their mark is not yet in what the quiz was asked against', () => {
+  // `setting` has the member marked nobody: the session's mark comes back a moment after "That's me" is answered.
+  const viewer = setting({ role: 'viewer', mine: null })
+  assert.equal(walk(viewer, me('kim')).step.kind, 'photo')
+})
+
+test('Skip and Next both go on from the photo step, and neither writes anything', () => {
+  const s = setting()
+  const onPhoto = walk(s, me('kim'))
+
+  for (const given of [SKIP, YES]) {
+    const move = answer(onPhoto, s, given)
+    assert.equal(move.quiz.step.kind, 'parents', given.kind)
+    assert.deepEqual(move.writes, [], given.kind)
+  }
+  const viewer = setting({ role: 'viewer' })
+  for (const given of [SKIP, YES]) {
+    assert.deepEqual(ending(answer(walk(viewer, me('kim')), viewer, given).quiz), framed('kim'), given.kind)
+  }
+})
+
+test('Skip on page 1 for a member already marked passes the photo step with the rest of the page', () => {
+  assert.deepEqual(route(setting({ mine: 'kim' }), SKIP), ['name', 'parents'])
+})
+
+test('"Skip to the tree" on the photo step ends the quiz framed on the member, with their entry open', () => {
+  assert.deepEqual(ending(walk(setting(), me('minh'), { kind: 'skipToTree' })), framed('minh'))
+})
+
+test('Back from the photo step is the name step, which says who the member is', () => {
+  const back = walk(setting(), me('kim'), BACK).step
+  assert.equal(back.kind === 'name' && back.question, "You're Kim")
+  assert.equal(back.kind === 'name' && back.yours?.id, 'kim')
+})
+
+test('Back from page 2 is the photo step while there is no photo, and the name step once there is one', () => {
+  const s = setting()
+  const onParents = walk(s, me('kim'), SKIP)
+  assert.equal(answer(onParents, s, BACK).quiz.step.kind, 'photo')
+
+  // The photo was saved on the step; the tree now holds it, and the member went on with Next.
+  const saved = setting({ graph: withPhotos({ kim: HERE }) })
+  const onwards = answer(walk(s, me('kim')), saved, YES).quiz
+  assert.equal(onwards.step.kind, 'parents')
+  const back = answer(onwards, saved, BACK).quiz.step
+  assert.equal(back.kind === 'name' && back.yours?.id, 'kim')
+  // And from the name step, "That's right" goes on to page 2: Back never loops.
+  assert.deepEqual(route(saved, me('kim'), BACK, me('kim')), ['name', 'parents', 'name', 'parents'])
+})
+
+test('Back from the name step after saving a photo, and "That\'s right", is not asked for a photo again', () => {
+  const s = setting()
+  const saved = setting({ graph: withPhotos({ kim: HERE }) })
+  const quiz = answer(answer(walk(s, me('kim')), saved, BACK).quiz, saved, me('kim')).quiz
+  assert.equal(quiz.step.kind, 'parents')
+})
+
+test('a photo saved on the photo step is shown there as saved, and the step stays until the member goes on', () => {
+  const s = setting()
+  const onPhoto = walk(s, me('kim'))
+  const shown = (quiz: Quiz) =>
+    quiz.step.kind === 'photo' ? { saved: quiz.step.saved, photoUrl: quiz.step.person.photoUrl } : quiz.step.kind
+
+  assert.deepEqual(shown(onPhoto), { saved: false, photoUrl: '' })
+  const saved = setting({ graph: withPhotos({ kim: HERE }) })
+  const afterSave = settle(onPhoto, saved)
+  assert.deepEqual(shown(afterSave), { saved: true, photoUrl: HERE })
+  // The question does not change, so the screen does not take the keyboard back to it.
+  assert.equal(afterSave.step.kind === 'photo' && afterSave.step.question, 'Want to add a photo of yourself?')
+  // Removed again (an undo, or the control's "remove"): the step offers it again.
+  assert.deepEqual(shown(settle(afterSave, s)), { saved: false, photoUrl: '' })
+  // A photo that is not this tree's was never saved here.
+  const elsewhere = setting({ graph: withPhotos({ kim: ELSEWHERE }) })
+  assert.deepEqual(shown(settle(onPhoto, elsewhere)), { saved: false, photoUrl: ELSEWHERE })
+})
+
+test('a tree change that does not touch the member on the photo step hands back the very same quiz', () => {
+  const onPhoto = walk(setting(), me('kim'))
+  assert.equal(settle(onPhoto, setting({ graph: withPhotos({ nam: HERE }) })), onPhoto)
+  const afterSave = settle(onPhoto, setting({ graph: withPhotos({ kim: HERE }) }))
+  assert.equal(settle(afterSave, setting({ graph: withPhotos({ kim: HERE }) })), afterSave)
+})
+
+test("the member's own person removed while on the photo step ends the quiz with nobody to frame", () => {
+  const onPhoto = walk(setting(), me('kim'))
+  assert.deepEqual(ending(settle(onPhoto, setting({ graph: without('kim') }))), NOBODY)
 })
 
 // ── Page 1: what's your name ─────────────────────────────────────
@@ -273,9 +429,10 @@ test('"Not me" turns page 1 back into the question, and a new answer moves on wi
 
   assert.equal(quiz.step.kind === 'name' && quiz.step.question, "What's your name?")
   assert.equal(quiz.step.kind === 'name' && quiz.step.yours, null)
-  assert.deepEqual(route(s, { kind: 'notMe' }, me('minh'), YES, YES, YES), [
+  assert.deepEqual(route(s, { kind: 'notMe' }, me('minh'), SKIP, YES, YES, YES), [
     'name',
     'name',
+    'photo',
     'parents',
     'grandparents',
     'children',
@@ -294,8 +451,6 @@ const framed = (personId: string) => ({ personId, openEntry: true, unmark: false
 test('"I\'m not in the tree yet" ends the quiz with nobody to frame', () => {
   assert.deepEqual(ending(walk(setting(), { kind: 'notInTree' })), NOBODY)
 })
-
-const SKIP: Answer = { kind: 'skip' }
 
 test('Skip on page 1 ends the quiz for someone not marked, and goes on for someone who is', () => {
   assert.deepEqual(ending(walk(setting(), SKIP)), NOBODY)
@@ -322,7 +477,7 @@ test('"Not me" and then nobody chosen takes the mark back, however the quiz is l
 test('"Not me" and then somebody chosen moves the mark instead, so nothing is taken back', () => {
   const s = setting({ mine: 'kim' })
 
-  assert.deepEqual(ending(walk(s, NOT_ME, me('minh'), YES, YES, YES)), framed('minh'))
+  assert.deepEqual(ending(walk(s, NOT_ME, me('minh'), SKIP, YES, YES, YES)), framed('minh'))
   assert.deepEqual(ending(walk(s, NOT_ME, me('minh'), { kind: 'skipToTree' })), framed('minh'))
   // Back to page 1 after choosing, and away again from there: the choice stands.
   assert.deepEqual(ending(walk(s, NOT_ME, me('minh'), { kind: 'back' }, SKIP, { kind: 'skipToTree' })), framed('minh'))
@@ -341,14 +496,14 @@ test('a mark is only taken back while it is still on the person disowned', () =>
 })
 
 test('the quiz ends framed on the member it was told about, with their entry open', () => {
-  assert.deepEqual(ending(walk(setting(), me('minh'), YES, YES, YES)), framed('minh'))
-  assert.deepEqual(ending(walk(setting({ role: 'viewer' }), me('kim'))), framed('kim'))
+  assert.deepEqual(ending(walk(setting(), me('minh'), SKIP, YES, YES, YES)), framed('minh'))
+  assert.deepEqual(ending(walk(setting({ role: 'viewer' }), me('kim'), SKIP)), framed('kim'))
 })
 
 // ── Page 2: parents and grandparents ─────────────────────────────
 
 const parentsStep = (personId: string) => {
-  const step = walk(setting(), me(personId)).step
+  const step = walk(setting(), me(personId), SKIP).step
   assert.equal(step.kind, 'parents')
   return step.kind === 'parents' ? { question: step.question, parents: step.parents.map((p) => p.name) } : null
 }
@@ -367,29 +522,35 @@ const NOT_QUITE: Answer = { kind: 'notQuite' }
 
 test('"Not quite" skips the grandparents and the cousins, who are found through the parents just disowned', () => {
   // Kim is childless: her cousins are her parents' nephews and nieces.
-  assert.deepEqual(route(setting(), me('kim'), NOT_QUITE), ['name', 'parents', 'end'])
-  assert.deepEqual(ending(walk(setting(), me('kim'), NOT_QUITE)), framed('kim'))
-  assert.deepEqual(ending(walk(setting(), me('bao2'), NOT_QUITE)), framed('bao2'))
+  assert.deepEqual(route(setting(), me('kim'), SKIP, NOT_QUITE), ['name', 'photo', 'parents', 'end'])
+  assert.deepEqual(ending(walk(setting(), me('kim'), SKIP, NOT_QUITE)), framed('kim'))
+  assert.deepEqual(ending(walk(setting(), me('bao2'), SKIP, NOT_QUITE)), framed('bao2'))
   // Only "Not quite" does: Skip leaves the parents alone, and the cousins are still asked about.
-  assert.deepEqual(route(setting(), me('kim'), SKIP, NONE_OF_THEM), ['name', 'parents', 'cousins', 'end'])
+  assert.deepEqual(route(setting(), me('kim'), SKIP, SKIP, NONE_OF_THEM), [
+    'name',
+    'photo',
+    'parents',
+    'cousins',
+    'end',
+  ])
 })
 
 test('"Not quite" still asks about the member\'s own children, then ends with their entry open', () => {
   const s = setting()
-  assert.deepEqual(route(s, me('minh'), NOT_QUITE, YES), ['name', 'parents', 'children', 'end'])
-  assert.deepEqual(route(s, me('minh'), NOT_QUITE, SKIP), ['name', 'parents', 'children', 'end'])
-  assert.deepEqual(ending(walk(s, me('minh'), NOT_QUITE, YES)), framed('minh'))
+  assert.deepEqual(route(s, me('minh'), SKIP, NOT_QUITE, YES), ['name', 'photo', 'parents', 'children', 'end'])
+  assert.deepEqual(route(s, me('minh'), SKIP, NOT_QUITE, SKIP), ['name', 'photo', 'parents', 'children', 'end'])
+  assert.deepEqual(ending(walk(s, me('minh'), SKIP, NOT_QUITE, YES)), framed('minh'))
 
   // The page is the one the member would have had, counted the same: "3 of 3".
-  const step = walk(s, me('minh'), NOT_QUITE).step
+  const step = walk(s, me('minh'), SKIP, NOT_QUITE).step
   assert.equal(step.kind === 'children' && `${step.page} of ${step.pages}`, '3 of 3')
   assert.deepEqual(step.kind === 'children' && step.rows.map((row) => row.person.name), ['An', 'Kim'])
   // And Back from it is the parents, asked again.
-  assert.equal(answer(walk(s, me('minh'), NOT_QUITE), s, BACK).quiz.step.kind, 'parents')
+  assert.equal(answer(walk(s, me('minh'), SKIP, NOT_QUITE), s, BACK).quiz.step.kind, 'parents')
 })
 
 const grandparentsOf = (personId: string) => {
-  const step = walk(setting(), me(personId), YES).step
+  const step = walk(setting(), me(personId), SKIP, YES).step
   assert.equal(step.kind, 'grandparents')
   if (step.kind !== 'grandparents') return null
   return {
@@ -412,7 +573,7 @@ test('a parent with no parents recorded has no group, so only recorded grandpare
 // ── Page 3 ────────────────────────────────────────────────────────
 
 test("page 3a shows a member's children by every partner, left to right as they stand", () => {
-  const step = walk(setting(), me('minh'), YES, YES).step
+  const step = walk(setting(), me('minh'), SKIP, YES, YES).step
 
   assert.equal(step.kind === 'children' && step.question, "Are these your children's birthdays?")
   // Kim was recorded first; An, Minh's child with Thao, stands to her left.
@@ -420,7 +581,7 @@ test("page 3a shows a member's children by every partner, left to right as they 
 })
 
 test('page 3b offers first cousins under the aunt or uncle by blood they come through, half-cousins in', () => {
-  const step = walk(setting(), me('kim'), YES, YES).step
+  const step = walk(setting(), me('kim'), SKIP, YES, YES).step
 
   assert.equal(step.kind === 'cousins' && step.question, 'Which of these cousins do you know well?')
   // Groups as the aunts and uncles stand, cousins as they stand. Linh comes
@@ -434,7 +595,7 @@ test('page 3b offers first cousins under the aunt or uncle by blood they come th
 
 /** Kim on the cousins page, with these cousins chosen, in the order pressed. */
 const choosing = (s: QuizSetting, ...cousins: string[]): Quiz =>
-  cousins.reduce((quiz, id) => toggleCousin(quiz, s, id), walk(s, me('kim'), YES, YES))
+  cousins.reduce((quiz, id) => toggleCousin(quiz, s, id), walk(s, me('kim'), SKIP, YES, YES))
 
 const cousinLine = (quiz: Quiz) =>
   quiz.step.kind === 'cousin' ? `${quiz.step.question} ${quiz.step.place} of ${quiz.step.of}` : quiz.step.kind
@@ -474,7 +635,7 @@ test('"Skip to the tree" on a cousin skips the rest and ends framed on the membe
 // ── Date rows ─────────────────────────────────────────────────────
 
 /** Kim's grandparents' page. */
-const grandparentsPage = (s: QuizSetting = setting()) => walk(s, me('kim'), YES)
+const grandparentsPage = (s: QuizSetting = setting()) => walk(s, me('kim'), SKIP, YES)
 
 const rowsOf = (quiz: Quiz) => {
   const { step } = quiz
@@ -773,7 +934,7 @@ test('a graph that changed nothing the quiz shows hands back the very same quiz'
 test('a page left with nobody on it moves on as Skip would, writing nothing', () => {
   const s = setting()
   // Minh's grandparents' page shows Tam alone.
-  const onTam = walk(s, me('minh'), YES)
+  const onTam = walk(s, me('minh'), SKIP, YES)
   const move = answer(onTam, setting({ graph: without('tam') }), YES)
 
   assert.equal(settle(onTam, setting({ graph: without('tam') })).step.kind, 'children')
@@ -796,13 +957,15 @@ test('a chosen cousin removed from the tree is passed over, and the count shrink
 const BACK: Answer = { kind: 'back' }
 
 test('Back goes to the step before, all the way to page 1, which then says who the member is', () => {
-  assert.deepEqual(route(setting(), me('kim'), YES, YES, BACK, BACK, BACK, BACK), [
+  assert.deepEqual(route(setting(), me('kim'), SKIP, YES, YES, BACK, BACK, BACK, BACK, BACK), [
     'name',
+    'photo',
     'parents',
     'grandparents',
     'cousins',
     'grandparents',
     'parents',
+    'photo',
     'name',
     'name',
   ])
@@ -844,7 +1007,7 @@ test('an answer that is not one the step on screen offers changes nothing', () =
   for (const stray of [NOT_QUITE, NONE_OF_THEM, me('an'), { kind: 'notInTree' } as Answer]) {
     assert.equal(answer(onGrandparents, s, stray).quiz.step, onGrandparents.step, stray.kind)
   }
-  const onParents = walk(s, me('kim'))
+  const onParents = walk(s, me('kim'), SKIP)
   assert.equal(answer(onParents, s, NONE_OF_THEM).quiz.step, onParents.step)
   assert.equal(answer(walk(s), s, YES).quiz.step.kind, 'name')
   // Nobody can be someone the tree no longer has.

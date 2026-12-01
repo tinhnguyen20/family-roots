@@ -1781,6 +1781,9 @@ function FlowCanvas(ft: FlowCanvasProps) {
           markSelf={markSelf}
           failure={state.error}
           onWrite={ft.updateNode}
+          onSetPhoto={setPhotoFromPicture}
+          onRemovePhoto={removePhoto}
+          onCropChange={setCropOpen}
           onEnd={endQuizOn}
         />
       )}

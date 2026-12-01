@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { FamilyGraph } from './familyGraph'
-import type { Role } from './permissions'
+import { mayChangePhoto, type Role } from './permissions'
 import { PersonPicker } from './PersonPicker'
+import { PhotoControl } from './PhotoControl'
 import { localDay, type DateChange, type WhichDate } from './personDates'
 import { markRefusal } from './photoCheck'
 import { PortraitSlot } from './PortraitSlot'
@@ -41,6 +42,12 @@ interface QuizScreenProps {
   failure: string | null
   /** One person's changed dates, sent the way an entry's date edit is. */
   onWrite: (personId: string, patch: QuizWrite['patch']) => void
+  /** The photo step's "use photo": the session's command for it, which answers whether it was saved. */
+  onSetPhoto: (personId: string, picture: Blob) => Promise<boolean>
+  /** The photo control's "remove", at once, as in the entry. */
+  onRemovePhoto: (personId: string) => void
+  /** Told when the photo's crop opens and closes, as the entry's is. */
+  onCropChange: (open: boolean) => void
   /** The quiz is over: frame this person (or nobody), and open their entry or not. */
   onEnd: (personId: string | null, openEntry: boolean) => void
 }
@@ -56,12 +63,25 @@ interface QuizScreenProps {
  * inside, and Escape does nothing, because a quiz left is not asked again.
  * "Skip to the tree" is the way out, on every step.
  */
-export function QuizScreen({ treeId, graph, marks, role, phone, markSelf, failure, onWrite, onEnd }: QuizScreenProps) {
+export function QuizScreen({
+  treeId,
+  graph,
+  marks,
+  role,
+  phone,
+  markSelf,
+  failure,
+  onWrite,
+  onSetPhoto,
+  onRemovePhoto,
+  onCropChange,
+  onEnd,
+}: QuizScreenProps) {
   // Read once, for drawing; anything that checks a date against today reads
   // it again when it is asked (see `now`).
   const [today] = useState(() => localDay(new Date()))
-  const setting: QuizSetting = { graph, marks, role, today }
-  const now = (): QuizSetting => ({ graph, marks, role, today: localDay(new Date()) })
+  const setting: QuizSetting = { treeId, graph, marks, role, today }
+  const now = (): QuizSetting => ({ treeId, graph, marks, role, today: localDay(new Date()) })
 
   const [asked, setAsked] = useState(() => startQuiz(setting))
   // The quiz against this render's tree: nobody gone is shown or written to.
@@ -178,6 +198,33 @@ export function QuizScreen({ treeId, graph, marks, role, phone, markSelf, failur
           ),
         }
       }
+      case 'photo': {
+        const { person, saved } = step
+        return {
+          body: (
+            <div className="ft-quiz-photo">
+              {/* The entry's own control: saved at once on "use photo", through
+                  the session, and asked of the member's mark as it stands now. */}
+              <PhotoControl
+                key={`photo-${person.id}`}
+                personId={person.id}
+                name={person.name}
+                photoUrl={person.photoUrl}
+                treeId={treeId}
+                mayChange={mayChangePhoto(role, person.id, marks.mine)}
+                onSetPhoto={(picture) => onSetPhoto(person.id, picture)}
+                onRemovePhoto={() => onRemovePhoto(person.id)}
+                failure={failure}
+                onCropChange={onCropChange}
+              />
+              <p className="ft-quiz-photo-line">{step.line}</p>
+            </div>
+          ),
+          // Nothing is saved by going on without a photo, so before one is
+          // the foot's "Skip" is the way on; once it is, "Next" takes its place.
+          actions: saved ? <Primary onPress={() => give({ kind: 'yes' })}>Next</Primary> : null,
+        }
+      }
       case 'parents':
         return {
           body: (
@@ -283,11 +330,25 @@ function QuizSheet({
   const question = useRef<HTMLHeadingElement | null>(null)
   const questionId = useId()
 
+  // Escape does nothing here (onCancel below), but a browser only lets a page
+  // refuse a close request once between key presses that count as the person
+  // acting: a second Escape in a row, with the crop's between them for one,
+  // closes the dialog outright. So it is put back whenever it was not this
+  // component that closed it.
+  const leaving = useRef(false)
   useLayoutEffect(() => {
     const el = dialog.current
+    leaving.current = false
     el?.showModal()
-    return () => el?.close()
+    return () => {
+      leaving.current = true
+      el?.close()
+    }
   }, [])
+  const keepOpen = () => {
+    const el = dialog.current
+    if (!leaving.current && el && !el.open) el.showModal()
+  }
 
   // Each new step is read from its question, and the keyboard starts there.
   // Keyed on what is asked, so typing in a blank never takes the caret away.
@@ -305,6 +366,7 @@ function QuizSheet({
       aria-labelledby={questionId}
       data-testid="quiz"
       onCancel={(e) => e.preventDefault()}
+      onClose={keepOpen}
     >
       <div className="ft-quiz-sheet">
         <div className="ft-quiz-top">
@@ -326,9 +388,12 @@ function QuizSheet({
               ‹ Back
             </span>
           )}
-          <span className="ft-quiz-link ft-quiz-skip" {...pressable(() => onAnswer({ kind: 'skip' }))}>
-            Skip
-          </span>
+          {/* A photo saved, "Next" is the answer and takes Skip's place. */}
+          {!(step.kind === 'photo' && step.saved) && (
+            <span className="ft-quiz-link ft-quiz-skip" {...pressable(() => onAnswer({ kind: 'skip' }))}>
+              Skip
+            </span>
+          )}
         </div>
       </div>
     </dialog>

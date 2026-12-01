@@ -1,7 +1,7 @@
 /**
  * The quiz a quiz link asks whoever joins by it (docs/specs/quiz-link.md, "The
- * quiz module"): who they are, then their parents' and grandparents' dates,
- * then their children's, or their cousins'.
+ * quiz module"): who they are, and a photo of themselves, then their parents'
+ * and grandparents' dates, then their children's, or their cousins'.
  *
  * Everything the quiz screen shows is decided here, and the screen holds
  * nothing but the `Quiz` value this module hands it. Plain functions over a
@@ -12,12 +12,19 @@
  * The exported surface:
  *
  *   QuizSetting            what the quiz is asked against, built fresh on every
- *                          render: the graph, the member's marks, their role in
- *                          the tree, and today (`localDay(new Date())`).
+ *                          render: the id of the tree, the graph, the member's
+ *                          marks, their role in the tree, and today
+ *                          (`localDay(new Date())`).
  *   startQuiz(setting)     the quiz, on page 1.
- *   quiz.step              what is on screen, a `Step`, one of seven kinds:
+ *   quiz.step              what is on screen, a `Step`, one of eight kinds:
  *     name                   page 1: "What's your name?", or "You're Kim" with
  *                            `yours` when the member is already marked.
+ *     photo                  page 1, once the member has said who they are:
+ *                            "Want to add a photo of yourself?", the `line`
+ *                            "Everyone in this tree will see it.", the `person`
+ *                            as the tree has them now, and whether a photo is
+ *                            `saved` yet (the button says "Skip" until then,
+ *                            "Next" after). Both answer `skip` and `yes`.
  *     parents                page 2: `parents`, and the question by count and
  *                            recorded sex ("Is this your mother?").
  *     grandparents           page 2: `groups` of date rows under "Lan's parents".
@@ -54,6 +61,12 @@
  * "Not me" turns the page back into the question, and takes nothing back by
  * itself: the member may yet choose someone, which moves the mark there.
  *
+ * The photo step is the screen's to carry out, as the mark is: the module only
+ * decides whether to show it. The photo is chosen, cropped and sent through the
+ * session as an entry's is, at once on "use photo", and what comes back is the
+ * tree holding the photo, which `settle` shows as `saved`. Nothing about it is
+ * an answer, a draft or a write here.
+ *
  * The one way the quiz takes a mark back (the owner's decision, 2026-11-30):
  * "Not me", and then the quiz left with nobody chosen ("I'm not in the tree
  * yet", Skip, "Skip to the tree"). The member has said the mark is wrong, so
@@ -66,12 +79,29 @@
  *
  *  - *Who is asked what* is the member's role in the tree, asked of
  *    ./permissions (`editPerson`): with it, pages 1 to 3; without it, page 1
- *    and the end. Page 2 is skipped with no parent recorded, its grandparents
+ *    and the end. Page 1's photo step is every role's, since any member who has
+ *    marked a person may set that person's photo. Page 2 is skipped with no
+ *    parent recorded, its grandparents
  *    step with no grandparent, and page 3 when it would offer nobody. Page 3
  *    is the children with any child recorded, else the first cousins. "Not
  *    quite" to the parents skips the grandparents and the cousins, who are
  *    found through the parents just disowned; the member's own children are
  *    still asked about.
+ *  - *The photo step* follows the mark ("That's me", or "That's right" on a
+ *    mark the member already had) and comes before page 2, or before the end
+ *    for a viewer. It is part of page 1, so the count does not change. It is
+ *    left out when the member's person already shows a photo that is this
+ *    tree's (./photoAddress, by the `treeId` the setting carries: another
+ *    tree's address, a full URL and the like are no photo) or when
+ *    ./permissions' `mayChangePhoto` says the member may not change it. That
+ *    is asked of the person the member has just said is them, not of the mark
+ *    in the setting, which the session may not have handed over yet. `skip`
+ *    and `yes` both go on to page 2 (the end, for a viewer); Back is the name
+ *    step, and since the step is left out once there is a photo, Back from
+ *    page 2 after saving one is the name step too, never a loop. "Skip" on
+ *    page 1 itself, for a member already marked, is Skip for the whole page,
+ *    this step with it. The step is drawn again as the tree changes under it
+ *    (`settle`), because the photo arriving is what it is for.
  *  - *First cousins* are FamilyGraph's kinship of degree 1, removed 0, which
  *    takes in half-cousins, under the aunt or uncle by blood they come
  *    through. Every list is in canvas order (./families' `asTheyStand`).
@@ -101,7 +131,8 @@
 import { nameInSentence } from './candidacy'
 import { asTheyStand, familyOfChild, inWords } from './families'
 import type { FamilyGraph } from './familyGraph'
-import { can, type Role } from './permissions'
+import { can, mayChangePhoto, type Role } from './permissions'
+import { photoAddressFor } from './photoAddress'
 import type { PickablePerson } from './personChoices'
 import {
   editDate,
@@ -119,6 +150,8 @@ import type { Marks } from './types'
 
 /** What the quiz is asked against: the newest of each, every time. */
 export interface QuizSetting {
+  /** The tree being asked in: a photo is this tree's only at an address under it. */
+  treeId: string
   graph: FamilyGraph
   /** The member's own mark and the people other accounts have marked. */
   marks: Marks
@@ -227,6 +260,7 @@ interface OnPage<P extends 1 | 2 | 3> {
 /** What is on screen. */
 export type Step =
   | ({ kind: 'name'; yours: QuizPerson | null } & OnPage<1>)
+  | ({ kind: 'photo'; person: QuizPerson; line: string; saved: boolean } & OnPage<1>)
   | ({ kind: 'parents'; parents: QuizPerson[] } & OnPage<2>)
   | ({ kind: 'grandparents'; groups: RowGroup[] } & OnPage<2>)
   | ({ kind: 'children'; rows: DateRow[] } & OnPage<3>)
@@ -406,6 +440,16 @@ export function settle(quiz: Quiz, setting: QuizSetting): Quiz {
   switch (step.kind) {
     case 'name':
       return quiz
+    case 'photo': {
+      // The one step drawn again as the tree changes under it: saving the photo
+      // is what it is for, so it shows the photo and says it is saved, and
+      // stays where it is until the member goes on.
+      const person = shown(graph, step.person.id)
+      if (person === null) return quiz
+      const saved = hasPhoto(person, setting.treeId)
+      const same = person.name === step.person.name && person.photoUrl === step.person.photoUrl && saved === step.saved
+      return same ? quiz : { ...quiz, step: { ...step, person, saved } }
+    }
     case 'parents': {
       const parents = step.parents.filter((parent) => here(parent.id))
       if (parents.length === step.parents.length) return quiz
@@ -454,6 +498,7 @@ export function settle(quiz: Quiz, setting: QuizSetting): Quiz {
 /** A step as Back remembers it: which one, not what it showed, since Back draws it again. */
 type Stage =
   | { kind: 'name' }
+  | { kind: 'photo' }
   | { kind: 'parents' }
   | { kind: 'grandparents' }
   /** The member's own children and nobody else: what "Not quite" goes on to. */
@@ -467,6 +512,7 @@ const PAGE_3: Stage = { kind: 'page3', chosen: [] }
 /** The answers each step offers, besides "Skip to the tree" and Back, which every step does. */
 const OFFERED: Record<Step['kind'], readonly Answer['kind'][]> = {
   name: ['me', 'taken', 'notMe', 'notInTree', 'skip'],
+  photo: ['yes', 'skip'],
   parents: ['yes', 'notQuite', 'skip'],
   grandparents: ['yes', 'skip'],
   children: ['yes', 'skip'],
@@ -485,7 +531,7 @@ function next(quiz: Quiz, setting: QuizSetting, given: Answer): Quiz {
     case 'name':
       if (given.kind === 'me') {
         if (!setting.graph.person(given.personId)) return quiz
-        return toPage2({ ...quiz, person: given.personId, disowned: null }, setting)
+        return afterName({ ...quiz, person: given.personId, disowned: null }, setting)
       }
       if (given.kind === 'taken') return { ...quiz, taken: [...quiz.taken, given.personId] }
       if (given.kind === 'notMe') {
@@ -495,6 +541,8 @@ function next(quiz: Quiz, setting: QuizSetting, given: Answer): Quiz {
       if (given.kind === 'notInTree') return end({ ...quiz, person: null }, setting)
       // Skip: a member already marked goes on as that person; anyone else is done.
       return quiz.person === null ? end(quiz, setting) : toPage2(quiz, setting)
+    case 'photo':
+      return toPage2(quiz, setting)
     case 'parents':
       if (given.kind === 'yes') return firstOf(quiz, setting, [{ kind: 'grandparents' }, PAGE_3])
       // "Not quite" changes nothing in the tree and asks nothing more about the
@@ -512,6 +560,12 @@ function next(quiz: Quiz, setting: QuizSetting, given: Answer): Quiz {
     case 'cousin':
       return firstOf(quiz, setting, [{ kind: 'cousin', index: step.place }])
   }
+}
+
+/** The photo step if there is one to show, else on from it: someone who has just said who they are. */
+function afterName(quiz: Quiz, setting: QuizSetting): Quiz {
+  const photo = draw({ kind: 'photo' }, quiz, setting)
+  return photo !== null ? { ...quiz, step: photo } : toPage2(quiz, setting)
 }
 
 /** Page 2 for someone who has said who they are, if their role lets them change dates at all. */
@@ -553,6 +607,7 @@ function end(quiz: Quiz, setting: QuizSetting): Quiz {
 function stageOf(step: Step): Stage | null {
   switch (step.kind) {
     case 'name':
+    case 'photo':
     case 'parents':
     case 'grandparents':
       return { kind: step.kind }
@@ -583,6 +638,31 @@ function nameStep(person: string | null, setting: QuizSetting): Step {
   return { kind: 'name', page: 1, pages: pagesFor(setting), question, yours }
 }
 
+/**
+ * Page 1's photo step, or null when there is nothing to offer: the member's
+ * person already shows a photo of this tree's, or the member may not change it.
+ * The member has said this is them, so the question is asked of them as their
+ * own person: the mark is theirs the moment the session says so, which may be
+ * a render after the answer is given.
+ */
+function photoStep(graph: FamilyGraph, personId: string, pages: number, setting: QuizSetting): Step | null {
+  const person = shown(graph, personId)
+  if (person === null || !mayChangePhoto(setting.role, personId, personId)) return null
+  if (hasPhoto(person, setting.treeId)) return null
+  return {
+    kind: 'photo',
+    page: 1,
+    pages,
+    question: 'Want to add a photo of yourself?',
+    line: 'Everyone in this tree will see it.',
+    person,
+    saved: false,
+  }
+}
+
+/** Whether this person shows a photo of this tree's: another tree's address, a full URL and the like are none. */
+const hasPhoto = (person: QuizPerson, treeId: string) => photoAddressFor(person.photoUrl, treeId) !== null
+
 /** A step drawn as the tree has it now, or null when it would show nobody. */
 function draw(stage: Stage, quiz: Quiz, setting: QuizSetting): Step | null {
   const { graph } = setting
@@ -592,6 +672,8 @@ function draw(stage: Stage, quiz: Quiz, setting: QuizSetting): Step | null {
   const pages = pagesFor(setting)
 
   switch (stage.kind) {
+    case 'photo':
+      return photoStep(graph, person, pages, setting)
     case 'parents': {
       const parents = people(graph, asTheyStand(graph, graph.parentsOf(person)))
       if (parents.length === 0) return null
