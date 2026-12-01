@@ -1,7 +1,7 @@
 ---
 title: "A photo of yourself in the quiz"
 spec: docs/specs/quiz-link.md
-status: open
+status: done
 blocked_by: []
 ---
 
