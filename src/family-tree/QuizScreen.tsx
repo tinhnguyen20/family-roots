@@ -59,6 +59,11 @@ interface QuizScreenProps {
  * page 1, and nothing else; what each step asks, offers and writes, and how
  * the quiz ends, is ./quiz's.
  *
+ * Page 1's photo step is the entry's own photo control, wired to the session as
+ * the entry wires it: the photo is chosen, cropped and saved here at once, on
+ * "use photo", and the quiz only learns of it as the tree holding the photo.
+ * The crop is a modal of its own, opened over this one.
+ *
  * A real modal, like the app's dialogs: the tree behind is inert, Tab stays
  * inside, and Escape does nothing, because a quiz left is not asked again.
  * "Skip to the tree" is the way out, on every step.
