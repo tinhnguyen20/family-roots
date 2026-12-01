@@ -68,7 +68,10 @@
  *    ./permissions (`editPerson`): with it, pages 1 to 3; without it, page 1
  *    and the end. Page 2 is skipped with no parent recorded, its grandparents
  *    step with no grandparent, and page 3 when it would offer nobody. Page 3
- *    is the children with any child recorded, else the first cousins.
+ *    is the children with any child recorded, else the first cousins. "Not
+ *    quite" to the parents skips the grandparents and the cousins, who are
+ *    found through the parents just disowned; the member's own children are
+ *    still asked about.
  *  - *First cousins* are FamilyGraph's kinship of degree 1, removed 0, which
  *    takes in half-cousins, under the aunt or uncle by blood they come
  *    through. Every list is in canvas order (./families' `asTheyStand`).
@@ -128,7 +131,7 @@ export type Answer =
   | { kind: 'notInTree' }
   /** "Yes" to the parents; "Yes, that's right" on a page of dates; going on with the cousins chosen. */
   | { kind: 'yes' }
-  /** "Not quite", to the parents. */
+  /** "Not quite", to the parents: no grandparents, no cousins, the children if any. */
   | { kind: 'notQuite' }
   | { kind: 'skip' }
   /** "None of them", on the cousins page. */
@@ -442,6 +445,8 @@ type Stage =
   | { kind: 'name' }
   | { kind: 'parents' }
   | { kind: 'grandparents' }
+  /** The member's own children and nobody else: what "Not quite" goes on to. */
+  | { kind: 'children' }
   /** The children, or failing them the cousins, with the cousins chosen when it was left. */
   | { kind: 'page3'; chosen: readonly string[] }
   | { kind: 'cousin'; index: number }
@@ -480,8 +485,11 @@ function next(quiz: Quiz, setting: QuizSetting, given: Answer): Quiz {
       // Skip: a member already marked goes on as that person; anyone else is done.
       return quiz.person === null ? end(quiz, setting) : toPage2(quiz, setting)
     case 'parents':
-      // "Not quite" changes nothing in the tree and asks nothing more about this family.
       if (given.kind === 'yes') return firstOf(quiz, setting, [{ kind: 'grandparents' }, PAGE_3])
+      // "Not quite" changes nothing in the tree and asks nothing more about the
+      // family it disowned: no grandparents, and no cousins, who are found
+      // through the parents. The member's own children are still asked about.
+      if (given.kind === 'notQuite') return firstOf(quiz, setting, [{ kind: 'children' }])
       return firstOf(quiz, setting, [PAGE_3])
     case 'grandparents':
       return firstOf(quiz, setting, [PAGE_3])
@@ -588,11 +596,11 @@ function draw(stage: Stage, quiz: Quiz, setting: QuizSetting): Step | null {
       if (groups.length === 0) return null
       return { kind: 'grandparents', page: 2, pages, question: "Are these your grandparents' birthdays?", groups }
     }
+    case 'children':
+      return childrenStep(graph, person, pages)
     case 'page3': {
-      const rows = rowsFor(graph, graph.childrenOf(person))
-      if (rows.length > 0) {
-        return { kind: 'children', page: 3, pages, question: "Are these your children's birthdays?", rows }
-      }
+      const children = childrenStep(graph, person, pages)
+      if (children !== null) return children
       const groups = cousinGroupsOf(graph, person)
       if (groups.length === 0) return null
       const offered = new Set(groups.flatMap((group) => group.cousins.map((cousin) => cousin.id)))
@@ -608,6 +616,13 @@ function draw(stage: Stage, quiz: Quiz, setting: QuizSetting): Step | null {
       return { kind: 'cousin', page: 3, pages, question, row, place: stage.index + 1, of: quiz.cousins.length }
     }
   }
+}
+
+/** Page 3a: the member's children as they stand, or null when the tree records none. */
+function childrenStep(graph: FamilyGraph, personId: string, pages: number): Step | null {
+  const rows = rowsFor(graph, graph.childrenOf(personId))
+  if (rows.length === 0) return null
+  return { kind: 'children', page: 3, pages, question: "Are these your children's birthdays?", rows }
 }
 
 /** One parent asked about alone, by the sex the tree records for them. */

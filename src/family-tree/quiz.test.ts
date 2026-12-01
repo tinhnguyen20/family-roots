@@ -365,11 +365,27 @@ test('one parent is asked about by their recorded sex, or as a parent when none 
 
 const NOT_QUITE: Answer = { kind: 'notQuite' }
 
-test('"Not quite" skips the grandparents, and the quiz ends with the member\'s entry open', () => {
-  assert.deepEqual(route(setting(), me('kim'), NOT_QUITE, NONE_OF_THEM), ['name', 'parents', 'cousins', 'end'])
-  assert.deepEqual(route(setting(), me('minh'), NOT_QUITE, SKIP), ['name', 'parents', 'children', 'end'])
-  assert.deepEqual(ending(walk(setting(), me('kim'), NOT_QUITE, NONE_OF_THEM)), framed('kim'))
+test('"Not quite" skips the grandparents and the cousins, who are found through the parents just disowned', () => {
+  // Kim is childless: her cousins are her parents' nephews and nieces.
+  assert.deepEqual(route(setting(), me('kim'), NOT_QUITE), ['name', 'parents', 'end'])
+  assert.deepEqual(ending(walk(setting(), me('kim'), NOT_QUITE)), framed('kim'))
   assert.deepEqual(ending(walk(setting(), me('bao2'), NOT_QUITE)), framed('bao2'))
+  // Only "Not quite" does: Skip leaves the parents alone, and the cousins are still asked about.
+  assert.deepEqual(route(setting(), me('kim'), SKIP, NONE_OF_THEM), ['name', 'parents', 'cousins', 'end'])
+})
+
+test('"Not quite" still asks about the member\'s own children, then ends with their entry open', () => {
+  const s = setting()
+  assert.deepEqual(route(s, me('minh'), NOT_QUITE, YES), ['name', 'parents', 'children', 'end'])
+  assert.deepEqual(route(s, me('minh'), NOT_QUITE, SKIP), ['name', 'parents', 'children', 'end'])
+  assert.deepEqual(ending(walk(s, me('minh'), NOT_QUITE, YES)), framed('minh'))
+
+  // The page is the one the member would have had, counted the same: "3 of 3".
+  const step = walk(s, me('minh'), NOT_QUITE).step
+  assert.equal(step.kind === 'children' && `${step.page} of ${step.pages}`, '3 of 3')
+  assert.deepEqual(step.kind === 'children' && step.rows.map((row) => row.person.name), ['An', 'Kim'])
+  // And Back from it is the parents, asked again.
+  assert.equal(answer(walk(s, me('minh'), NOT_QUITE), s, BACK).quiz.step.kind, 'parents')
 })
 
 const grandparentsOf = (personId: string) => {
