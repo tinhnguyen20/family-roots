@@ -124,18 +124,24 @@ or opens it again later, is asked up to three short pages over the tree before
 using it, every one of which can be skipped:
 
 1. "What's your name?" They find themselves with the tree's own search and
-   press "That's me", which marks that person as them.
+   press "That's me", which marks that person as them. They are then offered a
+   photo of themselves for their box ("Want to add a photo of yourself?"),
+   unless it already has one, and told that everyone in the tree will see it.
+   Every role is offered it, since any member may set the photo on the person
+   they marked; skipping it costs nothing.
 2. Their parents ("Are these your parents?"), then their grandparents'
    birthdays, each one editable in place as MM/DD/YYYY, with a 🕊️ to add or
    change a date of death.
 3. Their children's birthdays, or, with no children recorded, the first cousins
    they say they know well, one birthday at a time.
 
-Nothing is saved until a page is confirmed, and then only the dates they
-changed, as ordinary edits under their own role. The quiz never adds, removes
-or reconnects anyone. It ends with the tree framed on their family and their
-entry open; someone who is not in the tree yet lands on the tree as it always
-opens. A reload drops the quiz rather than resuming it.
+Dates are saved when a page is confirmed, and then only the ones they
+changed, as ordinary edits under their own role. A photo is saved the moment
+they press "use photo", after the same check and crop as in their entry, and is
+visible to everyone in the tree at once; skipping it saves nothing. The quiz
+never adds, removes or reconnects anyone. It ends with the tree framed on their
+family and their entry open; someone who is not in the tree yet lands on the
+tree as it always opens. A reload drops the quiz rather than resuming it.
 
 ## Capabilities and Constraints
 
@@ -202,7 +208,8 @@ opens. A reload drops the quiz rather than resuming it.
   - An approximate date ("circa 1952") can no longer be recorded as a date. The
     year can, with the rest in the notes.
 - **Who the quiz asks what.** Someone whose role may not edit people is asked
-  their name and nothing else; the owner chose that on 2026-11-30. The owner
+  their name and for a photo of themselves, and nothing else; the owner chose
+  that on 2026-11-30, and added the photo to it the same day. The owner
   asked for MM/DD/YY; the quiz shows MM/DD/YYYY, because a two-digit year
   cannot tell a grandparent born in 1924 from a grandchild born in 2024.
   Decided on 2026-11-30 and the owner's to reverse: someone who says "Not me"
