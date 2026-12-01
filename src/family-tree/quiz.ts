@@ -82,8 +82,9 @@
  *  - *Dates* change one blank at a time through the date module's own rule
  *    (`editDate`), with the row's dates as they stand on the page, so the
  *    quiz refuses exactly what the entry refuses, in the entry's words. A year
- *    counts once four digits are typed. A legacy date stays unless something
- *    is entered over it.
+ *    counts once four digits are typed, a month or a day once two are or the
+ *    blank is left with one, so a half-typed number never changes the row. A
+ *    legacy date stays unless something is entered over it.
  *  - *Writes* are per person and only the fields that differ from what the
  *    tree held when the page was drawn, so a date someone else entered for a
  *    person the member did not touch is never written over. Skip, Back and
@@ -102,7 +103,15 @@ import { asTheyStand, familyOfChild, inWords } from './families'
 import type { FamilyGraph } from './familyGraph'
 import { can, type Role } from './permissions'
 import type { PickablePerson } from './personChoices'
-import { editDate, listYears, readDate, type CalendarDay, type DateChange } from './personDates'
+import {
+  editDate,
+  listYears,
+  readDate,
+  typedChange,
+  type CalendarDay,
+  type DateChange,
+  type WhichDate,
+} from './personDates'
 import { sexOf, type Sex } from './sex'
 import type { Marks } from './types'
 
@@ -142,7 +151,7 @@ export type Answer =
 /** What is in one blank of a date row now, as typed. */
 export interface Blank {
   personId: string
-  which: 'birth' | 'death'
+  which: WhichDate
   field: DateChange['field']
   typed: string
   /** The caret has left the blank, holding `typed`: a month or day of one digit is whole now. */
@@ -174,7 +183,7 @@ export interface DateBlanks {
 
 /** What the line under a date row says, and which blank it is about. */
 export interface Said {
-  which: 'birth' | 'death'
+  which: WhichDate
   field: DateChange['field']
   /** The date module's own sentence: why a change was refused, or that the day was cleared. */
   words: string
@@ -311,19 +320,21 @@ export function nameChoices(quiz: Quiz, setting: QuizSetting): NameChoices {
  * the page as the person, exactly as the entry's blanks are: refused, the row
  * keeps what it had and says why; accepted, the blanks show the new date.
  *
- * A year is whole once four digits are typed, a month or a day once two are
- * (one digit may be the start of "31", so "3" is not yet a day), or once the
- * blank is left holding one (`left`). Until then the blank is half-typed and
- * nothing changes, except that a refusal about that blank is taken back, so a
- * refused "31" never leaves a "3" behind. An emptied blank clears its part.
- * Leaving a blank holding anything that was whole as it was typed is nothing
- * new, and changes nothing.
+ * When typing is a whole value is the date module's (`typedChange`): a year at
+ * four digits, a month or a day at two (one digit may be the start of "31"), or
+ * once the blank is left holding one (`left`). Until then the blank is
+ * half-typed and nothing changes, except that a refusal about that blank is
+ * taken back, so a refused "31" never leaves a "3" behind. Leaving a blank
+ * holding anything that was whole as it was typed is nothing new, and changes
+ * nothing.
  */
 export function typeInBlank(asked: Quiz, setting: QuizSetting, blank: Blank): Quiz {
   const quiz = settle(asked, setting)
   const { which, field } = blank
-  if (blank.left === true && changeOf(field, blank.typed, false) !== null) return quiz
-  const change = changeOf(field, blank.typed, blank.left === true)
+  const left = blank.left === true
+  // Leaving settles only what typing could not.
+  if (left && typedChange(field, blank.typed) !== null) return quiz
+  const change = typedChange(field, blank.typed, left)
   return withRows(quiz, blank.personId, (row) => {
     if (change === null) {
       const over = row.said?.refused === true && row.said.which === which && row.said.field === field
@@ -723,13 +734,6 @@ function blanksOf(stored: string): DateBlanks {
 /** A row's dates as they stand on the page: no date of death while the 🕊️ is off. */
 function datesOf(row: DateRow): { birth: string; death: string } {
   return { birth: row.birth.stored, death: row.died ? row.death.stored : '' }
-}
-
-function changeOf(field: DateChange['field'], typed: string, left: boolean): DateChange | null {
-  const digits = typed.replace(/\D/g, '')
-  if (digits === '') return { field, value: null }
-  const whole = field === 'year' ? digits.length === 4 : digits.length === 2 || left
-  return whole ? { field, value: Number(digits) } : null
 }
 
 /** Whether a date of death may stand beside this birthday, by the date module's own rule. */

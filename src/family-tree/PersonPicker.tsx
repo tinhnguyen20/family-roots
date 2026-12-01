@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { PersonResultRow } from './PersonResultRow'
 import { pickerRows, stepActive, type PersonChoices } from './personChoices'
+import { displayName } from './personName'
 
 export interface PersonPickerProps {
   choices: PersonChoices
@@ -129,8 +130,6 @@ export function PersonPicker({
     }
   }
 
-  const named = (name: string) => name.trim() || 'someone unnamed'
-
   return (
     <div className="ft-picker">
       <div className={`ft-search-field ft-picker-field${chosen ? ' ft-picker-field--chosen' : ''}`}>
@@ -143,7 +142,7 @@ export function PersonPicker({
         <input
           type="text"
           className="ft-input--script ft-search-input ft-picker-input"
-          value={chosen ? named(chosen.name) : query}
+          value={chosen ? displayName(chosen.name) : query}
           placeholder={placeholder ?? `a new person, or search ${people.length} people`}
           aria-label={label}
           role="combobox"
@@ -170,7 +169,7 @@ export function PersonPicker({
           <span
             className="ft-search-clear"
             role="button"
-            aria-label={chosen ? `Not ${named(chosen.name)}${newPerson ? ': a new person' : ''}` : 'Clear search'}
+            aria-label={chosen ? `Not ${displayName(chosen.name)}${newPerson ? ': a new person' : ''}` : 'Clear search'}
             onMouseDown={(e) => e.preventDefault()}
             onClick={clear}
           >

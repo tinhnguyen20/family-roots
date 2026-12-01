@@ -25,3 +25,11 @@ export function nameLines(name: string): NameLines {
   const last = words.pop() as string
   return { first: words.join(' '), last }
 }
+
+/**
+ * A name as a list, a row or a button shows it. Somebody nobody has named yet
+ * is still somebody, and still has to be something a finger can land on.
+ */
+export function displayName(name: string): string {
+  return name.trim() || 'someone unnamed'
+}

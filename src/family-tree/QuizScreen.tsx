@@ -1,10 +1,9 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { DID_NOT_GO_THROUGH } from '../auth/emailForm'
 import type { FamilyGraph } from './familyGraph'
 import type { Role } from './permissions'
 import { PersonPicker } from './PersonPicker'
-import { localDay } from './personDates'
-import { MARK_TAKEN } from './photoCheck'
+import { localDay, type DateChange, type WhichDate } from './personDates'
+import { markRefusal } from './photoCheck'
 import { PortraitSlot } from './PortraitSlot'
 import { pressable } from './pressable'
 import {
@@ -23,6 +22,7 @@ import {
   type Step,
 } from './quiz'
 import { QuizDateRow } from './QuizDateRow'
+import { QuizName } from './QuizName'
 import type { Marks } from './types'
 
 interface QuizScreenProps {
@@ -118,7 +118,7 @@ export function QuizScreen({ treeId, graph, marks, role, phone, markSelf, failur
   /** What a step shows under its question, and the buttons that answer it. */
   const contentOf = (step: Asking): { body: ReactNode; actions: ReactNode } => {
     const typeIn =
-      (personId: string) => (which: 'birth' | 'death', field: 'year' | 'month' | 'day', typed: string, left: boolean) =>
+      (personId: string) => (which: WhichDate, field: DateChange['field'], typed: string, left: boolean) =>
         setAsked(typeInBlank(quiz, now(), { personId, which, field, typed, left }))
     const rows = (list: DateRow[]) =>
       list.map((row) => (
@@ -146,7 +146,7 @@ export function QuizScreen({ treeId, graph, marks, role, phone, markSelf, failur
             ),
           }
         }
-        const said = refused === 'taken' ? MARK_TAKEN : refused === 'failed' ? (failure ?? DID_NOT_GO_THROUGH) : null
+        const said = markRefusal(refused, failure)
         return {
           body: (
             <>
@@ -223,7 +223,7 @@ export function QuizScreen({ treeId, graph, marks, role, phone, markSelf, failur
                     {chosen.has(cousin.id) ? '✓' : ''}
                   </span>
                   <PortraitSlot className="ft-quiz-portrait" photoUrl={cousin.photoUrl} treeId={treeId} name={cousin.name} />
-                  <span className="ft-quiz-name">{cousin.name.trim() || 'someone unnamed'}</span>
+                  <QuizName name={cousin.name} />
                 </div>
               ))}
             </section>
@@ -337,12 +337,11 @@ function QuizSheet({
 
 /** Someone shown as they are on the canvas: their portrait slot, and their name as the tree writes it. */
 function Person({ person, treeId, line }: { person: QuizPerson; treeId: string; line?: string }) {
-  const name = person.name.trim()
   return (
     <div className="ft-quiz-person">
       <PortraitSlot className="ft-quiz-portrait" photoUrl={person.photoUrl} treeId={treeId} name={person.name} />
       <span className="ft-quiz-person-lines">
-        <span className={name ? 'ft-quiz-name' : 'ft-quiz-name ft-quiz-name--unnamed'}>{name || 'someone unnamed'}</span>
+        <QuizName name={person.name} />
         {line && <span className="ft-quiz-person-line">{line}</span>}
       </span>
     </div>

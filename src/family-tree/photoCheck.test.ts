@@ -13,6 +13,7 @@ import assert from 'node:assert/strict'
 import {
   PHOTO_REFUSAL_CODES,
   checkPicture,
+  markRefusal,
   photoFailureSentence,
   refusalSentence,
   type ChosenPicture,
@@ -157,4 +158,13 @@ test('what a failed "This is me" says', () => {
     assert.equal(sentence, expected, what)
     assertInVoice(sentence, what)
   }
+})
+
+test('a refused "This is me" says the server\'s words for a taken mark, or the session\'s own for a failure', () => {
+  assert.equal(markRefusal(null, null), null)
+  assert.equal(markRefusal('taken', 'ignored'), 'someone else has just said this is them')
+  assert.equal(markRefusal('failed', 'you no longer have access to this tree'), 'you no longer have access to this tree')
+  // The session has nothing to add: the plain line.
+  assert.equal(markRefusal('failed', null), "that didn't go through. try again in a moment")
+  assertInVoice(markRefusal('taken', null) ?? '', 'a taken mark')
 })

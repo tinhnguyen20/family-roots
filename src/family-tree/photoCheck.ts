@@ -118,6 +118,18 @@ const NO_ACCESS = 'you no longer have access to this tree'
 /** The 409 on "This is me", in the words the server sends it. */
 export const MARK_TAKEN = 'someone else has just said this is them'
 
+/**
+ * What a refused "This is me" says under the control it was pressed on: the
+ * 409's words when somebody else has just marked the person, or, for any other
+ * failure, the words the session gave for it (its `error`), else the plain
+ * line. Nothing when it was not refused.
+ */
+export function markRefusal(refused: 'taken' | 'failed' | null, failure: string | null): string | null {
+  if (refused === 'taken') return MARK_TAKEN
+  if (refused === 'failed') return failure ?? DID_NOT_GO_THROUGH
+  return null
+}
+
 function isRefusalCode(code: unknown): code is PhotoRefusalCode {
   return (PHOTO_REFUSAL_CODES as readonly unknown[]).includes(code)
 }
