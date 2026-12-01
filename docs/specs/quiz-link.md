@@ -83,8 +83,8 @@ have signed in and joined.
     can answer with a thumb.
 14. As a relative on a wide screen, I want the questions in a card over the tree, so that I can
     see where I am going.
-15. As a relative, I want to see which page I am on out of how many ("2 of 3"), so that I know how
-    long this will take.
+15. As a relative, I want to see which page I am on out of how many ("2 of 3", or "1 of 1" for a viewer, who is
+    asked one page), so that I know how long this will take.
 16. As a relative, I want "Skip" on every page, so that I can pass over a question I cannot answer.
 17. As a relative, I want "Skip to the tree" on every page, so that I can leave the quiz whenever I
     like.
@@ -141,8 +141,9 @@ have signed in and joined.
     blanks for people nobody has added.
 38. As a relative whose tree records no grandparents, I want "Yes" to take me on to page 3, so that
     I am not shown an empty question.
-39. As a relative who answers "Not quite", I want the grandparents skipped and nothing in the tree
-    changed, so that I am not asked about the wrong family and my answer does not rewire anyone.
+39. As a relative who answers "Not quite", I want the grandparents skipped, and my cousins too (who
+    are found through my parents), and nothing in the tree changed, so that I am not asked about
+    the wrong family and my answer does not rewire anyone. My own children are still asked about.
 40. As a relative who answered "Not quite", I want the tree to open at the end with my own entry
     open, so that I can fix my parents there or ask someone who can.
 41. As a relative whose tree records no parents for me, I want page 2 skipped, so that I go
@@ -214,7 +215,9 @@ have signed in and joined.
 ### Ending the quiz
 
 69. As a relative who marked myself, I want the tree to open framed on my family with my entry
-    open saying this is me, so that I see where I am at once.
+    open saying this is me, so that I see where I am at once. (On a phone the entry is a sheet over
+    the canvas, and the canvas keeps me in sight above it, as it does for anyone opened from a
+    search, rather than showing the whole family.)
 70. As a relative who did not mark myself, I want the tree to open as it opens today, so that
     nothing pretends to know where I am.
 71. As a relative who can edit and is not in the tree, I want to land on the tree with the usual
@@ -323,8 +326,9 @@ over a FamilyGraph, with no React, no network and no clock (today is passed in).
   on marking adds that person to the module's taken set, so they leave the answers at once. "I'm
   not in the tree yet" and Skip without a mark end the quiz with no person.
 - **Page 2** is skipped when the member's person has no recorded parents, or the member may not
-  edit people. "Not quite" skips the grandparents step and makes the ending open the member's
-  entry. The grandparents step is skipped when no grandparent is recorded. Grandparents are grouped
+  edit people. "Not quite" skips the grandparents step and page 3b (the cousins are found through
+  the parents just disowned; the children, being the member's own, are still asked), and makes the
+  ending open the member's entry. The grandparents step is skipped when no grandparent is recorded. Grandparents are grouped
   by the parent they are parents of, parents left to right, grandparents left to right.
 - **Page 3** is 3a when the member's person has any recorded child, else 3b. 3b offers first
   cousins (cousin of degree 1, removed 0, by FamilyGraph's kinship, half-cousins included), grouped
@@ -336,7 +340,9 @@ over a FamilyGraph, with no React, no network and no clock (today is passed in).
   the quiz ends with no person.
 - **Dates**: each blank in a date row is one change through the date module's edit rule, exactly as
   the entry's blanks are; a refused change goes back and says the rule's sentence. Display order is
-  MM/DD/YYYY. A year counts once four digits are typed. A legacy date is shown as written above
+  MM/DD/YYYY. A year counts once four digits are typed, and a month or day once two are, or when the
+  blank is left with one: a half-typed number never changes the row, so a refused "31" never leaves
+  a "3" behind. A legacy date is shown as written above
   empty blanks, and replaced only once something is typed. The 🕊️ on someone with no death shows
   the death line; with nothing typed in it, nothing is written (the data cannot say "died, date
   unknown"). The 🕊️ turned off on someone with a recorded death writes an empty death on save.
@@ -369,7 +375,7 @@ A second small seam beside families: given a FamilyGraph and a person, the famil
 
 - Rendered by the editor over the canvas, once the tree's first snapshot has arrived, when the
   join said the link was a quiz link. On a phone it is a full-screen sheet; on a wide screen a
-  centred card. One page at a time, large controls, "n of 3" at the top. Not resumable: the "quiz
+  centred card. One page at a time, large controls, "n of N" at the top (N is 3, or 1 for a viewer). Not resumable: the "quiz
   pending" state lives in the app's in-memory state, and a reload or opening another tree drops it.
 - Holds only the answers and drafts. Everything it shows comes from the quiz module.
 - Page 1 reuses the relative picker and its result rows from the search work (#14). The picker
