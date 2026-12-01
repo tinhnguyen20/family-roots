@@ -1,3 +1,4 @@
+import { Prisma } from '../generated/prisma/client.js'
 import { prisma } from '../prisma.js'
 import { applyToDb, parseStoredEvent } from '../services/treeEvent.js'
 import type { StoredWalEvent, WalStore } from './walDrain.js'
@@ -30,10 +31,15 @@ export const prismaWalStore: WalStore = {
   async apply(event) {
     const parsed = parseStoredEvent(event.payload)
     await prisma.$transaction(async (tx) => {
-      await applyToDb(tx, event.treeId, parsed)
+      const deleted = await applyToDb(tx, event.treeId, parsed)
       await tx.eventLog.update({
         where: { id: event.id },
-        data: { status: 'PROCESSED', processedAt: new Date() },
+        data: {
+          status: 'PROCESSED',
+          processedAt: new Date(),
+          // What a delete removed, so it can be restored once the history behind it is pruned.
+          snapshot: deleted ? (deleted as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+        },
       })
     })
   },

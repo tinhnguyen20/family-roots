@@ -14,6 +14,8 @@ import { prismaWalStore } from './workers/prismaWalStore.js'
 import { createRedisDrainLease } from './workers/redisDrainLease.js'
 import { startPurge } from './workers/purge.js'
 import { createReminderSender, prismaPurgeStore } from './workers/prismaPurgeStore.js'
+import { startRetention } from './workers/retention.js'
+import { prismaRetentionStore } from './workers/prismaRetentionStore.js'
 import { closeDeletedTree } from './ws/yjsRooms.js'
 import { prismaPhotoStore } from './photos/prismaPhotoStore.js'
 import { logMethodsOff } from './lib/methodsOff.js'
@@ -67,6 +69,17 @@ startPurge({
     treeIds.forEach(closeDeletedTree)
     await Promise.all(treeIds.map((id) => prismaPhotoStore.removeTree(id)))
   },
+  log: (line) => console.log(line),
+})
+
+// One instance prunes at a time. Failing open is safe: both deletes are idempotent.
+startRetention({
+  store: prismaRetentionStore,
+  lease: createRedisDrainLease({ ttlMs: env.walDrainLeaseTtlMs, key: 'retention:leader', name: 'retention' }),
+  mode: env.retentionMode,
+  retentionDays: env.historyRetentionDays,
+  intervalMs: env.retentionIntervalMs,
+  clock: () => new Date(),
   log: (line) => console.log(line),
 })
 

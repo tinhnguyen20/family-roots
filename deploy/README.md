@@ -46,4 +46,11 @@ Never pass `-v` to `down`: it deletes the Postgres volume.
 - Do not run `npm run seed` against this stack. It recreates the test accounts
   and resets their passwords.
 - Keep `PURGE_MODE=dry-run` until you have read a few days of its log.
+- `RETENTION_MODE` starts at `dry-run` too: each hour it logs how many history events and
+  unreferenced photos it would delete. Read a few days of that before setting it to `on`. Once on,
+  processed edit history older than `HISTORY_RETENTION_DAYS` (30) is deleted, and with it the
+  ability to restore people deleted before then.
+- Before the first switch to `on`, restore anything you still want from deletes made before this
+  release. Those deletes carry no snapshot and are rebuilt by replaying history, which retention
+  removes.
 - `deploy/.env` and the tunnel credentials never go in git.
