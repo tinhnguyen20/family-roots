@@ -493,6 +493,102 @@ test('a date row shows the birthday as MM/DD/YYYY, a partial date with its gaps,
 const typing = (s: QuizSetting, quiz: Quiz, ...typed: [string, Blank['which'], Blank['field'], string][]): Quiz =>
   typed.reduce((q, [personId, which, field, text]) => typeInBlank(q, s, { personId, which, field, typed: text }), quiz)
 
+/**
+ * What a thumb does in one blank: each key handed to the quiz with everything
+ * typed so far, as the screen does, so "31" is "3" and then "31".
+ */
+const keystrokes = (
+  s: QuizSetting,
+  quiz: Quiz,
+  personId: string,
+  which: Blank['which'],
+  field: Blank['field'],
+  text: string,
+): Quiz =>
+  [...text].reduce(
+    (q, _, i) => typeInBlank(q, s, { personId, which, field, typed: text.slice(0, i + 1) }),
+    quiz,
+  )
+
+/** The caret leaves a blank holding this: what the screen tells the quiz on blur. */
+const leaving = (
+  s: QuizSetting,
+  quiz: Quiz,
+  personId: string,
+  which: Blank['which'],
+  field: Blank['field'],
+  text: string,
+): Quiz => typeInBlank(quiz, s, { personId, which, field, typed: text, left: true })
+
+test('a day typed as "31" into an April birthday is refused whole, and no "3" is left behind', () => {
+  const s = setting()
+  const april = typing(s, grandparentsPage(s), ['hung', 'birth', 'month', '04'])
+  assert.deepEqual(read(april, 'hung'), ['Hung 04/14/1930 🕊️ 08/09/2001'])
+
+  const first = keystrokes(s, april, 'hung', 'birth', 'day', '3')
+  // One digit is not yet a day: the row holds what it held, and nothing is said.
+  assert.deepEqual(read(first, 'hung'), ['Hung 04/14/1930 🕊️ 08/09/2001'])
+  assert.equal(saidOn(first, 'hung'), null)
+
+  const second = keystrokes(s, april, 'hung', 'birth', 'day', '31')
+  assert.deepEqual(read(second, 'hung'), ['Hung 04/14/1930 🕊️ 08/09/2001'])
+  assert.equal(saidOn(second, 'hung')?.words, 'There is no April 31.')
+  // Only the month was changed, so only the month is written.
+  assert.deepEqual(answer(second, s, YES).writes, [{ personId: 'hung', patch: { birth: '1930-04-14' } }])
+})
+
+test('a month or day left holding one digit counts as that number, and not before', () => {
+  const s = setting()
+  const typed = keystrokes(s, grandparentsPage(s), 'mai', 'birth', 'month', '7')
+  assert.deepEqual(read(typed, 'mai'), ['Mai MM/DD/1934'])
+  assert.deepEqual(answer(typed, s, YES).writes, [])
+
+  const left = leaving(s, typed, 'mai', 'birth', 'month', '7')
+  assert.deepEqual(read(left, 'mai'), ['Mai 07/DD/1934'])
+  assert.deepEqual(answer(left, s, YES).writes, [{ personId: 'mai', patch: { birth: '1934-07' } }])
+
+  const day = leaving(s, keystrokes(s, left, 'mai', 'birth', 'day', '5'), 'mai', 'birth', 'day', '5')
+  assert.deepEqual(read(day, 'mai'), ['Mai 07/05/1934'])
+})
+
+test('a lone digit refused when the blank is left changes nothing, and says why', () => {
+  const s = setting()
+  // A "0" is the start of "05", but left alone it is no month.
+  const zero = leaving(s, keystrokes(s, grandparentsPage(s), 'mai', 'birth', 'month', '0'), 'mai', 'birth', 'month', '0')
+  assert.deepEqual(read(zero, 'mai'), ['Mai MM/DD/1934'])
+  assert.deepEqual(saidOn(zero, 'mai'), { which: 'birth', field: 'month', words: 'There is no such month.', refused: true })
+  assert.deepEqual(answer(zero, s, YES).writes, [])
+
+  // A lone digit that is a real day is that day: left alone, the 3 is the 3rd.
+  const third = leaving(s, grandparentsPage(s), 'hung', 'birth', 'day', '3')
+  assert.deepEqual(read(third, 'hung'), ['Hung 02/03/1930 🕊️ 08/09/2001'])
+})
+
+test('leaving a blank that holds a whole number, a half-typed year or nothing new changes nothing', () => {
+  const s = setting()
+  // March 31 moved to April clears the day and says so; leaving the month blank must not unsay it.
+  const cleared = typing(s, grandparentsPage(s), ['hung', 'birth', 'month', '03'], ['hung', 'birth', 'day', '31'], ['hung', 'birth', 'month', '04'])
+  assert.equal(leaving(s, cleared, 'hung', 'birth', 'month', '04'), cleared)
+
+  const refused = typing(s, grandparentsPage(s), ['mai', 'birth', 'year', '2030'])
+  assert.equal(leaving(s, refused, 'mai', 'birth', 'year', '2030'), refused)
+  assert.deepEqual(read(leaving(s, refused, 'mai', 'birth', 'year', '193'), 'mai'), ['Mai MM/DD/1934'])
+})
+
+test('a death month of 12 typed in the year only January has reached is refused whole, not left as January', () => {
+  const s = setting()
+  const died = typing(s, toggleDied(grandparentsPage(s), s, 'mai'), ['mai', 'death', 'year', '2026'])
+  assert.deepEqual(read(died, 'mai'), ['Mai MM/DD/1934 🕊️ MM/DD/2026'])
+
+  const month = keystrokes(s, died, 'mai', 'death', 'month', '12')
+  assert.deepEqual(read(month, 'mai'), ['Mai MM/DD/1934 🕊️ MM/DD/2026'])
+  assert.equal(saidOn(month, 'mai')?.words, 'That date of death has not happened yet.')
+  assert.deepEqual(answer(month, s, YES).writes, [{ personId: 'mai', patch: { death: '2026' } }])
+  // The "1" on its own would have been January, which has happened.
+  const january = leaving(s, keystrokes(s, died, 'mai', 'death', 'month', '1'), 'mai', 'death', 'month', '1')
+  assert.deepEqual(read(january, 'mai'), ['Mai MM/DD/1934 🕊️ 01/DD/2026'])
+})
+
 test('"Yes, that\'s right" writes, per person, only the fields changed on the page', () => {
   const s = setting()
   const quiz = typing(s, grandparentsPage(s), ['mai', 'birth', 'month', '05'], ['mai', 'birth', 'day', '12'])
@@ -585,7 +681,7 @@ test('the 🕊️ pressed with nothing typed writes nothing; with a date, writes
   assert.deepEqual(read(pressed, 'mai'), ['Mai MM/DD/1934 🕊️ MM/DD/YYYY'])
   assert.deepEqual(answer(pressed, s, YES).writes, [])
 
-  const dated = typing(s, pressed, ['mai', 'death', 'year', '2019'], ['mai', 'death', 'month', '7'])
+  const dated = typing(s, pressed, ['mai', 'death', 'year', '2019'], ['mai', 'death', 'month', '07'])
   assert.deepEqual(answer(dated, s, YES).writes, [{ personId: 'mai', patch: { death: '2019-07' } }])
 })
 

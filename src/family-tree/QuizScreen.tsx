@@ -117,8 +117,9 @@ export function QuizScreen({ treeId, graph, marks, role, phone, markSelf, failur
 
   /** What a step shows under its question, and the buttons that answer it. */
   const contentOf = (step: Asking): { body: ReactNode; actions: ReactNode } => {
-    const typeIn = (personId: string) => (which: 'birth' | 'death', field: 'year' | 'month' | 'day', typed: string) =>
-      setAsked(typeInBlank(quiz, now(), { personId, which, field, typed }))
+    const typeIn =
+      (personId: string) => (which: 'birth' | 'death', field: 'year' | 'month' | 'day', typed: string, left: boolean) =>
+        setAsked(typeInBlank(quiz, now(), { personId, which, field, typed, left }))
     const rows = (list: DateRow[]) =>
       list.map((row) => (
         <QuizDateRow

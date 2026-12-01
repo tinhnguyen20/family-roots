@@ -20,8 +20,8 @@ interface QuizDateRowProps {
   row: DateRow
   /** The tree being viewed, which a photo must belong to for the slot to show it. */
   treeId: string
-  /** What is in one blank now, as typed. */
-  onType: (which: Which, field: Field, typed: string) => void
+  /** What is in one blank now, as typed, and whether the caret has just left it. */
+  onType: (which: Which, field: Field, typed: string, left: boolean) => void
   /** The 🕊️ pressed. */
   onToggleDied: () => void
 }
@@ -67,7 +67,7 @@ export function QuizDateRow({ row, treeId, onType, onToggleDied }: QuizDateRowPr
                   label={`${NAMED[field]} ${OF[which]}`}
                   invalid={refused(which, field)}
                   describedBy={legacyId}
-                  onType={(typed) => onType(which, field, typed)}
+                  onType={(typed, left) => onType(which, field, typed, left)}
                 />
               </span>
             ))}
@@ -107,7 +107,8 @@ export function QuizDateRow({ row, treeId, onType, onToggleDied }: QuizDateRowPr
  * One MM, DD or YYYY blank: digits only, with the number pad on a phone. While
  * it has the caret it shows what is being typed, every keystroke handed to the
  * quiz; once left it shows what the row holds, so a refused or half-typed
- * value goes back.
+ * value goes back. Leaving is handed to the quiz too, which is when a month or
+ * a day of one digit counts.
  */
 function DigitBlank({
   field,
@@ -122,7 +123,7 @@ function DigitBlank({
   label: string
   invalid: boolean
   describedBy: string | undefined
-  onType: (typed: string) => void
+  onType: (typed: string, left: boolean) => void
 }) {
   const [typed, setTyped] = useState<string | null>(null)
   // Just focused by a press, whose release would otherwise put the caret
@@ -158,9 +159,12 @@ function DigitBlank({
       onChange={(e) => {
         const next = blankDigits(field, e.target.value)
         setTyped(next)
-        onType(next)
+        onType(next, false)
       }}
-      onBlur={() => setTyped(null)}
+      onBlur={() => {
+        if (typed !== null) onType(typed, true)
+        setTyped(null)
+      }}
     />
   )
 }

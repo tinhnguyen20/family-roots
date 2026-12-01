@@ -142,6 +142,8 @@ export interface Blank {
   which: 'birth' | 'death'
   field: DateChange['field']
   typed: string
+  /** The caret has left the blank, holding `typed`: a month or day of one digit is whole now. */
+  left?: boolean
 }
 
 // ── What comes out ──────────────────────────────────────────────
@@ -306,15 +308,19 @@ export function nameChoices(quiz: Quiz, setting: QuizSetting): NameChoices {
  * the page as the person, exactly as the entry's blanks are: refused, the row
  * keeps what it had and says why; accepted, the blanks show the new date.
  *
- * A year is whole once four digits are typed; a month or a day once it is a
- * number other than a lone 0 (the start of "05"). Until then the blank is
- * half-typed and nothing changes, except that a refusal about that blank is
- * taken back. An emptied blank clears its part.
+ * A year is whole once four digits are typed, a month or a day once two are
+ * (one digit may be the start of "31", so "3" is not yet a day), or once the
+ * blank is left holding one (`left`). Until then the blank is half-typed and
+ * nothing changes, except that a refusal about that blank is taken back, so a
+ * refused "31" never leaves a "3" behind. An emptied blank clears its part.
+ * Leaving a blank holding anything that was whole as it was typed is nothing
+ * new, and changes nothing.
  */
 export function typeInBlank(asked: Quiz, setting: QuizSetting, blank: Blank): Quiz {
   const quiz = settle(asked, setting)
   const { which, field } = blank
-  const change = changeOf(field, blank.typed)
+  if (blank.left === true && changeOf(field, blank.typed, false) !== null) return quiz
+  const change = changeOf(field, blank.typed, blank.left === true)
   return withRows(quiz, blank.personId, (row) => {
     if (change === null) {
       const over = row.said?.refused === true && row.said.which === which && row.said.field === field
@@ -704,12 +710,11 @@ function datesOf(row: DateRow): { birth: string; death: string } {
   return { birth: row.birth.stored, death: row.died ? row.death.stored : '' }
 }
 
-function changeOf(field: DateChange['field'], typed: string): DateChange | null {
+function changeOf(field: DateChange['field'], typed: string, left: boolean): DateChange | null {
   const digits = typed.replace(/\D/g, '')
   if (digits === '') return { field, value: null }
-  if (field === 'year') return digits.length === 4 ? { field, value: Number(digits) } : null
-  if (digits === '0') return null
-  return { field, value: Number(digits) }
+  const whole = field === 'year' ? digits.length === 4 : digits.length === 2 || left
+  return whole ? { field, value: Number(digits) } : null
 }
 
 /** Whether a date of death may stand beside this birthday, by the date module's own rule. */
