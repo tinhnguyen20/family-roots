@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { expectWhole, lit, settledLayout } from './fixtures/canvas'
 
 /**
  * The quiz a quiz link asks, walked through once against the real <Editor>.
@@ -15,36 +16,6 @@ import { test, expect, type Page } from '@playwright/test'
 
 /** The quiz, by the question it is asking: the dialog is named by it. */
 const asking = (page: Page, question: string) => page.getByRole('dialog', { name: question })
-
-/** Whoever the canvas has lit, by name. */
-const lit = (page: Page) =>
-  page
-    .locator('.ft-node:not(.ft-node--dimmed) .ft-node-name')
-    .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('title') ?? '').sort())
-
-/** These people's boxes and the canvas, once the canvas has stopped gliding. */
-async function settled(page: Page, names: string[]) {
-  const read = () =>
-    page.evaluate((people) => {
-      const box = (el: Element | null | undefined) => {
-        const r = el!.getBoundingClientRect()
-        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
-      }
-      const tags = [...document.querySelectorAll('.ft-node-name')]
-      return {
-        canvas: box(document.querySelector('.ft-canvas')),
-        people: people.map((name) => box(tags.find((el) => el.getAttribute('title') === name)?.closest('.react-flow__node'))),
-      }
-    }, names)
-  let last = await read()
-  for (let tries = 0; tries < 40; tries++) {
-    await page.waitForTimeout(200)
-    const next = await read()
-    if (JSON.stringify(next) === JSON.stringify(last)) return next
-    last = next
-  }
-  throw new Error('the canvas never stopped moving')
-}
 
 test('a relative says who they are, checks their family’s birthdays, and lands on their own family', async ({ page }) => {
   await page.goto('/editor-harness.html?clan&quiz&apply')
@@ -86,13 +57,8 @@ test('a relative says who they are, checks their family’s birthdays, and lands
   // The tree, framed on Leo, Lena and Olga, with Lena's entry open on her.
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect.poll(() => lit(page)).toEqual(['Lena', 'Leo', 'Olga'])
-  const family = await settled(page, ['Leo', 'Lena', 'Olga'])
-  for (const person of family.people) {
-    expect(person.left).toBeGreaterThanOrEqual(family.canvas.left)
-    expect(person.right).toBeLessThanOrEqual(family.canvas.right)
-    expect(person.top).toBeGreaterThanOrEqual(family.canvas.top)
-    expect(person.bottom).toBeLessThanOrEqual(family.canvas.bottom)
-  }
+  const FAMILY = ['Leo', 'Lena', 'Olga']
+  expectWhole(await settledLayout(page, FAMILY), FAMILY)
   await expect(page.locator('.ft-edit-panel [data-entry="name"]')).toHaveValue('Lena')
   await expect(page.getByTestId('self-mark')).toContainText('this is you')
   // Gus's new dates, as his box now shows them.
