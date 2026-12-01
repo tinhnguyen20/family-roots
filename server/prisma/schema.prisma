@@ -242,6 +242,12 @@ model EventLog {
   status      EventStatus @default(PENDING)
   processedAt DateTime?
   failReason  String?
+  /// What a PERSON_DELETE or EDGE_DELETE took out of Postgres, read in the drain's
+  /// transaction just before the delete: { person?, edges }. Restoring a deleted person
+  /// needs only this, not the create and every update before it, which the retention
+  /// worker prunes after HISTORY_RETENTION_DAYS. Null for every other kind, for a delete
+  /// that found nothing, and for deletes drained before the column existed.
+  snapshot    Json?
   createdAt   DateTime    @default(now())
 
   @@index([status, createdAt])

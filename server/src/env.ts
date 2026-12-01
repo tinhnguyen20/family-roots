@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import { parseAuthMethods } from './lib/authMethods.js'
 import { parsePurgeMode } from './workers/purge.js'
+import { parseRetentionMode } from './workers/retention.js'
 
 function required(name: string): string {
   const v = process.env[name]
@@ -90,6 +91,23 @@ export const env = {
   purgeMode: parsePurgeMode(process.env.PURGE_MODE),
   /** Pause between purge cycles. The first runs one interval after the server starts. */
   purgeIntervalMs: num('PURGE_INTERVAL_MS', 60 * 60 * 1000),
+
+  // ── Retention ───────────────────────────────────────────────────
+
+  /**
+   * `on`, `dry-run` or `off`; unset is `on`. Retention deletes processed edit history
+   * and photos nothing names once they are older than HISTORY_RETENTION_DAYS. In
+   * dry-run it only logs what it would delete. Production starts it in dry-run
+   * (deploy/compose.prod.yml).
+   */
+  retentionMode: parseRetentionMode(process.env.RETENTION_MODE),
+  /**
+   * Days of processed history kept, and so how long a deleted person or relationship
+   * stays restorable from its delete's snapshot. Must be more than 0.
+   */
+  historyRetentionDays: num('HISTORY_RETENTION_DAYS', 30),
+  /** Pause between retention cycles. The first runs one interval after the server starts. */
+  retentionIntervalMs: num('RETENTION_INTERVAL_MS', 60 * 60 * 1000),
 
   // ── Capacity knobs ──────────────────────────────────────────────
   // Every default below is the literal the code used before it was a knob, so

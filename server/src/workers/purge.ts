@@ -84,17 +84,23 @@ export type PurgeMode = 'on' | 'dry-run' | 'off'
 const MODES: readonly PurgeMode[] = ['on', 'dry-run', 'off']
 
 /**
- * The PURGE_MODE setting. Unset is `on`. Anything that is not a mode, set but
- * empty included, is refused rather than read as `on`: a typo meant to switch
- * off a job that deletes trees must stop the server, not let it run.
+ * A deleting worker's mode setting, named `name` in the environment. Unset is `on`.
+ * Anything that is not a mode, set but empty included, is refused rather than read
+ * as `on`: a typo meant to switch off a job that deletes must stop the server, not
+ * let it run. The retention worker reads its RETENTION_MODE through this too.
  */
-export function parsePurgeMode(raw: string | undefined): PurgeMode {
+export function parseWorkerMode(name: string, raw: string | undefined): PurgeMode {
   if (raw === undefined) return 'on'
   const mode = raw.trim()
   if (!MODES.includes(mode as PurgeMode)) {
-    throw new Error(`PURGE_MODE must be on, dry-run or off, got: "${raw}"`)
+    throw new Error(`${name} must be on, dry-run or off, got: "${raw}"`)
   }
   return mode as PurgeMode
+}
+
+/** The PURGE_MODE setting. See parseWorkerMode. */
+export function parsePurgeMode(raw: string | undefined): PurgeMode {
+  return parseWorkerMode('PURGE_MODE', raw)
 }
 
 export interface PurgeOptions {

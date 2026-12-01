@@ -178,8 +178,24 @@ interface RecordedWrite {
   args: Record<string, unknown>
 }
 
-function recordingTx() {
+/** Rows the fake's reads answer with, by table. Unset answers as if nothing is there. */
+interface CannedRows {
+  person?: Record<string, unknown> | null
+  relationEdge?: Record<string, unknown>[]
+}
+
+/**
+ * Writes are recorded; reads (find*) are recorded apart and answered from `rows`:
+ * findFirst with the table's one row, findMany with its list.
+ */
+function recordingTx(rows: CannedRows = {}) {
   const writes: RecordedWrite[] = []
+  const reads: RecordedWrite[] = []
+  const canned = (name: string, op: string): unknown => {
+    const value = rows[name as keyof CannedRows]
+    if (op === 'findMany') return Array.isArray(value) ? value : value ? [value] : []
+    return (Array.isArray(value) ? value[0] : value) ?? null
+  }
   const table = (name: string) =>
     new Proxy(
       {},
@@ -187,6 +203,10 @@ function recordingTx() {
         get:
           (_target, op: string) =>
           (args: Record<string, unknown>) => {
+            if (op.startsWith('find')) {
+              reads.push({ table: name, op, args })
+              return Promise.resolve(canned(name, op))
+            }
             writes.push({ table: name, op, args })
             return Promise.resolve({})
           },
@@ -199,11 +219,11 @@ function recordingTx() {
     familyTree: table('familyTree'),
   }
 
-  return { tx: tx as unknown as Prisma.TransactionClient, writes }
+  return { tx: tx as unknown as Prisma.TransactionClient, writes, reads }
 }
 
-async function writeFor(event: TreeEvent): Promise<RecordedWrite> {
-  const { tx, writes } = recordingTx()
+async function writeFor(event: TreeEvent, rows: CannedRows = {}): Promise<RecordedWrite> {
+  const { tx, writes } = recordingTx(rows)
   await applyToDb(tx, 'tree-1', event)
   assert.equal(writes.length, 1, 'expected exactly one write')
   return writes[0]
@@ -225,14 +245,51 @@ test('PERSON_UPDATE writes only the patched fields', async () => {
   assert.deepEqual(write.args.data, { name: 'Alice M' })
 })
 
+const PERSON_ROW = { id: 'p1', treeId: 'tree-1', name: 'Alice', photoUrl: '/trees/tree-1/photos/ph1' }
+const EDGE_OUT = { id: 'e1', treeId: 'tree-1', fromId: 'p1', toId: 'p2', kind: 'UNION' }
+const EDGE_IN = { id: 'e2', treeId: 'tree-1', fromId: 'p0', toId: 'p1', kind: 'PARENT' }
+
 test('PERSON_DELETE and EDGE_DELETE scope the delete to the tree', async () => {
-  const person = await writeFor({ kind: 'PERSON_DELETE', personId: 'p1' })
+  const person = await writeFor({ kind: 'PERSON_DELETE', personId: 'p1' }, { person: PERSON_ROW })
   assert.equal(person.op, 'deleteMany')
   assert.deepEqual(person.args.where, { id: 'p1', treeId: 'tree-1' })
 
-  const edge = await writeFor({ kind: 'EDGE_DELETE', edgeId: 'e1' })
+  const edge = await writeFor({ kind: 'EDGE_DELETE', edgeId: 'e1' }, { relationEdge: [EDGE_OUT] })
   assert.equal(edge.table, 'relationEdge')
   assert.deepEqual(edge.args.where, { id: 'e1', treeId: 'tree-1' })
+})
+
+test('PERSON_DELETE resolves to the person and the edges at both ends that go with them', async () => {
+  const { tx, reads } = recordingTx({ person: PERSON_ROW, relationEdge: [EDGE_OUT, EDGE_IN] })
+  const deleted = await applyToDb(tx, 'tree-1', { kind: 'PERSON_DELETE', personId: 'p1' })
+
+  assert.deepEqual(deleted, { person: PERSON_ROW, edges: [EDGE_OUT, EDGE_IN] })
+  assert.deepEqual(reads[0].args.where, { id: 'p1', treeId: 'tree-1' })
+  assert.deepEqual(reads[1].args.where, { treeId: 'tree-1', OR: [{ fromId: 'p1' }, { toId: 'p1' }] })
+})
+
+test('EDGE_DELETE resolves to the edge it removes', async () => {
+  const { tx } = recordingTx({ relationEdge: [EDGE_OUT] })
+  const deleted = await applyToDb(tx, 'tree-1', { kind: 'EDGE_DELETE', edgeId: 'e1' })
+
+  assert.deepEqual(deleted, { edges: [EDGE_OUT] })
+})
+
+test('a delete that finds nothing writes nothing and resolves to null', async () => {
+  for (const event of [
+    { kind: 'PERSON_DELETE', personId: 'gone' },
+    { kind: 'EDGE_DELETE', edgeId: 'gone' },
+  ] as const) {
+    const { tx, writes } = recordingTx()
+    assert.equal(await applyToDb(tx, 'tree-1', event), null)
+    assert.equal(writes.length, 0)
+  }
+})
+
+test('every kind other than a delete resolves to null', async () => {
+  const { tx } = recordingTx()
+  assert.equal(await applyToDb(tx, 'tree-1', { kind: 'PERSON_CREATE', person: ALICE }), null)
+  assert.equal(await applyToDb(tx, 'tree-1', { kind: 'TREE_RENAME', name: 'Moreau' }), null)
 })
 
 test('EDGE_CREATE maps the doc spelling onto the Prisma enum', async () => {

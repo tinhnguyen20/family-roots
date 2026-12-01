@@ -1,5 +1,5 @@
 import type * as Y from 'yjs'
-import type { Prisma } from '../generated/prisma/client.js'
+import type { Person, Prisma, RelationEdge as EdgeRow } from '../generated/prisma/client.js'
 import type { EdgePatch, PersonNode, RelationEdge } from '../ws/types.js'
 
 /**
@@ -119,7 +119,27 @@ export function applyToDoc(doc: Y.Doc, event: TreeEvent): void {
 
 // ── Projection 2: Postgres ────────────────────────────────────────
 
-export async function applyToDb(tx: Prisma.TransactionClient, treeId: string, event: TreeEvent): Promise<void> {
+/**
+ * What a delete took out of Postgres, as the rows stood just before it: the person and
+ * the edges their delete cascaded to, or the one edge. Kept on the event's EventLog row,
+ * so a restore needs only the delete, not the create and every update before it.
+ */
+export interface DeletedRows {
+  person?: Person
+  edges: EdgeRow[]
+}
+
+/**
+ * Projects one event into Postgres. Resolves to what a PERSON_DELETE or EDGE_DELETE
+ * removed, read in the same transaction just before the delete, so it is the state
+ * every earlier event for the tree left behind. Null for every other kind, and for a
+ * delete that found nothing to remove.
+ */
+export async function applyToDb(
+  tx: Prisma.TransactionClient,
+  treeId: string,
+  event: TreeEvent,
+): Promise<DeletedRows | null> {
   switch (event.kind) {
     case 'PERSON_CREATE':
       await tx.person.upsert({
@@ -131,9 +151,17 @@ export async function applyToDb(tx: Prisma.TransactionClient, treeId: string, ev
     case 'PERSON_UPDATE':
       await tx.person.updateMany({ where: { id: event.personId, treeId }, data: event.patch })
       break
-    case 'PERSON_DELETE':
+    case 'PERSON_DELETE': {
+      const person = await tx.person.findFirst({ where: { id: event.personId, treeId } })
+      if (!person) return null
+      // Both directions: the foreign keys cascade from either end.
+      const edges = await tx.relationEdge.findMany({
+        where: { treeId, OR: [{ fromId: person.id }, { toId: person.id }] },
+        orderBy: { id: 'asc' },
+      })
       await tx.person.deleteMany({ where: { id: event.personId, treeId } })
-      break
+      return { person, edges }
+    }
     case 'EDGE_CREATE':
       await tx.relationEdge.upsert({
         where: { id: event.edge.id },
@@ -153,9 +181,12 @@ export async function applyToDb(tx: Prisma.TransactionClient, treeId: string, ev
     case 'EDGE_UPDATE':
       await tx.relationEdge.updateMany({ where: { id: event.edgeId, treeId }, data: event.patch })
       break
-    case 'EDGE_DELETE':
+    case 'EDGE_DELETE': {
+      const edge = await tx.relationEdge.findFirst({ where: { id: event.edgeId, treeId } })
+      if (!edge) return null
       await tx.relationEdge.deleteMany({ where: { id: event.edgeId, treeId } })
-      break
+      return { edges: [edge] }
+    }
     case 'TREE_RENAME':
       await tx.familyTree.update({ where: { id: treeId }, data: { name: event.name } })
       break
@@ -169,6 +200,7 @@ export async function applyToDb(tx: Prisma.TransactionClient, treeId: string, ev
     default:
       assertNever(event)
   }
+  return null
 }
 
 // ── Reading events back off the WAL ───────────────────────────────
