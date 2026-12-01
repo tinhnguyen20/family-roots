@@ -292,20 +292,32 @@ async function run() {
     else fail(`a REST write returned ${write}`)
 
     console.log('\n[9] A room that missed the delete finds out at its next save…')
-    const { body: missed } = await apiCall(API_A, '/trees', tokenA, 'POST', { name: 'ZZ tree-delete missed' })
-    treeIds.push(missed.id)
-    const unaware = await connect(PORT_A, tokenA, missed.id)
-    await unaware.admitted
-    const savesBefore = failedSaves(a)
-    await apiCall(API_A, `/trees/${missed.id}/persons`, tokenA, 'POST', { name: 'Erin', x: 0, y: 0 })
-    const armedAt = Date.now()
-    // Behind the server's back, so no relay and no discard: this scratch tree's
-    // row simply goes, which is exactly what an instance out of Redis's reach sees.
-    await prisma.familyTree.delete({ where: { id: missed.id } })
-    const deleteMs = Date.now() - armedAt
-    if (deleteMs >= DOC_SAVE_DEBOUNCE_MS) {
-      fail(`the delete took ${deleteMs}ms, past the ${DOC_SAVE_DEBOUNCE_MS}ms debounce, so the save beat it`)
+    // The write arms a 200ms save and the delete must land before it fires, so this
+    // step races a timer. This is the first familyTree.delete in the process, and its
+    // cold start (plus a slow CI runner) can lose: the save then succeeds and nothing
+    // is left to close the socket. That is the scenario not happening, not the server
+    // failing, so such an attempt is void: go again on a fresh tree, now warm.
+    let unaware: Client | null = null
+    let savesBefore = 0
+    for (let attempt = 1; attempt <= 5 && !unaware; attempt++) {
+      const { body: missed } = await apiCall(API_A, '/trees', tokenA, 'POST', { name: 'ZZ tree-delete missed' })
+      treeIds.push(missed.id)
+      const candidate = await connect(PORT_A, tokenA, missed.id)
+      await candidate.admitted
+      savesBefore = failedSaves(a)
+      await apiCall(API_A, `/trees/${missed.id}/persons`, tokenA, 'POST', { name: 'Erin', x: 0, y: 0 })
+      const armedAt = Date.now()
+      // Behind the server's back, so no relay and no discard: this scratch tree's
+      // row simply goes, which is exactly what an instance out of Redis's reach sees.
+      await prisma.familyTree.delete({ where: { id: missed.id } })
+      const deleteMs = Date.now() - armedAt
+      if (deleteMs < DOC_SAVE_DEBOUNCE_MS) unaware = candidate
+      else {
+        console.log(`      attempt ${attempt}: the delete took ${deleteMs}ms, past the ${DOC_SAVE_DEBOUNCE_MS}ms debounce; retrying`)
+        candidate.ws.terminate()
+      }
     }
+    if (!unaware) throw new Error(`the delete never beat the ${DOC_SAVE_DEBOUNCE_MS}ms debounce in 5 attempts`)
     checkClosed('a socket in that room', await closedWithin(unaware, DOC_SAVE_DEBOUNCE_MS + CLOSE_WAIT_MS))
     unaware.ws.terminate()
     if (failedSaves(a) === savesBefore) ok('the failed save was the signal, not an error')
