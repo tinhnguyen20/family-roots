@@ -118,7 +118,9 @@ have signed in and joined.
 29. As a relative who said I am not in the tree yet, I want the quiz to end and the tree to open,
     so that I am not asked about parents and children the tree cannot know are mine.
 30. As a relative who has already marked myself, I want page 1 to say who I am ("You're ‹name›")
-    with "That's right" and "Not me", so that I confirm in one tap or move my mark.
+    with "That's right" and "Not me", so that I confirm in one tap or move my mark. If I say
+    "Not me" and then leave without choosing anyone, my old mark is taken back, so the tree does
+    not go on opening on someone I am not.
 31. As a relative who skips page 1 without having marked myself, I want the quiz to end, so that I
     am not asked about a family nobody has placed me in.
 32. As a relative invited to view, I want the quiz to end once I have said who I am, so that I am
@@ -343,6 +345,13 @@ over a FamilyGraph, with no React, no network and no clock (today is passed in).
   is: in the event log, live to everyone, undoable from the editor like any edit.
 - **Endings**: a mark ends framed on the member's family with their entry open. No mark ends with
   the tree as it opens today.
+- **A disowned mark is cleared** (added 2026-11-30, confirmed by the owner). A member who is
+  already marked and presses "Not me" has said the tree has them down as the wrong person. If they
+  then end the quiz without choosing anyone ("I'm not in the tree yet", "Skip" or "Skip to the tree"
+  on page 1), the quiz takes that mark back, so the tree does not go on opening on a family that
+  is not theirs. The end step carries this as an `unmark` flag, true only on that path, and only
+  while the mark is still on the person they disowned: a mark moved or cleared elsewhere meanwhile
+  is left alone. Everywhere else the quiz only ever makes a mark.
 
 ### Your family (new, client, pure)
 
