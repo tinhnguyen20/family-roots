@@ -21,7 +21,7 @@ import { NODE_H, NODE_W } from './types'
  * recorded, on the parent set where it is not. This file reads that and never
  * groups children a second way.
  *
- * Three judgements live in this file and nowhere else:
+ * Four judgements live in this file and nowhere else:
  *
  *  - *A family is two generations, never fewer.* A couple with no children is
  *    not one, and neither is a person joined to nobody.
@@ -31,6 +31,9 @@ import { NODE_H, NODE_W } from './types'
  *    the last generation and are reached again only by going up.
  *  - *Who belongs* is the parents and the children. Not a child's partner — the
  *    same line ./highlight draws round an immediate family.
+ *  - *Home* is the family a tree opens on for someone who has marked
+ *    themselves: the one they head (the furthest left, if they head several),
+ *    or failing that the one they were born into.
  *
  * Nothing here walks further than one step from a person, so a cycle in the
  * parentage cannot hang it.
@@ -77,6 +80,16 @@ export interface ParentLine {
 /** The one spelling of a set of parents. */
 const identityOf = (parents: string[]) => [...parents].sort().join('+')
 
+/** Where something stands on the canvas, and where it was recorded among its fellows. */
+interface Standing {
+  x: number
+  y: number
+  recorded: number
+}
+
+/** Left to right, the higher of two in one column first, and the order recorded after that. */
+const leftToRight = (a: Standing, b: Standing) => a.x - b.x || a.y - b.y || a.recorded - b.recorded
+
 /**
  * People in the order they stand on the canvas: left to right, the higher of
  * two in one column first, and the order recorded after that. Off the tree's
@@ -88,7 +101,7 @@ const identityOf = (parents: string[]) => [...parents].sort().join('+')
 export function asTheyStand(graph: FamilyGraph, ids: string[]): string[] {
   return ids
     .map((id, recorded) => ({ id, recorded, x: graph.person(id)?.x ?? 0, y: graph.person(id)?.y ?? 0 }))
-    .sort((a, b) => a.x - b.x || a.y - b.y || a.recorded - b.recorded)
+    .sort(leftToRight)
     .map((entry) => entry.id)
 }
 
@@ -133,8 +146,8 @@ export function familyOfChild(graph: FamilyGraph, personId: string): Family | nu
 export function homeFamilyOf(graph: FamilyGraph, personId: string): Family | null {
   const headed = familiesOf(graph)
     .filter((family) => family.parents.includes(personId))
-    .map((family, recorded) => ({ family, recorded, box: familyBox(graph, family) }))
-    .sort((a, b) => a.box.x - b.box.x || a.box.y - b.box.y || a.recorded - b.recorded)
+    .map((family, recorded) => ({ family, recorded, ...familyBox(graph, family) }))
+    .sort(leftToRight)
   return headed[0]?.family ?? familyOfChild(graph, personId)
 }
 
