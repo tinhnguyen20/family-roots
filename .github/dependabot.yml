@@ -1,0 +1,53 @@
+version: 2
+
+updates:
+  # Frontend (repo root) and API (server/) each have their own lockfile.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Prisma packages are pinned exactly and must move together.
+      prisma:
+        patterns: ['prisma', '@prisma/*']
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  # Both Dockerfiles ship on node:22 (see NODE_VERSION in test.yml), so only
+  # take patch/minor image bumps; moving Node majors is a deliberate change.
+  - package-ecosystem: docker
+    directories: [/, /server]
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+
+  # Postgres/Redis majors need a data migration, so they are never automatic.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+      - dependency-name: redis
+        update-types: [version-update:semver-major]

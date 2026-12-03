@@ -7,9 +7,9 @@ tickets that must be done before it starts. Tickets are built one at a time, in 
 ## Where the work happens
 
 - Integration branch `feature/quiz-link`, checked out in the sibling worktree
-  `/Users/tinhnguyen/workspace/family-roots-quiz`. Each ticket is built on its own branch
+  `../family-roots-quiz`. Each ticket is built on its own branch
   `quiz/NN-<slug>`, cut from the integration tip in that same worktree, and merged back when done.
-- **Never touch** the main checkout `/Users/tinhnguyen/workspace/family-roots` (other sessions
+- **Never touch** the main checkout (`../family-roots`; other sessions
   have uncommitted work there), the dev database on 5433, the API on 4000, the vite on 5173, or any
   `family-roots-prod-*` Docker container (a live deployment). CLAUDE.md explains what the dev
   database holds.
