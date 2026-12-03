@@ -536,3 +536,8 @@ Planned or undecided. [`PRODUCT.md`](PRODUCT.md) lists the open decisions, and
 - [ ] Validation logic for adding a child
 - [ ] Distinct lines for different kinds of relationships
 - [ ] Tree traversal for the most recent common ancestor (MRCA) of two people
+
+## License
+
+[MIT](LICENSE). The bundled common-password list in `server/src/lib/` is a separate MIT-licensed
+work; its notice is in `10k-most-common.LICENSE`.
