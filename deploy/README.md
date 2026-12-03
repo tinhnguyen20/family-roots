@@ -8,11 +8,16 @@ separate from the dev stack in the repo root.
 
 ## First time
 
-1. **Tunnel** (once, outside the repo; the credentials are a secret):
-   ```bash
-   cloudflared tunnel create rootedbranches           # prints the id, writes ~/.cloudflared/<id>.json
-   cloudflared tunnel route dns rootedbranches family.example.com
-   ```
+1. **Tunnel** (once, in the Cloudflare Zero Trust dashboard: Networks > Tunnels > Create a tunnel > Cloudflared).
+   Copy the token into `TUNNEL_TOKEN` in the env file; it is a secret. Then add two public hostname routes
+   for your domain, in this order (the first match wins):
+
+   | Path | Service |
+   |---|---|
+   | `^/(api\|yjs)(/\|$)` | `http://server:4000` |
+   | (everything else) | `http://web:5183` |
+
+   The names are compose service names, and WebSockets pass through untouched. The dashboard creates the DNS record.
 2. **Config:** copy `.env.example` anywhere (e.g. `~/family-roots.env`), `chmod 600` it, fill it in, and `export ENV=~/family-roots.env`. Every command below reads it via `--env-file`.
    `openssl rand -hex 24` for `POSTGRES_PASSWORD`, `openssl rand -base64 48`
    for `JWT_ACCESS_SECRET`. `CLIENT_ORIGIN` is the site's exact origin.
@@ -53,4 +58,4 @@ Never pass `-v` to `down`: it deletes the Postgres volume.
 - Before the first switch to `on`, restore anything you still want from deletes made before this
   release. Those deletes carry no snapshot and are rebuilt by replaying history, which retention
   removes.
-- `deploy/.env` and the tunnel credentials never go in git.
+- `deploy/.env` and the tunnel token never go in git.

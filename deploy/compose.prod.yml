@@ -71,10 +71,11 @@ services:
   tunnel:
     image: cloudflare/cloudflared:2025.11.1
     restart: unless-stopped
-    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
-    volumes:
-      - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
-      - ${TUNNEL_CREDENTIALS_FILE:?set TUNNEL_CREDENTIALS_FILE in the env file}:/etc/cloudflared/credentials.json:ro
+    # Remotely managed tunnel: the token comes from the env file and the public
+    # hostname -> service routes are set in the Cloudflare dashboard (see README).
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in the env file}
     depends_on:
       server: { condition: service_healthy }
       web: { condition: service_started }
