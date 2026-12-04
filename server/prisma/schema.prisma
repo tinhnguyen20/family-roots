@@ -101,6 +101,10 @@ model FamilyTree {
   name      String
   ownerId   String
   owner     User           @relation("TreeOwner", fields: [ownerId], references: [id])
+  /// A read-only example every account may view (see seedExample.ts). Each account
+  /// gets a VIEWER membership the first time it lists its trees; the member list of
+  /// such a tree shows only the caller, never the other accounts.
+  isExample Boolean        @default(false)
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
   persons   Person[]

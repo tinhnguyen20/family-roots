@@ -18,7 +18,8 @@
     "test:auth": "tsx tests/auth.integration.ts",
     "test:photos": "tsx tests/photos.integration.ts",
     "test:retention": "tsx tests/retention.integration.ts",
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts",
+    "seed:example": "tsx prisma/seedExample.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
