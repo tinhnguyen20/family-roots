@@ -93,11 +93,16 @@ test('a wide family goes above the corner, where it keeps the width', () => {
   assert.ok(seen.right > PHONE.width - CHROME.corner!.width)
 })
 
-test('of the two ways round the corner, the one that shows the family larger is taken', () => {
-  const beside = viewportShowing(WIDE, PHONE, { ...CHROME, corner: { width: 46, height: 0 } })
-  const above = viewportShowing(WIDE, PHONE, { ...CHROME, corner: { width: 0, height: 175 } })
+test('a family is in the middle from side to side, whatever the controls in the corner take', () => {
+  const tall: FamilyBox = { x: 0, y: 0, width: 140, height: 600 }
+  for (const canvas of [PHONE, { width: 1200, height: 650 }]) {
+    for (const box of [SMALL, WIDE, tall]) {
+      const seen = onScreen(box, viewportShowing(box, canvas, CHROME))
 
-  assert.equal(viewportShowing(WIDE, PHONE, CHROME).zoom, Math.max(beside.zoom, above.zoom))
+      assert.ok(Math.abs(seen.left - (canvas.width - seen.right)) < 0.001)
+      assertWhole(box, canvas, CHROME)
+    }
+  }
 })
 
 test('a tall family goes beside the corner, where it keeps the height', () => {
