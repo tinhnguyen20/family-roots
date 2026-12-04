@@ -20,6 +20,10 @@ import { NODE_H, NODE_W } from './types'
  *    usually stand beside the child already, so they are lit where they are and
  *    the frame widens to them.
  *
+ * A narrow screen also *stacks* the children: three or more in a row are wider
+ * than a phone at a readable size, so they are drawn two across under their
+ * parents. Drawn only, like the grandparents.
+ *
  * Every function is a pure question to a FamilyGraph, off its committed
  * positions, so a drag in flight changes nothing. Nothing walks further than
  * two steps from the family, so a cycle in the parentage cannot hang it.
@@ -45,6 +49,8 @@ export interface FamilyView {
   drawnAt: Map<string, Point>
   /** Faded people a drawn-up box would sit on, put out of sight while it does. */
   hidden: Set<string>
+  /** The children drawn two across, whose lines run down between the columns. Empty unless stacked. */
+  stacked: Set<string>
   /** The box holding everyone lit, as drawn: what the canvas frames. */
   box: FamilyBox
   /** The grandparents brought in, one list per parent who has any, in the order the parents stand. */
@@ -89,10 +95,17 @@ function generationStep(graph: FamilyGraph, family: Family): number {
  * that row and over the family. Two sides that would overlap are pushed apart,
  * the one that was already in place staying put.
  */
-function grandparentSides(graph: FamilyGraph, family: Family, taken: Set<string>): { sides: Side[]; row: number } {
-  const parentsTop = Math.min(...family.parents.map((id) => graph.person(id)?.y ?? 0))
+function grandparentSides(
+  graph: FamilyGraph,
+  family: Family,
+  taken: Set<string>,
+  drawn: Map<string, Point>,
+): { sides: Side[]; row: number } {
+  // Where each parent is drawn, which is not where they stand once they have been brought in.
+  const parentAt = (id: string) => drawn.get(id) ?? graph.person(id)
+  const parentsTop = Math.min(...family.parents.map((id) => parentAt(id)?.y ?? 0))
   const row = parentsTop - generationStep(graph, family)
-  const span = familyBox(graph, family)
+  const span = drawn.size === 0 ? familyBox(graph, family) : familyBoxAsDrawn(graph, family, drawn)
   const overFamily = (id: string) => {
     const p = graph.person(id)
     if (!p) return false
@@ -111,7 +124,7 @@ function grandparentSides(graph: FamilyGraph, family: Family, taken: Set<string>
     for (const id of people) taken.add(id)
 
     const inPlace = people.every(overFamily)
-    const centre = (graph.person(parentId)?.x ?? 0) + NODE_W / 2
+    const centre = (parentAt(parentId)?.x ?? 0) + NODE_W / 2
     const left = inPlace
       ? Math.min(...people.map((id) => graph.person(id)?.x ?? 0))
       : centre - rowWidth(people.length) / 2
@@ -136,14 +149,93 @@ function grandparentSides(graph: FamilyGraph, family: Family, taken: Set<string>
   return { sides, row }
 }
 
-export function familyViewOf(graph: FamilyGraph, family: Family, switches: ViewSwitches): FamilyView {
+/** The box holding a family with some of it drawn elsewhere. */
+function familyBoxAsDrawn(graph: FamilyGraph, family: Family, drawn: Map<string, Point>): FamilyBox {
+  const boxes = [...familyMembers(family)]
+    .map((id) => drawn.get(id) ?? graph.person(id))
+    .filter((at) => at !== undefined)
+    .map(boxAt)
+  const left = Math.min(...boxes.map((b) => b.x))
+  const top = Math.min(...boxes.map((b) => b.y))
+  return {
+    x: left,
+    y: top,
+    width: Math.max(...boxes.map((b) => b.x + b.width)) - left,
+    height: Math.max(...boxes.map((b) => b.y + b.height)) - top,
+  }
+}
+
+/**
+ * Where the parents are drawn when they stand far from their children: side by
+ * side over the middle of the children, on the row they stand on.
+ *
+ * A parent with several marriages stands among their partners, and their
+ * children by one of them stand in a sibling group of their own, so the two
+ * can be a screen apart. Framing both would shrink the family to nothing.
+ *
+ * Also when the parents are not side by side: a previous partner standing
+ * between them reads as though the children were theirs too.
+ *
+ * Otherwise only when drawing them together saves at least a box, so a family
+ * whose parents are side by side over their children is left exactly as it
+ * stands.
+ */
+function parentsBroughtIn(graph: FamilyGraph, family: Family): Map<string, Point> {
+  const kids = family.children.map((id) => graph.person(id)).filter((at) => at !== undefined)
+  const kidsLeft = Math.min(...kids.map((k) => k.x))
+  const kidsRight = Math.max(...kids.map((k) => k.x + NODE_W))
+  const left = (kidsLeft + kidsRight) / 2 - rowWidth(family.parents.length) / 2
+
+  const natural = familyBox(graph, family)
+  const together = Math.max(kidsRight, left + rowWidth(family.parents.length)) - Math.min(kidsLeft, left)
+  const xs = family.parents.map((id) => graph.person(id)?.x ?? 0)
+  // Room for someone between two of them. Close enough is a couple: hand-placed
+  // pairs are rarely exactly auto-layout's distance apart.
+  const sideBySide = xs.every((x, i) => i === 0 || x - xs[i - 1] < 1.5 * PITCH)
+  if (sideBySide && natural.width - together < NODE_W) return new Map()
+
+  return new Map(family.parents.map((id, i) => [id, { x: left + i * PITCH, y: graph.person(id)?.y ?? 0 }]))
+}
+
+/** Between the two columns of stacked children: room for the line that runs down between them. */
+const COLUMN_GAP = 32
+/** Between one row of stacked children and the next. */
+const STACK_GAP = 16
+
+/**
+ * Where each child stands when stacked: two across, in the order they stand,
+ * centred under their parents (where their line comes down from).
+ */
+function stackedPlaces(graph: FamilyGraph, family: Family, drawn: Map<string, Point>): Map<string, Point> {
+  const centres = family.parents.map((id) => (drawn.get(id) ?? graph.person(id))!.x + NODE_W / 2)
+  const trunk = centres.reduce((total, x) => total + x, 0) / centres.length
+  const top = Math.min(...family.children.map((id) => graph.person(id)?.y ?? 0))
+  return new Map(
+    family.children.map((id, i) => [
+      id,
+      {
+        x: i % 2 === 0 ? trunk - COLUMN_GAP / 2 - NODE_W : trunk + COLUMN_GAP / 2,
+        y: top + Math.floor(i / 2) * (NODE_H + STACK_GAP),
+      },
+    ]),
+  )
+}
+
+export function familyViewOf(
+  graph: FamilyGraph,
+  family: Family,
+  switches: ViewSwitches,
+  { narrow = false }: { narrow?: boolean } = {},
+): FamilyView {
   const lit = familyMembers(family)
   const drawnAt = new Map<string, Point>()
   const grandparents: string[][] = []
   const partners: string[] = []
 
+  for (const [id, at] of parentsBroughtIn(graph, family)) drawnAt.set(id, at)
+
   if (switches.grandparents) {
-    const { sides, row } = grandparentSides(graph, family, new Set(lit))
+    const { sides, row } = grandparentSides(graph, family, new Set(lit), drawnAt)
     for (const side of sides) {
       grandparents.push(side.people)
       side.people.forEach((id, i) => {
@@ -164,6 +256,16 @@ export function familyViewOf(graph: FamilyGraph, family: Family, switches: ViewS
       }
     }
   }
+
+  // Not with children of their own below them, or partners lit beside them:
+  // two columns have no room for either's lines.
+  const stack =
+    narrow &&
+    family.children.length > 2 &&
+    partners.length === 0 &&
+    family.children.every((id) => graph.childrenOf(id).length === 0)
+  const stacked = new Set(stack ? family.children : [])
+  if (stack) for (const [id, at] of stackedPlaces(graph, family, drawnAt)) drawnAt.set(id, at)
 
   const drawnBoxOf = (id: string): FamilyBox | null => {
     const at = drawnAt.get(id) ?? graph.person(id)
@@ -189,6 +291,7 @@ export function familyViewOf(graph: FamilyGraph, family: Family, switches: ViewS
     lit,
     drawnAt,
     hidden,
+    stacked,
     box: { x: left, y: top, width: right - left, height: bottom - top },
     grandparents,
     partners,

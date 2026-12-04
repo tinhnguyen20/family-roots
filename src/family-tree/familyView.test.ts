@@ -283,3 +283,114 @@ test('what a switch did, in words', () => {
   assert.equal(switchedInWords(graph, none, 'grandparents', true), 'No grandparents recorded')
   assert.equal(switchedInWords(graph, none, 'partners', true), 'No partners recorded')
 })
+
+const WIDE_KIDS = ['a', 'b', 'c', 'd', 'e']
+const wide = (extra: RelationEdge[] = [], others: PersonNode[] = []) => {
+  const people = [person('mum', 300, 0), person('dad', 500, 0), ...WIDE_KIDS.map((id, i) => person(id, i * 200, 200)), ...others]
+  const graph = new FamilyGraph(people, [unionOf('mum', 'dad'), ...childrenOf('mum', 'dad', ...WIDE_KIDS), ...extra])
+  return { graph, family: familyOf(graph, 'a') }
+}
+
+test('on a narrow screen three or more children are drawn two across, and the tree is not moved', () => {
+  const { graph, family } = wide()
+  const view = familyViewOf(graph, family, SWITCHES_OFF, { narrow: true })
+
+  assert.deepEqual(sorted(view.stacked), WIDE_KIDS)
+  const at = WIDE_KIDS.map((id) => view.drawnAt.get(id)!)
+  // In the order they stand, across then down, around the line from their parents.
+  const trunk = centreOf(400)
+  assert.ok(at[0].x + NODE_W < trunk && at[1].x > trunk)
+  assert.equal(at[0].y, at[1].y)
+  assert.ok(at[2].y >= at[0].y + NODE_H && at[4].y >= at[2].y + NODE_H)
+  // Narrow enough for the narrowest common phone at full size.
+  assert.ok(view.box.width <= 340)
+  assert.equal(graph.person('e')?.x, 800)
+
+  assert.equal(familyViewOf(graph, family, SWITCHES_OFF).drawnAt.size, 0)
+})
+
+test('children are not stacked when they have children, or partners are lit beside them', () => {
+  const grandchild = wide([parentOf('a', 'baby')], [person('baby', 0, 400)])
+  assert.equal(familyViewOf(grandchild.graph, grandchild.family, SWITCHES_OFF, { narrow: true }).stacked.size, 0)
+
+  const married = wide([unionOf('a', 'spouse')], [person('spouse', -200, 200)])
+  assert.equal(familyViewOf(married.graph, married.family, PARTNERS, { narrow: true }).stacked.size, 0)
+})
+
+/**
+ * Cat and Lin, with their son Sam, a screen apart: Cat has three partners, so she
+ * stands among them, and the children by Lin stand in a sibling group of their own.
+ */
+const APART_PEOPLE = [
+  person('cat', 0, 0),
+  person('mid', 190, 0),
+  person('lin', 380, 0),
+  person('sam', 3000, 300),
+  person('sue', 3200, 300),
+  person('nan', -100, -300),
+  person('pop', 90, -300),
+]
+const APART_EDGES = [unionOf('cat', 'lin'), ...childrenOf('cat', 'lin', 'sam', 'sue'), unionOf('nan', 'pop'), ...childrenOf('nan', 'pop', 'cat')]
+
+test('parents who stand far from their children are drawn over them, and nothing is moved', () => {
+  const graph = new FamilyGraph(APART_PEOPLE, APART_EDGES)
+  const family = familyOf(graph, 'sam')
+  const view = familyViewOf(graph, family, SWITCHES_OFF)
+
+  const over = (3000 + 3200 + NODE_W) / 2
+  for (const id of ['cat', 'lin']) {
+    const at = view.drawnAt.get(id)!
+    assert.equal(at.y, 0)
+    assert.ok(Math.abs(at.x + NODE_W / 2 - over) < 140, `${id} is not over the children`)
+  }
+  assert.ok(view.drawnAt.get('cat')!.x < view.drawnAt.get('lin')!.x)
+  assert.ok(view.box.width < 700, `the frame is ${view.box.width} wide`)
+  assert.equal(graph.person('cat')?.x, 0)
+})
+
+test('grandparents are drawn over the parents where they are now drawn', () => {
+  const graph = new FamilyGraph(APART_PEOPLE, APART_EDGES)
+  const view = familyViewOf(graph, familyOf(graph, 'sam'), GRANDPARENTS)
+
+  const cat = view.drawnAt.get('cat')!
+  const nan = view.drawnAt.get('nan')
+  const pop = view.drawnAt.get('pop')
+  // Their own recorded places are a screen from Cat's drawn one, so they come in beside her.
+  assert.ok(nan !== undefined || pop !== undefined)
+  for (const at of [nan, pop]) if (at) assert.ok(Math.abs(at.x - cat.x) < 400)
+  assert.ok(view.box.width < 900, `the frame is ${view.box.width} wide`)
+})
+
+test('parents already over their children are left where they stand', () => {
+  const { graph, family } = setUp()
+  assert.equal(familyViewOf(graph, family, SWITCHES_OFF).drawnAt.size, 0)
+})
+
+/**
+ * Kim and Kay with their children Nia and Saint, with Kris, one of Kim's earlier
+ * partners, standing between the two of them. The children stand under the three.
+ */
+const BETWEEN_PEOPLE = [
+  person('kim', 0, 0),
+  person('kris', 250, 0),
+  person('kay', 500, 0),
+  person('nia', 180, 300),
+  person('saint', 390, 300),
+]
+const BETWEEN_EDGES = [unionOf('kim', 'kris'), unionOf('kim', 'kay'), ...childrenOf('kim', 'kay', 'nia', 'saint')]
+
+test('parents with a previous partner standing between them are drawn side by side', () => {
+  const graph = new FamilyGraph(BETWEEN_PEOPLE, BETWEEN_EDGES)
+  const family = familyOf(graph, 'nia')
+  const view = familyViewOf(graph, family, SWITCHES_OFF)
+
+  const kim = view.drawnAt.get('kim')!
+  const kay = view.drawnAt.get('kay')!
+  assert.equal(kim.y, kay.y)
+  assert.equal(kay.x - kim.x, NODE_W + 50)
+  // Over the children, and the earlier partner, who would be under one of them, is put away.
+  const childrenMiddle = (180 + 390 + NODE_W) / 2
+  assert.ok(Math.abs((kim.x + kay.x + NODE_W) / 2 - childrenMiddle) < 1)
+  assert.ok(view.hidden.has('kris'))
+  assert.equal(graph.person('kay')?.x, 500)
+})

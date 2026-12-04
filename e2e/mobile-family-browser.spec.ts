@@ -51,3 +51,34 @@ test.describe('the family bar under a finger', () => {
     expect(await litNames(page)).not.toContain('Leo')
   })
 })
+
+test('a phone opens on a family, and stacks seven children without moving anyone', async ({ page }) => {
+  await page.goto('/editor-harness.html?clan&mobile&fresh')
+  await expect(bar(page)).toContainText('1 of 3')
+
+  const positions = page.getByTestId('committed')
+  const saved = await positions.innerText()
+  await next(page).tap()
+  await expect(bar(page)).toContainText('2 of 3')
+
+  // Two across: the third child stands under the first.
+  const at = async (id: string) => (await page.locator(`.react-flow__node[data-id="${id}"]`).boundingBox())!
+  await expect.poll(async () => Math.abs((await at('cal')).x - (await at('abe')).x)).toBeLessThan(1)
+  expect((await at('cal')).y).toBeGreaterThan((await at('abe')).y)
+  expect(await positions.innerText()).toBe(saved)
+  await expect(page.getByRole('button', { name: 'Fit View' })).toBeVisible()
+})
+
+test('parents a screen away from their children are drawn beside them, and nothing is saved', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.goto('/editor-harness.html?apart&mobile&fresh')
+  const committed = page.getByTestId('committed')
+  const saved = await committed.innerText()
+  // Opened on its one family, with nobody marked.
+  await expect(bar(page)).toContainText('1 of 1')
+
+  const at = async (id: string) => (await page.locator(`.react-flow__node[data-id="${id}"]`).boundingBox())!
+  // Cat stands at x=0 and her children at x=3000; drawn, they are within a screen of each other.
+  await expect.poll(async () => Math.abs((await at('cat')).x - (await at('sam')).x)).toBeLessThan(390)
+  expect(await committed.innerText()).toBe(saved)
+})
