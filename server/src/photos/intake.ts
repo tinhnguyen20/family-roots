@@ -1,4 +1,4 @@
-import sharp from 'sharp'
+import sharp, { type OutputInfo } from 'sharp'
 
 /**
  * Photo intake: the bytes someone uploaded in, the one picture the server keeps out.
@@ -109,7 +109,7 @@ async function normalize(bytes: Uint8Array, side: number, limits: IntakeLimits) 
 }
 
 /** Encode raw pixels as a JPEG with no metadata at all. */
-function encode(pixels: Buffer, info: sharp.OutputInfo, quality: number): Promise<Buffer> {
+function encode(pixels: Buffer, info: OutputInfo, quality: number): Promise<Buffer> {
   return sharp(pixels, { raw: { width: info.width, height: info.height, channels: info.channels } })
     .jpeg({ quality, mozjpeg: true })
     .toBuffer()
