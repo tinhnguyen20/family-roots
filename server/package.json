@@ -33,7 +33,7 @@
     "ioredis": "^5.4.1",
     "jsonwebtoken": "^9.0.3",
     "lib0": "^0.2.120",
-    "nanoid": "^5.1.16",
+    "nanoid": "^6.0.2",
     "nodemailer": "^10.6.3",
     "prisma": "7.10.1",
     "sharp": "0.35.6",
