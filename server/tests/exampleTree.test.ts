@@ -27,4 +27,7 @@ describe('example tree fixture', () => {
       if (a.id < b.id && a.y === b.y) assert.ok(Math.abs(a.x - b.x) >= 150)
     }
   })
+  it('stands every generation on one of the editor’s guide lines', () => {
+    assert.deepEqual([...new Set(persons.map((p) => p.y))].sort((a, b) => a - b), [0, 169, 338])
+  })
 })

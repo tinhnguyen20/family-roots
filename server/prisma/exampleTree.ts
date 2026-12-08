@@ -120,7 +120,7 @@ const UNIONS: [string, string, 'marriage' | 'formerMarriage', string, string?][]
 ]
 
 const COLUMN = 250
-const ROW = 300
+const ROW = 169
 const CHILD_GAP = 190
 
 const idOf = (key: string) => `example-person-${key}`
