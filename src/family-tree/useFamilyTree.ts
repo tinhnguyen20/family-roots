@@ -450,7 +450,16 @@ export function useFamilyTree(startRoute: Route = 'landing') {
 
   const openTree = useCallback((treeId: string) => {
     setJoinError(null)
-    setUi((s) => ({ ...s, treeId, route: 'editor', selectedId: null, sharing: false, quizPending: false }))
+    setUi((s) => ({
+      ...s,
+      treeId,
+      route: 'editor',
+      selectedId: null,
+      sharing: false,
+      quizPending: false,
+      // Where the canvas stood is kept for the tree it stood on, and no other.
+      viewport: s.treeId === treeId ? s.viewport : undefined,
+    }))
   }, [])
 
   const joinAndOpen = useCallback(async (token: string) => {
@@ -475,6 +484,7 @@ export function useFamilyTree(startRoute: Route = 'landing') {
       route: 'editor',
       selectedId: null,
       quizPending: tree.quiz,
+      viewport: s.treeId === tree.id ? s.viewport : undefined,
     }))
   }, [])
 

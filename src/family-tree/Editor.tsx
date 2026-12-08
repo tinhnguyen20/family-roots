@@ -48,6 +48,7 @@ import {
   type NodeHandlers,
   type NodeView,
 } from './flowNodes'
+import { StackedEdge } from './StackedEdge'
 import { READABLE_ZOOM, standsInView, viewportShowing, type Covered } from './framing'
 import { SNAP_THRESHOLD, generationsOf, guideLinesOf } from './generationGuides'
 import { snapToConnections } from './connectionSnap'
@@ -122,6 +123,7 @@ function coveredOf(canvas: HTMLElement): Covered {
 }
 
 const nodeTypes = { person: PersonNode, junction: UnionJunctionNode }
+const edgeTypes = { stacked: StackedEdge }
 
 /** Every line on the canvas is ink. It says nothing to a screen reader; see the edge layer's effect. */
 const EDGE_DEFAULTS: DefaultEdgeOptions = { style: { stroke: '#2b2b2b', strokeWidth: 2 } }
@@ -368,7 +370,10 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // about stays legible, from inside it or not.
   // The family in focus as the canvas shows it: the family, and whoever the
   // switches bring in beside it (see ./familyView).
-  const familyView = useMemo(() => (focus ? familyViewOf(ft.graph, focus, switches) : null), [ft.graph, focus, switches])
+  const familyView = useMemo(
+    () => (focus ? familyViewOf(ft.graph, focus, switches, { narrow: isMobile }) : null),
+    [ft.graph, focus, switches, isMobile],
+  )
   // Where it borrows a position or puts somebody out of sight, only while the
   // family is what the canvas is showing: a relative is picked from the tree as
   // it really stands, and the view comes back when picking ends.
@@ -463,6 +468,9 @@ function FlowCanvas(ft: FlowCanvasProps) {
     })
   }, [])
 
+  // A phone has no toggle, so its guides are always on, whatever a wide screen chose.
+  const guidesOn = isMobile || showGuides
+
   // Off the tree's own people, not React Flow's live node list: a generation and its
   // grid line must stay put through a drag rather than chase the node being dragged
   // toward it, and personNodes only changes when a move commits (see moveNode).
@@ -511,7 +519,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
   //
   // Only a lone person snaps. With several dragged together, each would pull towards
   // where the others were a frame ago, and the group would shear apart.
-  const gridYs = useMemo(() => (showGuides ? guideLines.map((line) => line.y) : []), [showGuides, guideLines])
+  const gridYs = useMemo(() => (guidesOn ? guideLines.map((line) => line.y) : []), [guidesOn, guideLines])
   //
   // A snap is committed, so it is taken against the tree as it really stands:
   // anyone the family view has drawn up is put back first, and the markers
@@ -552,10 +560,15 @@ function FlowCanvas(ft: FlowCanvasProps) {
   // A third, while the family view lasts: lines it leaves out are hidden.
   const edges = useMemo<Edge[]>(() => {
     const highlighted = withEdgeHighlight(builtEdges, junctions, lit)
-    return leftOut && leftOut.lines.size > 0
-      ? highlighted.map((edge) => (leftOut.lines.has(edge.id) ? { ...edge, hidden: true } : edge))
-      : highlighted
-  }, [builtEdges, junctions, lit, leftOut])
+    const shown =
+      leftOut && leftOut.lines.size > 0
+        ? highlighted.map((edge) => (leftOut.lines.has(edge.id) ? { ...edge, hidden: true } : edge))
+        : highlighted
+    const stacked = shownView?.stacked
+    return stacked?.size
+      ? shown.map((edge) => (stacked.has(edge.target) ? { ...edge, type: 'stacked' } : edge))
+      : shown
+  }, [builtEdges, junctions, lit, leftOut, shownView])
 
   const sel = personNodes.find((n) => n.id === selectedId) ?? null
 
@@ -1017,7 +1030,11 @@ function FlowCanvas(ft: FlowCanvasProps) {
   const openedOn = useRef<string | null>(null)
   const openOnOwnFamily = useEffectEvent(() => {
     const mine = state.marks.mine
-    if (!state.quizPending && mine !== null && graph.person(mine)) openOnFamily(mine, false)
+    if (state.quizPending) return
+    if (mine !== null && graph.person(mine)) openOnFamily(mine, false)
+    // A phone shows too little of a tree to open on a corner of it, so with
+    // nobody marked it opens on the first family. A viewport already kept wins.
+    else if (isMobile && !state.viewport) stepTo(0)
   })
   useEffect(() => {
     if (state.loading || openedOn.current === state.treeId) return
@@ -1534,6 +1551,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         // Only people are selected and moved. A junction is scaffolding between two
         // of them: React Flow still reports clicks on it, and letting one through
@@ -1602,8 +1620,8 @@ function FlowCanvas(ft: FlowCanvasProps) {
         proOptions={{ hideAttribution: true }}
         defaultEdgeOptions={EDGE_DEFAULTS}
       >
-        {/* + and − are a wide screen's. On a phone two fingers zoom, and the
-            room the buttons took is the canvas's. */}
+        {/* On a phone two fingers zoom and the guides are always on, so the
+            stack holds neither: the room is the canvas's. */}
         <Controls
           position="bottom-right"
           showZoom={!isMobile}
@@ -1631,7 +1649,7 @@ function FlowCanvas(ft: FlowCanvasProps) {
             </svg>
           </ControlButton>
           )}
-          <ControlButton
+          {!isMobile && <ControlButton
             title="Generation guides"
             aria-pressed={showGuides}
             className={showGuides ? 'ft-controls-button--active' : undefined}
@@ -1640,9 +1658,9 @@ function FlowCanvas(ft: FlowCanvasProps) {
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
               <path d="M1 4h14M1 8h14M1 12h14" />
             </svg>
-          </ControlButton>
+          </ControlButton>}
         </Controls>
-        <GenerationGuideLines lines={guideLines} visible={showGuides} />
+        <GenerationGuideLines lines={guideLines} visible={guidesOn} />
         {(showAddPerson || showFamilyBar) && (
           // One panel for the note and the bar, so the note stands directly
           // above the bar and moves with it, and neither moves with the paper.

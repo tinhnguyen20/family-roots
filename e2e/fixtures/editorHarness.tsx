@@ -337,6 +337,36 @@ const CLAN_EDGES: RelationEdge[] = [
 ]
 
 /**
+ * `?apart` is a couple a screen away from their children, as a parent with three
+ * partners has: Cat stands among hers, and Sam and Sue, her children by Lin,
+ * stand in a group of their own to the right. Cat's parents stand over her.
+ *
+ *   Nan══Pop            (over Cat)
+ *     │
+ *   Cat═Mid═Lin                                   Sam  Sue
+ */
+const APART = new URLSearchParams(window.location.search).has('apart')
+
+const APART_PEOPLE: PersonNode[] = [
+  person('nan', 'Nan', -100, 0, 'female'),
+  person('pop', 'Pop', 100, 0, 'male'),
+  person('cat', 'Cat', 0, 180, 'female'),
+  person('mid', 'Mid', 200, 180, 'male'),
+  person('lin', 'Lin', 400, 180, 'female'),
+  person('sam', 'Sam', 3000, 360, 'male'),
+  person('sue', 'Sue', 3200, 360, 'female'),
+]
+
+const APART_EDGES: RelationEdge[] = [
+  { id: 'u-np', from: 'nan', to: 'pop', kind: 'union', unionKind: 'marriage' },
+  { id: 'u-cm', from: 'cat', to: 'mid', kind: 'union', unionKind: 'formerMarriage' },
+  { id: 'u-cl', from: 'cat', to: 'lin', kind: 'union', unionKind: 'formerMarriage' },
+  ...bothParents('nan', 'pop', 'cat'),
+  ...bothParents('cat', 'lin', 'sam'),
+  ...bothParents('cat', 'lin', 'sue'),
+]
+
+/**
  * `?calendar` seeds every kind of date the Calendar view and a person's entry
  * have something different to say about. Nobody is related to anybody: what is
  * under test is the dates, and a family would only add rows the specs have to
@@ -427,6 +457,7 @@ const SEEDS: Array<{ on: boolean; people: PersonNode[]; edges: RelationEdge[] }>
   { on: SIDES, people: SIDES_PEOPLE, edges: SIDES_EDGES },
   { on: CROWD, people: CROWD_PEOPLE, edges: CROWD_EDGES },
   { on: CLAN, people: CLAN_PEOPLE, edges: CLAN_EDGES },
+  { on: APART, people: APART_PEOPLE, edges: APART_EDGES },
   { on: CALENDAR, people: CALENDAR_PEOPLE, edges: [] },
   { on: FAMILY, people: FAMILY_PEOPLE, edges: FAMILY_EDGES },
 ]
@@ -664,7 +695,8 @@ function Harness() {
     inviteQuiz,
     quizPending,
     sharing,
-    viewport: { x: 0, y: 0, zoom: 1 },
+    // `?fresh` is a tree with no viewport kept, as one just opened is.
+    viewport: PARAMS.has('fresh') ? undefined : { x: 0, y: 0, zoom: 1 },
     nodes,
     edges,
     loading: false,

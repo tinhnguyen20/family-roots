@@ -59,7 +59,8 @@ function serializeTree(tree: Awaited<ReturnType<typeof loadFullTree>>, viewerId:
       since: e.since,
       until: e.until,
     })),
-    members: membersAsSeenBy(tree.members, viewerId),
+    // An example tree has every account in it: each viewer sees only themselves.
+    members: membersAsSeenBy(tree.isExample ? tree.members.filter((m) => m.userId === viewerId) : tree.members, viewerId),
   }
 }
 
@@ -96,6 +97,15 @@ function isPrismaError(err: unknown, code: string): boolean {
 }
 
 treesRouter.get('/', async (req, res) => {
+  // Example trees are open to every account: make the membership real, so every
+  // other route (sockets, photos, the mark) treats it like any other VIEWER one.
+  const examples = await prisma.familyTree.findMany({ where: { isExample: true }, select: { id: true } })
+  if (examples.length) {
+    await prisma.treeMember.createMany({
+      data: examples.map((t) => ({ treeId: t.id, userId: req.user!.sub, role: 'VIEWER' as const })),
+      skipDuplicates: true,
+    })
+  }
   const memberships = await prisma.treeMember.findMany({
     where: { userId: req.user!.sub },
     include: { tree: true },

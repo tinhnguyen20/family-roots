@@ -88,26 +88,35 @@ export function viewportShowing(
   canvas: { width: number; height: number },
   covered: Covered,
 ): Viewport {
-  const room = (right: number, bottom: number): Room => ({
-    left: MARGIN,
+  // As much is kept off the left as off the right, so a family is always in
+  // the middle of the canvas from side to side.
+  const room = (side: number, bottom: number): Room => ({
+    left: side + MARGIN,
     top: covered.top + MARGIN,
     // A canvas with no room left still has to answer with a zoom above zero.
-    width: Math.max(1, canvas.width - right - 2 * MARGIN),
+    width: Math.max(1, canvas.width - 2 * side - 2 * MARGIN),
     height: Math.max(1, canvas.height - covered.top - bottom - 2 * MARGIN),
   })
+  const centredIn = (space: Room): Viewport => {
+    const zoom = zoomFor(box, space)
+    return {
+      x: space.left + (space.width - box.width * zoom) / 2 - box.x * zoom,
+      y: space.top + (space.height - box.height * zoom) / 2 - box.y * zoom,
+      zoom,
+    }
+  }
+
+  const open = centredIn(room(0, covered.bottom))
+  const corner = covered.corner
+  if (!corner) return open
+  const right = (box.x + box.width) * open.zoom + open.x
+  const bottom = (box.y + box.height) * open.zoom + open.y
+  if (right <= canvas.width - corner.width || bottom <= canvas.height - corner.height) return open
 
   // The zoom controls take a corner, not an edge, so there are two ways round
-  // them: stand beside them and keep the height, or above them and keep the
-  // width. Whichever shows the family larger. A wide row of children wants the
-  // width; a couple over one child wants the height.
-  const beside = room(covered.corner?.width ?? 0, covered.bottom)
-  const over = room(0, Math.max(covered.bottom, covered.corner?.height ?? 0))
-  const chosen = zoomFor(box, over) > zoomFor(box, beside) ? over : beside
-
-  const zoom = zoomFor(box, chosen)
-  return {
-    x: chosen.left + (chosen.width - box.width * zoom) / 2 - box.x * zoom,
-    y: chosen.top + (chosen.height - box.height * zoom) / 2 - box.y * zoom,
-    zoom,
-  }
+  // them: stand between them and as much again on the left, keeping the height,
+  // or above them, keeping the width. Whichever shows the family larger.
+  const between = room(corner.width, covered.bottom)
+  const over = room(0, Math.max(covered.bottom, corner.height))
+  return centredIn(zoomFor(box, over) > zoomFor(box, between) ? over : between)
 }
